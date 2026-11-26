@@ -1,5 +1,5 @@
 # DILI Assessment Workflow
-Last updated: 2026-11-12
+Last updated: 2026-11-26
 
 ## Open The DILI Agent
 Open **DILI Agent** from the sidebar.
@@ -206,6 +206,9 @@ Agentic revisions are subject to the same deterministic clinical safety checks a
 
 ## Copy Or Export Output
 Use **Copy**, **Expand**, and **Download** on the report page to move the report into the local workflow.
+Plain-text copy removes Markdown formatting only: identifiers, hyphenated drug names and ISO dates are kept, and tables become tab-separated rows.
+The report header's evidence sources come from the executed run, not from editable session metadata. The submitted medication list appears under **Reported Therapy** because it can include stopped drugs.
+If the model returned no usable text for a drug section or the global synthesis, that section shows the insufficient-data fallback, the **Warnings** section names it, and the session is flagged for human review; rerun the assessment when the model is available.
 
 Before reusing output:
 - verify dates

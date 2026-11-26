@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from contextlib import suppress
 import time
 from collections.abc import Awaitable, Callable
@@ -16,9 +17,16 @@ from services.llm.runtime_config import LLMRuntimeConfig
 from domain.patient_timeline import (
     PatientTimeline,
     PatientTimelineEvent,
+    PatientTimelineEventType,
     PatientTimelineGenerationErrorCode,
 )
-from domain.timeline_dates import extract_single_explicit_timeline_date
+from common.utils.clinical_dates import case_date_order
+from common.utils.patterns import DRUG_SUSPENSION_RE
+from domain.timeline_dates import (
+    EvidenceDate,
+    find_evidence_dates,
+    normalize_timeline_interval,
+)
 from services.inspection.normalization import (
     extract_lab_marker,
     normalize_text,
@@ -248,21 +256,106 @@ def _timeline_fallback_note(
 
 
 ###############################################################################
-def _fallback_event_context(source_text: str) -> tuple[str, dict[str, Any]]:
-    evidence_date = extract_single_explicit_timeline_date(source_text)
-    source_evidence = source_text[:1000]
-    if evidence_date is None:
-        return source_evidence, {}
-    if evidence_date.text not in source_evidence:
-        token_start = source_text.find(evidence_date.text)
-        source_evidence = source_text[max(0, token_start - 400) : token_start + 600]
-    return source_evidence, {
+_RANGE_SEPARATOR_RE = re.compile(r"\b(?:to|until|through|till)\b|[\u2013\u2014]", re.IGNORECASE)
+
+
+###############################################################################
+def _explicit_date_fields(
+    evidence_date: EvidenceDate,
+    end_date: EvidenceDate | None = None,
+) -> dict[str, Any]:
+    interval = (
+        normalize_timeline_interval(evidence_date.interval.value, end_date.interval.value)
+        if end_date is not None
+        else evidence_date.interval
+    )
+    if interval is None:
+        interval = evidence_date.interval
+    timing_text = (
+        f"{evidence_date.text} to {end_date.text}"
+        if end_date is not None and interval.end_value
+        else evidence_date.text
+    )
+    return {
         "timing_type": "explicit_date",
-        "event_date": evidence_date.interval.value,
-        "date_precision": evidence_date.interval.precision,
+        "event_date": interval.value,
+        "event_date_end": interval.end_value,
+        "date_precision": interval.precision,
         "date_certainty": "explicit",
-        "extracted_timing_text": evidence_date.text,
+        "extracted_timing_text": timing_text[:240],
     }
+
+
+###############################################################################
+def _is_exposure_range(line: str, dates: list[EvidenceDate]) -> bool:
+    """Two therapy dates bound one exposure only when the line marks an end."""
+    if len(dates) != 2:
+        return False
+    between_start = line.find(dates[0].text) + len(dates[0].text)
+    between = line[between_start : line.find(dates[1].text, between_start)]
+    return bool(DRUG_SUSPENSION_RE.search(line) or _RANGE_SEPARATOR_RE.search(between))
+
+
+###############################################################################
+def _date_clauses(line: str, dates: list[EvidenceDate]) -> list[str]:
+    """Split a line so each clause ends at the date it states."""
+    clauses: list[str] = []
+    cursor = 0
+    for index, evidence_date in enumerate(dates):
+        token_end = line.find(evidence_date.text, cursor) + len(evidence_date.text)
+        clause_end = len(line) if index == len(dates) - 1 else token_end
+        clause = line[cursor:clause_end].strip(" ,;")
+        clauses.append(re.sub(r"^(?:and|then|,)\s+", "", clause, flags=re.IGNORECASE))
+        cursor = clause_end
+    return clauses
+
+
+###############################################################################
+def _fallback_section_events(
+    text: str,
+    *,
+    prefix: str,
+    event_type: PatientTimelineEventType,
+    title: Callable[[str], str],
+    sort_base: int,
+    exposure_ranges: bool = False,
+) -> list[PatientTimelineEvent]:
+    """One event per explicitly dated statement, anchored to its source line;
+    statements without an explicit date are kept together as undated context."""
+    order = case_date_order(text)
+    events: list[PatientTimelineEvent] = []
+    undated: list[str] = []
+
+    def add(description: str, source_evidence: str, date_fields: dict[str, Any]) -> None:
+        events.append(
+            PatientTimelineEvent(
+                event_id=f"{prefix}-{len(events) + 1}",
+                title=title(description),
+                description=description[:450],
+                event_type=event_type,
+                source="fallback_parser",
+                source_evidence=source_evidence[:1000],
+                sort_order=sort_base + len(events),
+                **date_fields,
+            )
+        )
+
+    for raw_line in text.splitlines():
+        line = " ".join(re.sub(r"^\s*(?:[-*\u2022]|\d+[.)])\s+", "", raw_line).split())
+        if not line:
+            continue
+        dates = find_evidence_dates(line, order)
+        if not dates:
+            undated.append(line)
+        elif exposure_ranges and _is_exposure_range(line, dates):
+            add(line, line, _explicit_date_fields(dates[0], dates[1]))
+        else:
+            for clause, evidence_date in zip(_date_clauses(line, dates), dates):
+                add(clause or line, line, _explicit_date_fields(evidence_date))
+    if undated:
+        context = "\n".join(undated)
+        add(context, context, {})
+    return events
 
 
 ###############################################################################
@@ -336,52 +429,40 @@ class InspectionTimelineMixin:
     ) -> PatientTimeline:
         events: list[PatientTimelineEvent] = []
 
-        drugs_text = normalize_text(source.get("drugs"))
-        if drugs_text:
-            source_evidence, date_fields = _fallback_event_context(drugs_text)
-            events.append(
-                PatientTimelineEvent(
-                    event_id="therapy-1",
-                    title="Therapy context",
-                    description=drugs_text[:450],
+        drugs_text = source.get("drugs")
+        if normalize_text(drugs_text):
+            events.extend(
+                _fallback_section_events(
+                    str(drugs_text),
+                    prefix="therapy",
                     event_type="therapy",
-                    source="fallback_parser",
-                    source_evidence=source_evidence,
-                    sort_order=10,
-                    **date_fields,
+                    title=lambda _: "Therapy context",
+                    sort_base=1000,
+                    exposure_ranges=True,
                 )
             )
 
-        anamnesis_text = normalize_text(source.get("anamnesis"))
-        if anamnesis_text:
-            source_evidence, date_fields = _fallback_event_context(anamnesis_text)
-            events.append(
-                PatientTimelineEvent(
-                    event_id="disease-1",
-                    title="Clinical symptom context",
-                    description=anamnesis_text[:450],
+        anamnesis_text = source.get("anamnesis")
+        if normalize_text(anamnesis_text):
+            events.extend(
+                _fallback_section_events(
+                    str(anamnesis_text),
+                    prefix="disease",
                     event_type="disease",
-                    source="fallback_parser",
-                    source_evidence=source_evidence,
-                    sort_order=20,
-                    **date_fields,
+                    title=lambda _: "Clinical symptom context",
+                    sort_base=2000,
                 )
             )
 
-        labs_text = normalize_text(source.get("laboratory_analysis"))
-        if labs_text:
-            marker = extract_lab_marker(labs_text)
-            source_evidence, date_fields = _fallback_event_context(labs_text)
-            events.append(
-                PatientTimelineEvent(
-                    event_id="lab-1",
-                    title=marker or "Laboratory findings",
-                    description=labs_text[:450],
+        labs_text = source.get("laboratory_analysis")
+        if normalize_text(labs_text):
+            events.extend(
+                _fallback_section_events(
+                    str(labs_text),
+                    prefix="lab",
                     event_type="lab",
-                    source="fallback_parser",
-                    source_evidence=source_evidence,
-                    sort_order=30,
-                    **date_fields,
+                    title=lambda value: extract_lab_marker(value) or "Laboratory findings",
+                    sort_base=3000,
                 )
             )
 

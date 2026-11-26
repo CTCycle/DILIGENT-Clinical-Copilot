@@ -801,20 +801,26 @@ app-root {
   padding: 0;
 }
 
-.markdown table {
-  border-collapse: collapse;
-  width: 100%;
+/* Tables emitted by MarkdownRendererService into any rendered report. */
+.markdown-table {
+  overflow-x: auto;
   margin: 0.8em 0;
 }
 
-.markdown th,
-.markdown td {
+.markdown-table table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.markdown-table th,
+.markdown-table td {
   border: 1px solid var(--color-border);
   padding: var(--space-sm) var(--space-md);
   text-align: left;
+  vertical-align: top;
 }
 
-.markdown th {
+.markdown-table th {
   background: var(--color-surface-alt);
   font-weight: 600;
 }

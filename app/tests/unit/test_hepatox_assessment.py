@@ -21,11 +21,14 @@ from domain.clinical import (
     DrugEntry,
     DrugRucamAssessment,
     DrugSuspensionContext,
+    PatientDrugs,
     PatientLabTimeline,
+    PipelineIssue,
     RucamComponentAssessment,
 )
 from services.clinical.drug_analysis import DrugAnalysisService
 from services.clinical.analysis_runner import (
+    MODEL_OUTPUT_INCOMPLETE,
     AnalysisRunner,
     assess_pattern_compatibility,
     assess_temporal_plausibility,
@@ -37,6 +40,7 @@ from services.clinical.pattern_analyzer import HepatotoxicityPatternAnalyzer
 from services.clinical.report_finalizer import ReportFinalizer
 from services.clinical.exposure_timeline import ExposureTimelineService
 from services.clinical.rag_support import RagSupportService
+from services.text.normalization import normalize_drug_query_name
 
 
 ###############################################################################
@@ -261,6 +265,8 @@ def test_render_matched_drug_section_contains_deterministic_rucam_summary() -> N
     assert "**RUCAM**: Structured RUCAM score: 6 (probable)." in rendered
     assert "Local evidence match: weak_alias_or_class_match" in rendered
     assert "Drug match is not a direct canonical match." in rendered
+    # Sentence-final warnings are joined without doubled punctuation.
+    assert ".." not in rendered and ".;" not in rendered
 
 
 ###############################################################################
@@ -290,6 +296,66 @@ def test_finalize_patient_report_uses_global_synthesis_section_header() -> None:
     assert report is not None
     assert "## Global Synthesis and Clinical Recommendations" in report
     assert "## Conclusion" not in report
+
+
+###############################################################################
+def test_empty_model_output_uses_fallback_text_and_flags_the_report() -> None:
+    # A provider returning an empty structured object ({}) must never be
+    # rendered as a drug section or as the global synthesis.
+    drug_analysis = DrugAnalysisService(
+        llm_client=FlakyChatClient(fail_count=0, response={"content": "{}"}),
+        llm_model="test-model",
+        exposure_timeline=ExposureTimelineService(),
+        retry_attempts=1,
+    )
+    issues: list[PipelineIssue] = []
+    runner = AnalysisRunner(
+        drugs=PatientDrugs(entries=[DrugEntry(name="Amoxicillin")]),
+        exposure_timeline=ExposureTimelineService(),
+        drug_analysis=drug_analysis,
+        rag_support=build_test_consultation().rag_support,
+        report_finalizer=ReportFinalizer(),
+        max_parallel_analyses=1,
+        pipeline_issues=issues,
+        resolve_livertox_data_for_entry=lambda **kwargs: {},
+        emit_progress=lambda *args, **kwargs: None,
+    )
+
+    async def empty_analysis() -> str:
+        return DrugAnalysisService.coerce_chat_text({"content": "{}"})
+
+    async def prepare(*, idx, drug_entry, **context):  # type: ignore[no-untyped-def]
+        _ = context
+        entry = DrugClinicalAssessment(
+            drug_name=drug_entry.name,
+            match_status="accepted_verified",
+            matched_livertox_row={"likelihood_score": "A"},
+        )
+        return entry, (idx, empty_analysis())
+
+    result = asyncio.run(
+        runner._build_clinical_assessment(
+            {},
+            normalized_context="Clinical context",
+            visit_date=None,
+            report_language="en",
+            pattern_summary="Hepatocellular pattern.",
+            rag_query=None,
+            rucam_bundle=None,
+            progress_callback=None,
+            prepare_fn=prepare,
+            finalize_fn=runner.report_finalizer.finalize_report,
+            generate_conclusion=drug_analysis.generate_conclusion,
+        )
+    )
+
+    assert result.final_report is not None
+    assert "{}" not in result.final_report
+    assert result.entries[0].paragraph == ReportFinalizer.build_error_paragraph(result.entries[0])
+    assert "## Global Synthesis and Clinical Recommendations" not in result.final_report
+    [issue] = issues
+    assert issue.code == MODEL_OUTPUT_INCOMPLETE
+    assert "Amoxicillin, global synthesis" in issue.message
 
 
 ###############################################################################
@@ -483,6 +549,63 @@ def test_livertox_data_resolution_rejoins_component_match_to_original_regimen() 
 
     assert payload["match_status"] == "accepted_verified"
     assert payload["matched_livertox_row"]["drug_name"] == "Piperacillin"
+
+
+###############################################################################
+def test_component_evidence_keeps_the_combination_identity_unresolved() -> None:
+    consultation = build_test_consultation()
+    consultation.rag_support = type(
+        "FakeRagSupport",
+        (),
+        {"select_excerpt": staticmethod(lambda excerpts: excerpts[0] if excerpts else None)},
+    )()
+    raw_name = "Amoxicillin-clavulanate"
+    resolved = {
+        normalize_drug_query_name(raw_name): {
+            "normalized_name": "amoxicillin clavulanate",
+            "match_status": "unresolved",
+            "missing_livertox": True,
+            "raw_mentions": [raw_name],
+            "terminology": {"status": "unresolved"},
+        },
+        "amoxicillin": {
+            "normalized_name": "amoxicillin",
+            "match_status": "accepted_verified",
+            "missing_livertox": False,
+            "raw_mentions": [raw_name],
+            "matched_livertox_row": {"drug_name": "Amoxicillin"},
+            "extracted_excerpts": ["Amoxicillin excerpt."],
+            "terminology": {
+                "status": "verified",
+                "source": "chembl",
+                "ingredients": [{"name": "Amoxicillin"}],
+            },
+        },
+    }
+
+    entry, _, _ = asyncio.run(
+        AnalysisRunner.build_drug_assessment_base(
+            drug_entry=DrugEntry(name=raw_name, source="therapy"),
+            resolved_drugs=resolved,
+            visit_date=date(2026, 10, 22),
+            pattern_summary="hepatocellular",
+            rucam_by_key={},
+            resolve_livertox_data_for_entry=resolve_livertox_data_for_entry,
+            exposure_timeline=consultation.exposure_timeline,
+            rag_support=consultation.rag_support,
+        )
+    )
+
+    # The component's LiverTox evidence is used, but labelled as such; the
+    # Drug Identification table reports the product's own (unresolved) identity.
+    assert entry.matched_livertox_row == {"drug_name": "Amoxicillin"}
+    assert entry.terminology_status == "unresolved"
+    assert entry.terminology_source is None
+    assert entry.resolved_ingredients == []
+    assert any("via component amoxicillin" in warning for warning in entry.evidence_warnings)
+    table = ReportFinalizer.render_drug_identification_section([entry], "en")
+    assert table is not None
+    assert "verified" not in table.split("\n")[-1]
 
 
 ###############################################################################

@@ -239,7 +239,9 @@ class ReportFinalizer:
                 phrase(
                     "commentary_evidence_warnings",
                     report_language,
-                    warnings="; ".join(entry.evidence_warnings[:3]),
+                    warnings="; ".join(
+                        item.rstrip(". ") for item in entry.evidence_warnings[:3]
+                    ),
                 )
             )
         else:
@@ -254,7 +256,7 @@ class ReportFinalizer:
                     "commentary_limitations",
                     report_language,
                     limitations="; ".join(
-                        limitation_label(item, report_language)
+                        limitation_label(item, report_language).rstrip(". ")
                         for item in limitations[:3]
                     ),
                 )

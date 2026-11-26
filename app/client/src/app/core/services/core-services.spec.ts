@@ -140,6 +140,47 @@ describe('MarkdownRendererService', () => {
     expect(rendered.html).not.toContain('javascript:');
     expect(rendered.html).toContain('&lt;script&gt;');
   });
+
+  it('keeps identifiers, drug names and dates intact in plain text', () => {
+    const service = new MarkdownRendererService();
+    const rendered = service.render([
+      '# Report for QA-261126-A',
+      '',
+      '> **Amoxicillin-clavulanate** stopped on *2026-10-10*; see [notes](https://example.org).',
+      '- missing field: drug_stop_date',
+      '---',
+    ].join('\n'));
+
+    expect(rendered.text).toBe([
+      'Report for QA-261126-A',
+      '',
+      'Amoxicillin-clavulanate stopped on 2026-10-10; see notes.',
+      '• missing field: drug_stop_date',
+    ].join('\n'));
+  });
+
+  it('renders Markdown tables as HTML tables and tab-separated text', () => {
+    const service = new MarkdownRendererService();
+    const rendered = service.render([
+      '## Drug Identification',
+      '',
+      '| Entered name | Ingredients | Status | Source |',
+      '| --- | --- | --- | --- |',
+      '| Amoxicillin-clavulanate | — | **Unresolved** | — |',
+    ].join('\n'));
+
+    const table = new DOMParser().parseFromString(rendered.html, 'text/html').querySelector('.markdown-table table');
+    expect(table?.querySelectorAll('thead th')).toHaveLength(4);
+    expect(table?.querySelector('tbody td')?.textContent).toBe('Amoxicillin-clavulanate');
+    expect(table?.querySelector('tbody strong')?.textContent).toBe('Unresolved');
+    expect(rendered.html).not.toContain('| ---');
+    expect(rendered.text).toBe([
+      'Drug Identification',
+      '',
+      'Entered name\tIngredients\tStatus\tSource',
+      'Amoxicillin-clavulanate\t—\tUnresolved\t—',
+    ].join('\n'));
+  });
 });
 
 describe('NotificationService', () => {

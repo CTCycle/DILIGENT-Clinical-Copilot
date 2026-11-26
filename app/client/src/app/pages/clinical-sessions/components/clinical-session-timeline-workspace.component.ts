@@ -232,7 +232,9 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     if (job.status === 'completed') {
       this.generationProgress.set(100);
       this.generationRunning.set(false);
-      this.generationStatus.set('Timeline generated and saved.');
+      this.generationStatus.set(job.result?.generation_status === 'fallback'
+        ? 'Timeline saved with fallback chronology. Check event timing against the source.'
+        : 'Timeline generated and saved.');
       this.generationError.set(null);
       this.generationCancellationState.set('idle');
       this.generationJobId.set(null);

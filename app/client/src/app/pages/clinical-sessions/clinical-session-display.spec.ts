@@ -5,6 +5,7 @@ import { ClinicalSessionDetail } from '../../core/models/inspection-types';
 import { buildPersistedDrugEvidence, previewDetectedDiseases, previewHepatotoxicityPattern, previewLabTimeline, previewReport, terminologyResolvedLabel } from './clinical-session-preview';
 import { terminologyStatusLabel, terminologyStatusTone } from '../../core/utils/terminology-status';
 import { describe, expect, it } from 'vitest';
+import { normalizeClinicalSessionMetadata } from './clinical-session-metadata';
 import { type RevisionArtifact, type RevisionPipelineStep } from '../../core/models/revision-types';
 import { formatRevisionArtifactLabel, formatRevisionArtifactMeta, formatRevisionArtifactPurpose, formatRevisionStatusLabel, formatRevisionStepLabel, formatRevisionStepMeta, formatRevisionStepSummary, revisionStatusTone } from './clinical-session-revision-display';
 
@@ -309,5 +310,17 @@ describe('clinical-session-revision-display', () => {
     expect(formatRevisionArtifactPurpose(artifact)).toBe('Persisted output retained from the revision run.');
     expect(formatRevisionStatusLabel(artifact.status)).toBe('Recorded');
     expect(revisionStatusTone(artifact.status)).toBe('neutral');
+  });
+});
+
+describe('clinical-session-metadata', () => {
+  it('keeps run provenance out of the editable metadata', () => {
+    const editable = normalizeClinicalSessionMetadata({
+      evidence_sources: ['livertox'],
+      agent: { agent_name: 'Default' },
+      reviewer: 'Dr. Keep',
+    });
+
+    expect(editable).toEqual({ reviewer: 'Dr. Keep', documents: [], images: [], manual_metadata: {} });
   });
 });

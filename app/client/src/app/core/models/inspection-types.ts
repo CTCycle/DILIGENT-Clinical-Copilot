@@ -32,6 +32,7 @@ export type InspectionUpdateJobStatusResponse = JobStatusResponse<InspectionUpda
 export type InspectionTimelineJobResult = {
   session_id?: number;
   timeline_id?: number | null;
+  generation_status?: 'llm_generated' | 'fallback';
   progress_message?: string;
   [key: string]: unknown;
 };

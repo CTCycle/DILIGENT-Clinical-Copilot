@@ -1,12 +1,12 @@
 # Sessions, Timeline, And Data
-Last updated: 2026-11-20
+Last updated: 2026-11-26
 
 ## Inspect Saved Clinical Sessions
 Open **Clinical Sessions** from the sidebar.
 
 The selected session's tabs have contextual help that changes with the selected page:
 **Preview** is read-only, **Text Editor** saves manual edits, **Metadata** stores
-attached evidence and JSON, **Revision** creates a new draft, and **Timeline**
+attached evidence and JSON (run provenance such as `evidence_sources` and `agent` is shown elsewhere and cannot be edited), **Revision** creates a new draft, and **Timeline**
 manages generated chronologies.
 
 Clinical Sessions lists every session in one place: drafts, queued and
@@ -38,6 +38,7 @@ Recommended workflow:
 4. Use **Text Editor** for direct in-place manual report edits.
    The Source view preserves Markdown, whitespace, blank lines, and unsaved drafts while Rendered shows a read-only preview of that same draft. Save persists the source text directly.
 5. Use **LLM Revision** to create a new draft revision version when a model-assisted rewrite is needed.
+   Cancelling a running revision shows **Stopping…** until the agent has actually stopped; **Start revision** becomes available again only then.
 6. Use **Official Version History** to inspect version lineage separately from **Manual Edit History**.
 7. Use **Version Comparison** to compare the selected official version against its source or another persisted official version using backend-computed entity and report diffs.
 8. Use **Human Clinical Review** to mark a revision version `under_review`, `approved_by_human`, or `rejected_by_human`.
@@ -111,7 +112,7 @@ text, that event is discarded and the summary states how many events were discar
 
 Timeline generation may show a fallback notice when model extraction does not complete. For an explicitly selected OpenCode Go model, a temporary model-catalog outage does not prevent the known routed request from being attempted. The notice identifies the failure class, such as provider network unavailable, provider timeout, authentication rejected, rate limited, upstream error, invalid structured response, or incomplete configuration. Transient network, timeout, rate-limit, and upstream failures are retried with bounded backoff before fallback.
 
-Fallback events are built deterministically from persisted session fields. A source field contributes a date only when it states exactly one distinct, valid calendar date (ISO, numeric such as `17.02.2025` in the record's day/month order, month-year, a written month name, or a year introduced by words such as "in" or "since"); doses and laboratory values are never read as dates, and the fallback preserves that token's original precision and marks it explicit. Missing, invalid, relative, or ambiguous dates remain undated and uncertain. Fallback never infers an event date from the visit timestamp. Treat fallback events as navigation aids rather than model-extracted chronology, then retry after correcting the reported condition.
+Fallback events are built deterministically from persisted session fields, one event per explicitly dated statement: each line, and each date within a line, becomes its own event quoting that line as evidence. A therapy line whose two dates are joined by a stop or range cue ("started … and stopped …", "… to …") becomes one exposure with a start and end date. Lines without a date stay together in one undated context event per section. A date is recognised only as a distinct, valid calendar date (ISO, numeric such as `17.02.2025` in the record's day/month order, month-year, a written month name, or a year introduced by words such as "in" or "since"); doses and laboratory values are never read as dates, and the fallback preserves that token's original precision and marks it explicit. Missing, invalid, or relative dates remain undated and uncertain. Fallback never infers an event date from the visit timestamp. Treat fallback events as navigation aids rather than model-extracted chronology, then retry after correcting the reported condition.
 
 For LLM-generated timelines, events without preserved source evidence are not part of the persisted clinical chronology contract. In the UI, missing source evidence should be treated as a warning rather than as clinically grounded support.
 

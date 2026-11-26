@@ -69,6 +69,9 @@ def test_narrative_builder_does_not_force_english_for_italian() -> None:
     )
     assert "# Sintesi Visita Clinica" in report
     assert "## Report Clinico" in report
+    # Stopped drugs are listed too, so the heading must not call them current.
+    assert "## Terapia Riportata" in report
+    assert "Corrente" not in report
 
 
 ###############################################################################

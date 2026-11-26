@@ -13,13 +13,15 @@ from typing import Any
 
 import pytest
 import services.inspection.service as inspection_service_module
+from common.exceptions import ServiceValidationError
 from domain.patient_timeline import (
     PatientTimeline,
     PatientTimelineEvent,
     PatientTimelineExtraction,
 )
 from domain.agents import AgentDuplicateRequest
-from domain.timeline_dates import extract_single_explicit_timeline_date
+from common.utils.clinical_dates import case_date_order
+from domain.timeline_dates import find_evidence_dates
 from domain.agents import AgentConfig
 from repositories.agent_seed import default_agent_config, ensure_default_agent
 from repositories.schemas.base import Base
@@ -387,6 +389,58 @@ def test_manual_report_edit_without_metadata_preserves_session_metadata() -> Non
 
     assert result is not None
     assert result["session"]["metadata"] == {"reviewer": "Dr. Keep"}
+
+
+###############################################################################
+def test_metadata_update_cannot_change_run_provenance() -> None:
+    repository_graph, _ = build_repository_graph_for_test()
+    provenance = {
+        "evidence_sources": ["livertox"],
+        "agent": {"agent_name": "Default", "agent_revision": 1},
+    }
+    session_id = repository_graph.clinical_session_repository.save_clinical_session(
+        {
+            "patient_name": "Provenance Patient",
+            "session_timestamp": datetime(2025, 1, 4, 8, 30, tzinfo=timezone.utc),
+            "session_status": "completed",
+            "anamnesis": "Original anamnesis",
+            "drugs": "acetaminophen",
+            "final_report": "Original report",
+            "session_result_payload": {"report": "Original report"},
+            "metadata": {**provenance, "reviewer": "Dr. Keep"},
+        }
+    )
+    assert session_id is not None
+    session_id = int(session_id)
+    service = build_service(repository_graph, jobs=JobManager())
+
+    tampered = [
+        {**provenance, "evidence_sources": ["dilirank"]},
+        {**provenance, "agent": {"agent_name": "Renamed", "agent_revision": 1}},
+    ]
+    for metadata in tampered:
+        with pytest.raises(ServiceValidationError, match="provenance"):
+            service.update_session(session_id, metadata=metadata)
+        with pytest.raises(ServiceValidationError, match="provenance"):
+            service.manual_edit_report(
+                session_id,
+                expected_version=1,
+                report_text="Corrected report",
+                edited_fields=["report_text"],
+                reviewer_note=None,
+                edited_by="Reviewer",
+                metadata=metadata,
+            )
+
+    # Editors send only user-owned keys; provenance is kept by the server.
+    detail = service.update_session(session_id, metadata={"manual_metadata": {"a": 1}})
+    assert detail is not None
+    assert detail["metadata"] == {**provenance, "manual_metadata": {"a": 1}}
+    unchanged = service.update_session(
+        session_id, metadata={**provenance, "reviewer": "Dr. New"}
+    )
+    assert unchanged is not None
+    assert unchanged["metadata"] == {**provenance, "reviewer": "Dr. New"}
 
 
 ###############################################################################
@@ -859,6 +913,25 @@ def test_timeline_generation_marks_fallback_payload() -> None:
 
 
 ###############################################################################
+def test_fallback_timeline_job_result_names_the_fallback() -> None:
+    service, session_id = _timeline_service_with_session("Fallback Job Patient")
+    service.timeline_extractor = FailingTimelineExtractor()
+
+    job_id = str(service.start_session_timeline_job(session_id, force_regenerate=True)["job_id"])
+    for _ in range(200):
+        status = service.get_session_timeline_job_status(session_id, job_id)
+        if status and status["status"] in {"completed", "failed", "cancelled"}:
+            break
+        time.sleep(0.01)
+    else:
+        raise AssertionError("Timeline job did not finish")
+
+    assert status["status"] == "completed"
+    assert status["result"]["generation_status"] == "fallback"
+    assert status["result"]["progress_message"] == "Timeline saved with fallback chronology."
+
+
+###############################################################################
 def test_empty_model_timeline_with_source_persists_deterministic_fallback() -> None:
     repository_graph, _ = build_repository_graph_for_test()
     save_session(
@@ -968,9 +1041,10 @@ def test_fallback_date_extraction_preserves_source_precision(
     expected_date: str,
     expected_precision: str,
 ) -> None:
-    evidence_date = extract_single_explicit_timeline_date(source_text)
+    dates = find_evidence_dates(source_text, case_date_order(source_text))
 
-    assert evidence_date is not None
+    assert len(dates) == 1
+    evidence_date = dates[0]
     assert evidence_date.interval.value == expected_date
     assert evidence_date.interval.precision == expected_precision
 
@@ -982,14 +1056,13 @@ def test_fallback_date_extraction_preserves_source_precision(
         "Symptoms were reported without a date.",
         "Symptoms developed over the following month.",
         "Symptoms started on 2025-02-30.",
-        "Symptoms started on 2025-01-10 and worsened on 2025-01-17.",
         "Medication was taken at a dose of 1000 mg.",
     ],
 )
-def test_fallback_date_extraction_leaves_relative_invalid_or_ambiguous_sources_undated(
+def test_fallback_date_extraction_leaves_relative_or_invalid_sources_undated(
     source_text: str,
 ) -> None:
-    assert extract_single_explicit_timeline_date(source_text) is None
+    assert find_evidence_dates(source_text, case_date_order(source_text)) == []
 
 
 ###############################################################################
@@ -999,7 +1072,6 @@ def test_fallback_date_extraction_leaves_relative_invalid_or_ambiguous_sources_u
         "Symptoms were reported without a date.",
         "Symptoms developed over the following month.",
         "Symptoms started on 2025-02-30.",
-        "Symptoms started on 2025-01-10 and worsened on 2025-01-17.",
     ],
 )
 def test_fallback_timeline_keeps_non_explicit_dates_undated_and_uncertain(
@@ -1015,6 +1087,52 @@ def test_fallback_timeline_keeps_non_explicit_dates_undated_and_uncertain(
     assert event.timing_type == "uncertain"
     assert event.date_certainty == "uncertain"
     assert event.extracted_timing_text is None
+
+
+###############################################################################
+def test_fallback_timeline_dates_each_explicitly_dated_statement() -> None:
+    timeline = InspectionTimelineMixin().build_fallback_timeline(
+        session_id=1,
+        source={
+            "anamnesis": (
+                "Fatigue after antibiotic. No previous episodes of jaundice.\n"
+                "Symptoms started on 2026-10-09 and worsened on 2026-10-12."
+            ),
+            "drugs": (
+                "- Amoxicillin-clavulanate 875/125 mg twice daily started "
+                "2026-10-03 and stopped 2026-10-10."
+            ),
+            "laboratory_analysis": (
+                "2026-10-11 ALT 400 U/L (ULN 40), ALP 120 U/L (ULN 120).\n"
+                "2026-10-20 ALT 80 U/L (ULN 40)."
+            ),
+        },
+    )
+
+    by_id = {event.event_id: event for event in timeline.events}
+    exposure = by_id["therapy-1"]
+    assert (exposure.event_date, exposure.event_date_end) == ("2026-10-03", "2026-10-10")
+    assert exposure.timing_type == "explicit_date"
+    assert "stopped 2026-10-10" in exposure.source_evidence
+
+    assert [by_id["lab-1"].event_date, by_id["lab-2"].event_date] == [
+        "2026-10-11",
+        "2026-10-20",
+    ]
+    assert by_id["lab-2"].source_evidence == "2026-10-20 ALT 80 U/L (ULN 40)."
+
+    started, worsened, context = by_id["disease-1"], by_id["disease-2"], by_id["disease-3"]
+    assert (started.event_date, started.description) == (
+        "2026-10-09",
+        "Symptoms started on 2026-10-09",
+    )
+    assert (worsened.event_date, worsened.description) == (
+        "2026-10-12",
+        "worsened on 2026-10-12.",
+    )
+    assert context.event_date is None and context.timing_type == "uncertain"
+    assert "No previous episodes of jaundice." in context.description
+    assert {event.source for event in timeline.events} == {"fallback_parser"}
 
 
 ###############################################################################

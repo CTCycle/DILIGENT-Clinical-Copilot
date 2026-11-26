@@ -116,6 +116,7 @@ function selectPersistedRevision(
 }
 
 const ACTIVE_REFRESH_MS = 3000;
+const REVISION_STOPPING_LABEL = 'Stopping revision. Start revision becomes available once the agent has stopped.';
 const SECTIONS: readonly ClinicalSessionSection[] = ['preview', 'editor', 'metadata', 'revision', 'timeline'];
 
 function parseQueryId(value: string | null): number | null {
@@ -202,6 +203,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
   readonly revisionInstruction = signal('');
   readonly revisionStatus = signal('');
   readonly revisionRunning = signal(false);
+  readonly revisionStopping = signal(false);
   readonly revisionJobId = signal<string | null>(null);
   readonly revisionVersionId = signal<number | null>(null);
   readonly revisionVersionStatus = signal<SessionVersionSummary['version_status'] | null>(null);
@@ -331,6 +333,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     this.revisionInstruction.set('');
     this.revisionStatus.set('');
     this.revisionRunning.set(false);
+    this.revisionStopping.set(false);
     this.revisionJobId.set(null);
     this.revisionVersionId.set(null);
     this.revisionVersionStatus.set(null);
@@ -432,6 +435,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     this.revisionInstruction.set('');
     this.revisionStatus.set('');
     this.revisionRunning.set(false);
+    this.revisionStopping.set(false);
     this.revisionJobId.set(null);
     this.revisionVersionId.set(null);
     this.revisionVersionStatus.set(null);
@@ -600,6 +604,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       if (isCurrentLoad()) {
         this.revisionStatus.set(formatUnknownError(error, 'Failed to start revision agent.'));
         this.revisionRunning.set(false);
+        this.revisionStopping.set(false);
       }
       // The agent may have changed or gone since it was loaded: refresh so a retry pins the current one.
       if (mayReflectAgentChange(error)) void this.loadRevisionAgents();
@@ -614,19 +619,16 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       revisionLoadGeneration === this.revisionLoadGeneration
       && (!detail || this.selected()?.session_id === detail.session_id)
     );
-    if (!jobId) return;
-    this.revisionPollCancelled = true;
-    if (isCurrentLoad()) {
-      this.revisionRunning.set(false);
-      this.revisionStatus.set('Cancellation requested.');
-    }
+    if (!jobId || this.revisionStopping()) return;
+    // Cancellation is cooperative: the running poll keeps the revision busy until the
+    // worker reaches a terminal state and releases its slot for a new run.
+    this.revisionStopping.set(true);
+    this.revisionStatus.set(REVISION_STOPPING_LABEL);
     try {
       await cancelSessionRevisionJob(jobId);
-      if (detail && isCurrentLoad()) {
-        await this.loadPersistedRevision(detail.session_id, revisionLoadGeneration);
-      }
     } catch (error) {
       if (isCurrentLoad()) {
+        this.revisionStopping.set(false);
         this.revisionStatus.set(formatUnknownError(error, 'Failed to cancel revision.'));
       }
     }
@@ -671,15 +673,19 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
         if (this.revisionPollCancelled || !isCurrentLoad()) return false;
         const result = status.result;
         const failed = status.status === 'failed';
+        const terminal = status.status === 'completed' || failed || status.status === 'cancelled';
         this.revisionStatus.set(failed
           ? formatRevisionFailure(this.revisionSteps(), status.error)
-          : this.revisionJobStatusLabel(status.status, result));
+          : !terminal && (status.stop_requested || this.revisionStopping())
+            ? REVISION_STOPPING_LABEL
+            : this.revisionJobStatusLabel(status.status, result));
         if (typeof result?.revision_version_id === 'number') this.revisionVersionId.set(result.revision_version_id);
         if (this.isRevisionVersionStatus(result?.revision_status)) {
           this.revisionVersionStatus.set(result.revision_status);
         }
-        if (status.status === 'completed' || failed || status.status === 'cancelled') {
+        if (terminal) {
           this.revisionRunning.set(false);
+          this.revisionStopping.set(false);
           this.revisionJobId.set(null);
           if (status.status === 'cancelled') {
             this.revisionVersionStatus.set('cancelled');
@@ -779,6 +785,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     } catch (error) {
       if (isCurrentLoad()) {
         this.revisionRunning.set(false);
+        this.revisionStopping.set(false);
         this.revisionStatus.set(formatUnknownError(error, 'Unable to restore the saved revision draft.'));
       }
     }
@@ -883,6 +890,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       this.revisionInstruction.set('');
       this.revisionStatus.set('');
       this.revisionRunning.set(false);
+      this.revisionStopping.set(false);
       this.revisionJobId.set(null);
       this.revisionVersionId.set(null);
       this.revisionVersionStatus.set(null);

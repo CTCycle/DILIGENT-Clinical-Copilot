@@ -593,6 +593,55 @@ describe('ClinicalSessionsPageComponent revision agent', () => {
     expect(body).toEqual({ revision_instruction: 'Check dates', agent_id: 'r2', agent_revision: 4 });
   });
 
+  it('keeps Start revision blocked until a cancelled worker has stopped', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let cancelRequested = false;
+    let pollsAfterCancel = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/agents')) return jsonResponse({ agents: [revisionAgent('r1', true)] });
+      if (url.endsWith('/revision/jobs')) {
+        return jsonResponse({ job_id: 'job-9', job_type: 'session_revision', status: 'pending', message: '', poll_interval: 1 });
+      }
+      if (url.endsWith('/revision/jobs/job-9') && init?.method === 'DELETE') {
+        cancelRequested = true;
+        return jsonResponse({ job_id: 'job-9', success: true, message: 'Stop requested.' });
+      }
+      if (url.endsWith('/revision/jobs/job-9')) {
+        if (!cancelRequested) return jsonResponse({ status: 'running', stop_requested: false, result: { revision_phase: 'planning' } });
+        pollsAfterCancel += 1;
+        return pollsAfterCancel === 1
+          ? jsonResponse({ status: 'running', stop_requested: true, result: { revision_phase: 'planning' } })
+          : jsonResponse({ status: 'cancelled', stop_requested: true, result: {} });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    try {
+      component.selected.set(sessionDetail(9));
+      await component.loadRevisionAgents();
+      const run = component.startRevision();
+      await vi.waitFor(() => expect(component.revisionStatus()).toBe('Planning revision...'));
+
+      await component.cancelRevision();
+      expect(component.revisionRunning()).toBe(true);
+      expect(component.revisionStopping()).toBe(true);
+      expect(component.revisionStatus()).toContain('Stopping revision');
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(pollsAfterCancel).toBe(1);
+      expect(component.revisionRunning()).toBe(true);
+      expect(component.revisionStatus()).toContain('Stopping revision');
+
+      await vi.advanceTimersByTimeAsync(1000);
+      await run;
+      expect(component.revisionRunning()).toBe(false);
+      expect(component.revisionStopping()).toBe(false);
+      expect(component.revisionStatus()).toBe('Revision cancelled.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reloads agents after a 409 so a retry pins the newer revision', async () => {
     let revision = 4;
     const sent: unknown[] = [];

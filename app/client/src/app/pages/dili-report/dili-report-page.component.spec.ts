@@ -17,11 +17,14 @@ const DETAIL = {
   visit_date: '2026-09-01',
   text_extraction_model: 'qwen:9b',
   clinical_model: 'other:7b',
+  // Metadata disagrees with the executed run; the header must follow the run.
   metadata: {
-    evidence_sources: ['livertox', 'dilirank'],
+    evidence_sources: ['dilirank'],
   },
   official_report_text: '# Stored report',
-  result_payload: {},
+  result_payload: {
+    runtime_settings: { evidence_sources: ['livertox'] },
+  },
 };
 
 const INPUT = {
@@ -107,7 +110,8 @@ describe('DiliReportPageComponent', () => {
 
     expect(root().querySelector('app-clinical-report-viewer')).not.toBeNull();
     expect(text()).toContain('Stored report');
-    expect(text()).toContain('LiverTox, FDA DILIrank 2.0');
+    expect(text()).toContain('LiverTox');
+    expect(text()).not.toContain('DILIrank');
     expect(root().querySelector('[aria-label="Copy report"]')).not.toBeNull();
     expect(buttonByText('Cancel analysis')).toBeUndefined();
   });

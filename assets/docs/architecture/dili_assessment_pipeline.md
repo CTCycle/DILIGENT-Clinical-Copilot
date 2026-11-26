@@ -1,5 +1,5 @@
 # DILI Assessment Pipeline
-Last updated: 2026-11-25
+Last updated: 2026-11-26
 
 ## Section Extraction Contract
 A launched DILI session (`POST /api/clinical/sessions/{session_id}/launch`) uses deterministic section extraction for structural input splitting. The extractor preserves source-verbatim section bodies after newline normalization and records canonical key, payload key, raw and normalized heading, match strategy, confidence score, heading line span, body line span, character span, verbatim coherence, review requirement, and source hash.
@@ -56,7 +56,9 @@ sequenceDiagram
 ## Structured Extraction Contract
 Drug, disease, and laboratory extraction use provider-agnostic structured LLM calls for both cloud and local providers. The provider and model for each stage are resolved from the immutable DILI agent revision selected for the session (`agent_id`/`agent_revision`, default DILI agent when omitted). The revision is resolved once at launch, its configuration is frozen into the run snapshot, and per-stage routing (`extraction`, `clinical`, `timeline`, plus optional extraction-stage overrides) is applied through `LLMRuntimeConfig.override_for_run`. The agent's retrieval policy decides the evidence sources, hybrid search and reranking; the assessment agent's single optional custom instruction is added to the clinical-assessment prompts (never to extraction) but cannot override safety rules. An optional report template (`.md`, `.json`, `.xml`, `.txt`, stored in the agent configuration) replaces the default narrative formatting rules (word cap, no-heading and no-table rules) in the per-drug and conclusion system prompts instead of being appended to them (`common/prompts/report_template.py`); clinical safety, evidence and language rules stay untouched, and the deterministic report skeleton is unchanged. Preflight reports the agent name and revision; a launch fails with a conflict if the agent changed after it was checked.
 
-Structured LLM output is validated against Pydantic schemas and semantic guardrails. Invalid or contaminated output is retried with the rejected output and validation feedback. If bounded LLM attempts fail, the pipeline falls back to direct rule-based parsers and records fallback warnings.
+Structured LLM output is validated against Pydantic schemas and semantic guardrails. Invalid or contaminated output is retried with the rejected output and validation feedback. If bounded LLM attempts fail, the pipeline falls back to direct rule-based parsers and records fallback warnings. A therapy start or stop date stated on a drug's own source line (ISO or day/month numeric, after cues such as "started" or "stopped") fills a date the model omitted, so a documented stop date is never reported as undocumented.
+
+Narrative model output with no prose (blank text, `{}`, `[]`, `null`, or JSON without text) is treated as missing. A per-drug section then uses the standard insufficient-data paragraph, an empty Global Synthesis is omitted, and the `model_output_incomplete` warning names the affected sections. The session still completes, with `manual_review_required` set and `clinical_validity` of `requires_human_review`.
 
 Pre-flight preserves deterministic extraction counts as diagnostics, but it never asserts that anamnesis is disease-free solely because deterministic matching found no entries. Disease absence is a clinical conclusion, not a parser-gateway condition.
 
@@ -255,7 +257,7 @@ Decision statuses are:
 
 An available LiverTox excerpt means evidence text is available for the accepted monograph. It is not treated as proof that a ranked or ambiguous candidate is clinically correct.
 
-Pipeline issues are `drug_identity_unresolved`, `drug_identity_ambiguous` (with candidate names), `drug_identity_probable`, `drug_composition_unverified`, and `livertox_link_missing`. The final report begins with a "Drug identification" table listing each entered name, its resolved ingredients, identity status, and source.
+Pipeline issues are `drug_identity_unresolved`, `drug_identity_ambiguous` (with candidate names), `drug_identity_probable`, `drug_composition_unverified`, and `livertox_link_missing`. The final report begins with a "Drug identification" table listing each entered name, its resolved ingredients, identity status, and source. The table reads the entered product's own payload, the same identity used by the warnings and per-drug causality. When a regimen parent stays unresolved but a component has LiverTox evidence (for example `Amoxicillin-clavulanate` → `amoxicillin`), the component evidence is still analysed, but the product row stays unresolved and the evidence warnings state that the evidence matched via that component.
 
 Before session persistence, the matched-drug payload carries the accepted concept as `drug_id`. `ClinicalSessionRepository` stores each mention with its terminology status and audit fields and never learns aliases. After the session is committed, `ClinicalKnowledgePreparation.record_drug_mention_observations` records mentions without an accepted identity as runtime vocabulary observations. Terminology aliases are created only by source imports, verified RxNav relations, and explicit reviewer decisions.
 
@@ -395,8 +397,12 @@ ordered by start day, coarser precision first, then the model's narrative order,
 also keeps undated events in source order. The job's overall timeout budgets every
 extractor attempt so retryable failures are actually retried.
 
-Deterministic fallback timeline events keep `timing_type="uncertain"` and do
-not reuse the patient visit date as an invented exact event date.
+Deterministic fallback timeline events date only explicitly dated statements
+(one event per stated date, or one exposure range for a therapy start/stop
+line); undated text keeps `timing_type="uncertain"`. The fallback never reuses
+the patient visit date as an invented exact event date. The timeline job result
+carries `generation_status`, and a fallback job reports "Timeline saved with
+fallback chronology." in Background Jobs.
 
 ## Failure Modes
 - Missing required sections block structural preprocessing.

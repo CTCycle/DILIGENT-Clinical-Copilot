@@ -452,7 +452,7 @@
                   <a class="clinical-session-config-link" [routerLink]="['/agents']">Manage agents</a>
                 </p>
                 <div class="clinical-session-actions">
-                  @if (revisionRunning()) { <button type="button" class="btn" (click)="cancelRevision()">Cancel</button> }
+                  @if (revisionRunning()) { <button type="button" class="btn" (click)="cancelRevision()" [disabled]="revisionStopping()">{{ revisionStopping() ? 'Stopping…' : 'Cancel' }}</button> }
                   <button type="button" class="btn btn-primary" (click)="startRevision()" [disabled]="revisionRunning() || !revisionAgent()">Start revision</button>
                 </div>
               </div>

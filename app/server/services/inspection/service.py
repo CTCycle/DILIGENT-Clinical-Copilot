@@ -42,6 +42,7 @@ from repositories.session_revision_repository import (
 from services.inspection.attachment_policy import validate_upload
 from repositories.session_timeline_repository import SessionTimelineRepository
 from repositories.serialization.document_serializer import DocumentSerializer
+from repositories.serialization.session_result_data import ProtectedMetadataError
 from repositories.vectors import LanceVectorDatabase
 from services.retrieval.settings import build_effective_rag_settings
 from services.clinical.timeline import PatientTimelineExtractor
@@ -282,10 +283,13 @@ class DataInspectionService(
             if updated is None:
                 return None
             return self._session_detail_with_manual_edit_history(session_id)
-        updated = self.clinical_session_repository.update_session_metadata(
-            session_id,
-            metadata=metadata,
-        )
+        try:
+            updated = self.clinical_session_repository.update_session_metadata(
+                session_id,
+                metadata=metadata,
+            )
+        except ProtectedMetadataError as exc:
+            raise ServiceValidationError(str(exc)) from exc
         if updated is None:
             return None
         return self._session_detail_with_manual_edit_history(session_id)
@@ -300,6 +304,8 @@ class DataInspectionService(
             )
         except StaleReportVersionError as exc:
             raise ServiceConflictError(str(exc)) from exc
+        except ProtectedMetadataError as exc:
+            raise ServiceValidationError(str(exc)) from exc
 
     # -------------------------------------------------------------------------
     def manual_edit_report(
@@ -963,7 +969,13 @@ class DataInspectionService(
         return {
             "session_id": int(session_id),
             "timeline_id": timeline.timeline_id,
-            "progress_message": "Timeline saved.",
+            "generation_status": timeline.generation_status,
+            # The job center shows this message, so a fallback must say so.
+            "progress_message": (
+                "Timeline saved with fallback chronology."
+                if timeline.generation_status == "fallback"
+                else "Timeline saved."
+            ),
         }
 
     # -------------------------------------------------------------------------

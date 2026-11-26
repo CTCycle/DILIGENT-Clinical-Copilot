@@ -31,6 +31,7 @@ from domain.clinical.entities import (
     PipelineIssue,
 )
 from domain.clinical.robustness import NormalizedDocument
+from services.clinical.analysis_runner import MODEL_OUTPUT_INCOMPLETE
 from services.clinical.candidate_selection import select_relevant_candidates
 from services.clinical.deterministic_extraction import extract_deterministic_diseases
 from services.clinical.dili_evidence import DiliEvidenceBuilder
@@ -286,7 +287,7 @@ async def process_single_patient_workflow(
         payload=payload,
     )
 
-    issues = []
+    issues: list[Any] = []
     _emit_progress(
         progress_callback,
         "clinical",
@@ -739,10 +740,14 @@ async def process_single_patient_workflow(
         final_report=final_report,
     )
 
+    model_output_incomplete = any(
+        getattr(issue, "code", None) == MODEL_OUTPUT_INCOMPLETE for issue in issues
+    )
     manual_review_required = bool(
         faithfulness_audit.manual_review_required
         or faithfulness_audit.blocking_issues
         or not rag_reference_audit["contract_valid"]
+        or model_output_incomplete
     )
     result_payload = {
         "report": narrative,
@@ -839,7 +844,7 @@ async def process_single_patient_workflow(
         "blocking_issues": faithfulness_audit.blocking_issues,
         "clinical_validity": (
             "requires_human_review"
-            if session_status == "failed"
+            if session_status == "failed" or model_output_incomplete
             else "no_automated_issues_detected"
         ),
         "report_comparison": report_comparison_payload,

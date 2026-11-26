@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from sqlalchemy import and_, delete, func, or_, select, update
@@ -38,6 +38,7 @@ from repositories.serialization.session_revision_serializers import (
     serialize_version_row,
 )
 from repositories.serialization.session_result_data import (
+    merge_user_metadata,
     parse_session_result_payload,
     serialize_json_payload,
 )
@@ -315,7 +316,9 @@ class SessionRevisionRepository:
                     "version before saving your edit."
                 )
             if metadata is not None:
-                existing_session.metadata_json = serialize_json_payload(metadata or {})
+                existing_session.metadata_json = merge_user_metadata(
+                    cast(str | None, existing_session.metadata_json), metadata
+                )
             result_row = db_session.execute(
                 select(ClinicalSessionResult).where(
                     ClinicalSessionResult.session_id == safe_session_id

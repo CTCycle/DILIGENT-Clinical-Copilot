@@ -191,6 +191,37 @@ def test_therapy_extraction_uses_complete_multiline_corpus_once() -> None:
 
 
 ###############################################################################
+class DatelessStructuredClient:
+
+    # -------------------------------------------------------------------------
+    async def llm_structured_call(self, **kwargs: Any) -> PatientDrugs:
+        _ = kwargs
+        return PatientDrugs(entries=[DrugEntry(name="Amoxicillin-clavulanate")])
+
+
+###############################################################################
+THERAPY_WITH_ISO_DATES = (
+    "- Amoxicillin-clavulanate 875/125 mg by mouth twice daily started "
+    "2026-10-03 and stopped 2026-10-10."
+)
+
+
+###############################################################################
+@pytest.mark.parametrize("client", [object(), DatelessStructuredClient()])
+def test_therapy_dates_stated_on_the_drug_line_are_captured(client: Any) -> None:
+    # object(): model failure, deterministic fallback; dateless client: the
+    # model found the drug but omitted the dates stated on its line.
+    parser = DrugsParser(client=client)
+
+    parsed = asyncio.run(parser.extract_drugs_from_therapy(THERAPY_WITH_ISO_DATES))
+
+    [entry] = parsed.entries
+    assert entry.name.startswith("Amoxicillin-clavulanate")
+    assert (entry.suspension_status, entry.suspension_date) == (True, "2026-10-10")
+    assert (entry.therapy_start_status, entry.therapy_start_date) == (True, "2026-10-03")
+
+
+###############################################################################
 def test_multiline_corpus_rejects_truncated_and_status_fragments() -> None:
     parser = DrugsParser(client=MultilineStructuredClient())
     therapy = """

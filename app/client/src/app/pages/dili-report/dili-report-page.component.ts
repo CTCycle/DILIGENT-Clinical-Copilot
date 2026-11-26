@@ -94,7 +94,12 @@ export class DiliReportPageComponent {
     return detail && this.state()?.has_report ? previewReport(detail) : '';
   });
   readonly evidenceSources = computed(() => {
-    const sources = this.detail()?.metadata['evidence_sources'];
+    const detail = this.detail();
+    // Attribution comes from the executed run, never from user-editable metadata.
+    const runtime = detail?.result_payload['runtime_settings'];
+    const sources = runtime && typeof runtime === 'object' && !Array.isArray(runtime)
+      ? (runtime as Record<string, unknown>)['evidence_sources']
+      : detail?.metadata['evidence_sources'];
     return Array.isArray(sources)
       ? describeEvidenceSources(sources.filter((item): item is string => typeof item === 'string'))
       : null;

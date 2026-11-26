@@ -52,6 +52,8 @@ def emit_progress(
     progress_callback(stage, bounded_fraction)
 
 
+MODEL_OUTPUT_INCOMPLETE = "model_output_incomplete"
+
 ###############################################################################
 def livertox_payload_rank(payload: dict[str, Any]) -> int:
     status = str(payload.get("match_status") or "").strip().lower()
@@ -424,6 +426,7 @@ class AnalysisRunner:
                 llm_jobs.append(job)
 
         self.emit_progress(progress_callback, stage="llm_analysis", fraction=0.0)
+        incomplete_sections: list[str] = []
         if llm_jobs:
             run_assessment_job = partial(
                 _execute_indexed_item, self.execute_indexed_job
@@ -446,6 +449,7 @@ class AnalysisRunner:
                         outcome,
                     )
                     entry.paragraph = self.report_finalizer.build_error_paragraph(entry)
+                    incomplete_sections.append(entry.drug_name)
                 else:
                     normalized_outcome = (
                         outcome.strip()
@@ -462,6 +466,8 @@ class AnalysisRunner:
                         if normalized_outcome
                         else self.report_finalizer.build_error_paragraph(entry)
                     )
+                    if not normalized_outcome:
+                        incomplete_sections.append(entry.drug_name)
                 completed += 1
                 self.emit_progress(
                     progress_callback,
@@ -473,12 +479,32 @@ class AnalysisRunner:
 
         logger.info("Composing final clinical report for current patient")
         self.emit_progress(progress_callback, stage="report_composition", fraction=0.0)
+        async def tracked_conclusion(**kwargs: Any) -> str | None:
+            conclusion: str | None = await generate_conclusion(**kwargs)
+            if not conclusion:
+                incomplete_sections.append("global synthesis")
+            return conclusion
+
         final_report = await finalize_fn(
             entries,
             clinical_context=normalized_context,
             report_language=report_language,
-            generate_conclusion=generate_conclusion,
+            generate_conclusion=tracked_conclusion,
         )
+        if incomplete_sections:
+            self.pipeline_issues.append(
+                PipelineIssue(
+                    severity="warning",
+                    code=MODEL_OUTPUT_INCOMPLETE,
+                    field="final_report",
+                    message=(
+                        "The model returned no usable text for: "
+                        + ", ".join(incomplete_sections)
+                        + ". Those sections use fallback text; review the report "
+                        "and rerun the assessment when the model is available."
+                    )[:500],
+                )
+            )
         self.emit_progress(progress_callback, stage="report_composition", fraction=1.0)
         return PatientDrugClinicalReport(entries=entries, final_report=final_report)
 
@@ -570,7 +596,17 @@ class AnalysisRunner:
             livertox_data.get("match_reason"),
             match_notes,
         )
-        terminology = livertox_data.get("terminology")
+        # A combination product can borrow a component's LiverTox evidence, but
+        # its identity stays the product's own so every report section agrees.
+        parent_payload = resolved_drugs.get(normalized_drug_key)
+        identity_payload = livertox_data
+        component_name: str | None = None
+        if parent_payload is not None and livertox_data is not parent_payload:
+            identity_payload = parent_payload
+            component_name = str(
+                livertox_data.get("normalized_name") or canonical_name
+            ).strip()
+        terminology = identity_payload.get("terminology")
         terminology = terminology if isinstance(terminology, dict) else {}
         match_quality = classify_match_evidence(
             match_status=match_status,
@@ -581,6 +617,12 @@ class AnalysisRunner:
             ambiguous_match=ambiguous_match,
             livertox_selected=livertox_selected,
         )
+        if component_name:
+            match_quality["evidence_warnings"] = [
+                *match_quality["evidence_warnings"],
+                f"LiverTox evidence matched via component {component_name}; "
+                "product identity unresolved.",
+            ]
         suspension = exposure_timeline.evaluate_suspension(drug_entry, visit_date)
         matched_lvt_row = matched_row if isinstance(matched_row, dict) else None
         rucam = rucam_by_key.get(normalized_drug_key)

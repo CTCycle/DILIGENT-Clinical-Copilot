@@ -30,7 +30,7 @@ DRUG_SUSPENSION_DATE_RE = re.compile(
     r"""
     \b(?:sospes[oaie]|interrott[aoie]|suspend(?:ed)?|stopp?ed|discontinued?)
     (?:\s+(?:dal|da|dall['’]|since|from|on|il))?
-    \s*(?P<date>\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?)
+    \s*(?P<date>\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?)
     """,
     re.IGNORECASE | re.VERBOSE,
 )
@@ -45,7 +45,7 @@ DRUG_START_DATE_RE = re.compile(
         \b(?:dal|da|dall['’]|il|from|since|on)\b
     )
     \s*
-    (?P<date>\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?)
+    (?P<date>\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?)
     """,
     re.IGNORECASE | re.VERBOSE,
 )

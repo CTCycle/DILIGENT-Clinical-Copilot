@@ -861,51 +861,6 @@ class ClinicalSessionRepository:
             return True
 
     # -------------------------------------------------------------------------
-    def update_session_text_and_metadata(
-        self,
-        session_id: int,
-        *,
-        session_text: str | None,
-        metadata: dict[str, Any] | None,
-    ) -> dict[str, Any] | None:
-        safe_session_id = int(session_id)
-        with self.session_factory() as db_session:
-            existing = db_session.get(ClinicalSession, safe_session_id)
-            if existing is None:
-                return None
-            if session_text is not None:
-                result_row = db_session.execute(
-                    select(ClinicalSessionResult).where(
-                        ClinicalSessionResult.session_id == safe_session_id
-                    )
-                ).scalar_one_or_none()
-                payload = (
-                    session_result_data.parse_session_result_payload(
-                        result_row.payload_json
-                    )
-                    if result_row is not None
-                    else {}
-                ) or {}
-                payload["original_session_text"] = str(session_text).strip()
-                serialized_payload = (
-                    session_result_data.serialize_json_payload(payload) or "{}"
-                )
-                if result_row is None:
-                    db_session.add(
-                        ClinicalSessionResult(
-                            session_id=safe_session_id, payload_json=serialized_payload
-                        )
-                    )
-                else:
-                    result_row.payload_json = serialized_payload
-            if metadata is not None:
-                existing.metadata_json = session_result_data.serialize_json_payload(
-                    metadata or {}
-                )
-            db_session.commit()
-        return self.get_session_detail(safe_session_id)
-
-    # -------------------------------------------------------------------------
     def update_session_metadata(
         self, session_id: int, *, metadata: dict[str, Any] | None
     ) -> dict[str, Any] | None:
@@ -915,8 +870,8 @@ class ClinicalSessionRepository:
             if existing is None:
                 return None
             if metadata is not None:
-                existing.metadata_json = session_result_data.serialize_json_payload(
-                    metadata or {}
+                existing.metadata_json = session_result_data.merge_user_metadata(
+                    existing.metadata_json, metadata
                 )
             db_session.commit()
         return self.get_session_detail(safe_session_id)

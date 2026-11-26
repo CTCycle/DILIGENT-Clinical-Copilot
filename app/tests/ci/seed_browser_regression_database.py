@@ -103,6 +103,12 @@ def seed_browser_regression_database() -> tuple[int, int]:
             "session_result_payload": {
                 "report": "Synthetic browser regression report.",
                 "issues": [],
+                "runtime_settings": {"evidence_sources": ["livertox"]},
+            },
+            # Run provenance as recorded by a real launch; editors cannot change it.
+            "metadata": {
+                "evidence_sources": ["livertox"],
+                "agent": {"agent_name": "Default agent", "agent_revision": 1},
             },
         }
     )

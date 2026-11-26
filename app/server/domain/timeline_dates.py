@@ -11,7 +11,6 @@ import re
 from common.utils.clinical_dates import (
     NUMERIC_DATE_TOKEN_RE,
     DateOrder,
-    case_date_order,
     parse_clinical_date,
 )
 
@@ -220,16 +219,6 @@ def find_evidence_dates(
     for _, item in sorted(found, key=lambda pair: pair[0]):
         unique.setdefault(item.interval.value, item)
     return list(unique.values())
-
-
-###############################################################################
-def extract_single_explicit_timeline_date(
-    text: str | None,
-    order: DateOrder | None = None,
-) -> EvidenceDate | None:
-    """Return the one unambiguous calendar date stated in source text."""
-    dates = find_evidence_dates(text, order or case_date_order(text))
-    return dates[0] if len(dates) == 1 else None
 
 
 ###############################################################################

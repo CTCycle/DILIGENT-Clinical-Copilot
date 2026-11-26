@@ -466,6 +466,28 @@ def test_session_inspection_mutations_and_timeline_errors(
     assert metadata_update.status == 200, metadata_update.text()
     assert metadata_update.json()["session_id"] == session_id
 
+    # Run provenance recorded at launch survives metadata edits and cannot be changed.
+    original_metadata = original_detail.get("metadata") or {}
+    provenance = {
+        key: original_metadata[key]
+        for key in ("evidence_sources", "agent")
+        if key in original_metadata
+    }
+    assert provenance.get("evidence_sources"), original_metadata
+    assert metadata_update.json()["metadata"] == {
+        **provenance,
+        "validation_scope": "api-local-boundaries",
+    }
+    tampered = api_context.put(
+        f"/api/inspection/sessions/{session_id}",
+        data={"metadata": {**provenance, "evidence_sources": ["tampered"]}},
+    )
+    assert tampered.status == 422, tampered.text()
+    reloaded_metadata = api_context.get(
+        f"/api/inspection/sessions/{session_id}"
+    ).json()["metadata"]
+    assert reloaded_metadata["evidence_sources"] == provenance["evidence_sources"]
+
     attachment_body = {
         "file_name": "contract.json",
         "media_type": "application/json",
@@ -526,7 +548,10 @@ def test_session_inspection_mutations_and_timeline_errors(
         )
         assert restore.status == 200, restore.text()
         # A manual edit that omits metadata must not clear stored session metadata.
-        assert restore.json()["session"]["metadata"] == {"scope": "api-local-boundaries"}
+        assert restore.json()["session"]["metadata"] == {
+            **provenance,
+            "scope": "api-local-boundaries",
+        }
 
     for response in (
         api_context.get("/api/inspection/sessions/999999"),

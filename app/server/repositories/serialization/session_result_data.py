@@ -84,3 +84,39 @@ def serialize_json_payload(payload: Any) -> str | None:
         return json.dumps(payload, ensure_ascii=False, default=str)
     except TypeError, ValueError:
         return repository_values.normalize_string(payload)
+
+
+###############################################################################
+PROTECTED_METADATA_KEYS = ("evidence_sources", "agent")
+
+
+###############################################################################
+class ProtectedMetadataError(ValueError):
+    """A metadata update tried to change run provenance recorded by the system."""
+
+
+###############################################################################
+def merge_user_metadata(
+    existing_json: str | None, incoming: dict[str, Any]
+) -> str | None:
+    """Apply user metadata while keeping system-recorded run provenance fixed."""
+    existing = parse_session_result_payload(existing_json) or {}
+    changed = [
+        key
+        for key in PROTECTED_METADATA_KEYS
+        if key in incoming and incoming[key] != existing.get(key)
+    ]
+    if changed:
+        raise ProtectedMetadataError(
+            "Run provenance cannot be edited: " + ", ".join(changed) + "."
+        )
+    merged = {
+        key: value
+        for key, value in incoming.items()
+        if key not in PROTECTED_METADATA_KEYS
+    }
+    for key in PROTECTED_METADATA_KEYS:
+        if key in existing:
+            merged[key] = existing[key]
+    return serialize_json_payload(merged)
+

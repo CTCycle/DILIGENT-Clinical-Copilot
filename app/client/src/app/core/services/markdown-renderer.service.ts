@@ -38,6 +38,17 @@ export class MarkdownRendererService {
         out.push(`<pre><code>${this.escapeHtml(code.join('\n'))}</code></pre>`);
         continue;
       }
+      if (this.isTableRow(line) && this.isTableSeparator(lines[i + 1] ?? '')) {
+        const header = this.splitTableRow(line);
+        const rows: string[][] = [];
+        i += 2;
+        while (i < lines.length && this.isTableRow(lines[i])) {
+          rows.push(this.splitTableRow(lines[i]));
+          i += 1;
+        }
+        out.push(this.renderTable(header, rows));
+        continue;
+      }
       const heading = line.match(/^(#{1,6})\s+(.+)$/);
       if (heading) {
         out.push(`<h${heading[1].length}>${this.renderInline(heading[2])}</h${heading[1].length}>`);
@@ -122,11 +133,59 @@ export class MarkdownRendererService {
     return `<ol>${items.map((item) => `<li>${this.renderInline(item)}</li>`).join('')}</ol>`;
   }
 
+  private renderTable(header: string[], rows: string[][]): string {
+    const cells = (values: string[], tag: 'th' | 'td') =>
+      values.map((value) => `<${tag}>${this.renderInline(value)}</${tag}>`).join('');
+    const body = rows.map((row) => `<tr>${cells(row, 'td')}</tr>`).join('');
+    return `<div class="markdown-table"><table><thead><tr>${cells(header, 'th')}</tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+
+  private isTableRow(line: string): boolean {
+    return /^\s*\|.*\|\s*$/.test(line);
+  }
+
+  private isTableSeparator(line: string): boolean {
+    return /^\s*\|(\s*:?-{3,}:?\s*\|)+\s*$/.test(line);
+  }
+
+  private splitTableRow(line: string): string[] {
+    return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  }
+
+  /** Remove Markdown syntax only; textual characters such as hyphens in IDs, names and dates are kept. */
   private stripMarkdownToText(markdown: string): string {
-    return markdown
-      .replace(/```[\s\S]*?```/g, '')
-      .replace(/[#>*_`\-]/g, '')
-      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
-      .trim();
+    const out: string[] = [];
+    let inFence = false;
+    for (const line of markdown.split(/\r?\n/)) {
+      if (/^\s*```/.test(line)) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence) {
+        out.push(line);
+        continue;
+      }
+      if (this.isTableSeparator(line) || /^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) continue;
+      if (this.isTableRow(line)) {
+        out.push(this.splitTableRow(line).map((cell) => this.stripInline(cell)).join('\t'));
+        continue;
+      }
+      out.push(this.stripInline(
+        line
+          .replace(/^\s*#{1,6}\s+/, '')
+          .replace(/^\s*>\s?/, '')
+          .replace(/^(\s*)[-*+]\s+/, '$1• '),
+      ));
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  private stripInline(value: string): string {
+    return value
+      .replace(/!?\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/(\*\*|__)(?=\S)([^*_]+?)\1/g, '$2')
+      .replace(/(^|[^\w*])\*(?=\S)([^*]+?)\*(?!\w)/g, '$1$2')
+      .replace(/(^|[^\w_])_(?=\S)([^_]+?)_(?!\w)/g, '$1$2');
   }
 }

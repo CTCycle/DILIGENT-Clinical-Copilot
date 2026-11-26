@@ -16,6 +16,7 @@ from common.prompts.medication_extraction import (
     build_medication_extraction_retry_prompt,
     build_medication_extraction_user_prompt,
 )
+from common.utils.clinical_dates import parse_clinical_date
 from common.utils.logger import logger
 from services.llm.runtime_config import LLMRuntimeConfig
 from services.llm.generation_policy import GenerationPurpose
@@ -401,7 +402,33 @@ class DrugLlmExtractionMixin(ParserHost):
                     }
                 )
             )
-        return updated
+        return [self._fill_dates_from_source_line(entry, source_text) for entry in updated]
+
+    # -------------------------------------------------------------------------
+    def _fill_dates_from_source_line(
+        self, entry: DrugEntry, source_text: str
+    ) -> DrugEntry:
+        """Fill a missing or unparseable start/stop date stated on the drug's own line.
+
+        A model can omit a date the source states explicitly; the report would
+        then call a documented stop date undocumented.
+        """
+        if not entry.source_span:
+            return entry
+        start, end = entry.source_span
+        line_start = source_text.rfind("\n", 0, start) + 1
+        line_end = source_text.find("\n", end)
+        line = source_text[line_start : line_end if line_end >= 0 else len(source_text)]
+        update: dict[str, Any] = {}
+        if parse_clinical_date(entry.suspension_date) is None:
+            _, stop = self.detect_suspension(line, line)
+            if parse_clinical_date(stop) is not None:
+                update.update(suspension_status=True, suspension_date=stop)
+        if parse_clinical_date(entry.therapy_start_date) is None:
+            _, began = self.detect_start(line, line)
+            if parse_clinical_date(began) is not None:
+                update.update(therapy_start_status=True, therapy_start_date=began)
+        return entry.model_copy(update=update) if update else entry
 
     # -------------------------------------------------------------------------
     async def extract_drugs_from_therapy_hybrid(

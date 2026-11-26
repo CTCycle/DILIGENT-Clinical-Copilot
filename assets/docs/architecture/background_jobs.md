@@ -26,6 +26,10 @@ Each job tracks:
 `stop_requested` is a control signal, not a terminal status. A running job
 continues to report `running` while its worker is unwinding, which keeps its
 concurrency scope occupied and makes the API truthful about worker lifetime.
+Clients therefore keep a cancelled run busy ("Stopping…") and keep polling until
+the job is terminal; the revision page offers **Start revision** again only then,
+because a start while the stopping worker still owns `revision:{root_session_id}`
+is rejected with 409.
 
 ```mermaid
 stateDiagram-v2

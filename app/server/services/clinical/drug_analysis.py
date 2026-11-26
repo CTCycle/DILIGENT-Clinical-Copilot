@@ -7,7 +7,7 @@ import asyncio
 import json
 import re
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 from common.prompts.clinical_assessment import (
     EXTERNAL_EVIDENCE_CLINICAL_SYSTEM_PROMPT,
@@ -56,6 +56,36 @@ RATE_LIMIT_WAIT_HINT_RE = re.compile(
     re.IGNORECASE,
 )
 
+
+
+###############################################################################
+def _has_text(value: Any) -> bool:
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, dict):
+        return any(_has_text(item) for item in cast(dict[Any, Any], value).values())
+    if isinstance(value, list):
+        return any(_has_text(item) for item in cast(list[Any], value))
+    return False
+
+
+###############################################################################
+def is_empty_model_text(text: str | None) -> bool:
+    """True for blank output and JSON payloads with no prose, such as `{}`.
+
+    A provider can return an empty structured object instead of a narrative;
+    it must never be rendered as a report section.
+    """
+    stripped = (text or "").strip()
+    if not stripped:
+        return True
+    if stripped[0] not in "{[n":
+        return False
+    try:
+        parsed = json.loads(stripped)
+    except ValueError:
+        return False
+    return not _has_text(parsed)
 
 ###############################################################################
 class DrugAnalysisService:
@@ -183,6 +213,8 @@ class DrugAnalysisService:
                 )
                 await asyncio.sleep(delay)
         response_text = self.coerce_chat_text(raw_response).strip()
+        if not response_text:
+            return ""
         if not self.is_materially_in_report_language(response_text, report_language):
             logger.warning(
                 "Language mismatch detected for drug analysis '%s' (target=%s); applying one repair pass",
@@ -531,12 +563,12 @@ class DrugAnalysisService:
     # -------------------------------------------------------------------------
     @staticmethod
     def coerce_chat_text(raw_response: Any) -> str:
-        if isinstance(raw_response, str):
-            return raw_response.strip()
+        """Return the model's prose, or "" when the response carries no text."""
         if isinstance(raw_response, dict):
             for key in ("content", "text", "response"):
                 value = raw_response.get(key)
                 if isinstance(value, str) and value.strip():
-                    return value.strip()
-            return json.dumps(raw_response, ensure_ascii=False)
-        return str(raw_response).strip()
+                    return DrugAnalysisService.coerce_chat_text(value)
+            raw_response = json.dumps(raw_response, ensure_ascii=False)
+        text = (raw_response if isinstance(raw_response, str) else str(raw_response)).strip()
+        return "" if is_empty_model_text(text) else text
