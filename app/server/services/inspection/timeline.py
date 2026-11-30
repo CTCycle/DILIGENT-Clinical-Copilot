@@ -9,7 +9,7 @@ from contextlib import suppress
 import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Any, TypeVar, cast
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from common.utils.logger import logger
 from domain.agents import AgentExecutionContext
@@ -35,6 +35,9 @@ from services.clinical.timeline import PatientTimelineExtractor
 from services.inspection.runtime import coerce_optional_str
 from services.session.text_section_parser import parse_initial_text_sections
 from sqlalchemy.exc import IntegrityError
+
+if TYPE_CHECKING:
+    from services.agents import AgentService
 
 ###############################################################################
 T = TypeVar("T")
@@ -362,7 +365,7 @@ def _fallback_section_events(
 class InspectionTimelineMixin:
     session_timeline_repository: Any
     clinical_session_repository: Any
-    agent_service: Any
+    agent_service: AgentService
     timeline_extractor: Any
     timeline_generation_lock: Any
     timeline_generation_inflight: set[int]

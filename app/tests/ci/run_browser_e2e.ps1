@@ -157,7 +157,10 @@ try {
     }
     $backendReady = $true
 
-    $frontend = Start-Process -FilePath 'npm.cmd' -ArgumentList 'run', 'preview', '--', '--host', '127.0.0.1', '--port', '9847', '--strictPort' -WorkingDirectory $clientDir -RedirectStandardOutput $frontendOut -RedirectStandardError $frontendErr -WindowStyle Hidden -PassThru
+    # Start the preview server directly: behind npm.cmd it runs as a detached
+    # grandchild that survives Stop-ProcessTree and keeps port 9847 open.
+    $node = (Get-Command node -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $frontend = Start-Process -FilePath $node -ArgumentList './scripts/preview-server.mjs', '--host', '127.0.0.1', '--port', '9847', '--strictPort' -WorkingDirectory $clientDir -RedirectStandardOutput $frontendOut -RedirectStandardError $frontendErr -WindowStyle Hidden -PassThru
     if (-not (Wait-HttpReady 'http://127.0.0.1:9847/')) {
         Write-Diagnostics 'frontend readiness failure' $frontend $frontendOut $frontendErr
         throw 'Frontend did not become ready before the browser E2E deadline.'

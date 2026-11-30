@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from common.exceptions import ServiceNotFoundError
 from domain.agents import AgentExecutionContext
@@ -20,6 +20,9 @@ from services.inspection.revision_agent import (
 from services.inspection.revision_recovery import (
     REVISION_JOB_MISSING_STATUS_MESSAGE,
 )
+
+if TYPE_CHECKING:
+    from services.agents import AgentService
 
 
 ###############################################################################
@@ -40,7 +43,7 @@ class SessionRevisionValidationError(ValueError):
 ###############################################################################
 class InspectionRevisionScaffoldMixin:
     session_revision_repository: Any
-    agent_service: Any
+    agent_service: AgentService
     jobs: Any
     job_start_lock: Any
     revision_agent_runner: Any
