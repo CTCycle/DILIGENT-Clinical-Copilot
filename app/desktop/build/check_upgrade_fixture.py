@@ -67,6 +67,17 @@ def main() -> None:
                 raise RuntimeError(
                     "The upgraded database did not reach the expected Alembic head."
                 )
+            # v3.6.0 model settings must become exactly one default agent.
+            default_agents = connection.execute(
+                "SELECT d.id FROM agent_definitions AS d "
+                "JOIN agent_revisions AS r "
+                "ON r.agent_id = d.id AND r.revision_number = d.current_revision "
+                "WHERE d.is_default = 1 AND d.is_active = 1 AND d.is_archived = 0"
+            ).fetchall()
+            if len(default_agents) != 1:
+                raise RuntimeError(
+                    "The upgraded database must contain one active default agent."
+                )
 
 
 if __name__ == "__main__":

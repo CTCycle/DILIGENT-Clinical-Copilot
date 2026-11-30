@@ -33,7 +33,7 @@ def seed(baseline_version: str) -> None:
             "patient_name": "Synthetic MSI Upgrade Subject",
             "patient_visit_date": date(2026, 10, 18),
             "session_timestamp": datetime(2026, 10, 18, 9),
-            "session_status": "successful",
+            "session_status": "completed",
             "anamnesis": "Synthetic upgrade fixture; no real patient data.",
             "drugs": "Amoxicillin 500 mg BID",
             "laboratory_analysis": "ALT 210 U/L; ALP 130 U/L.",
