@@ -1,7 +1,19 @@
 # Windows Desktop Release
 Last updated: 2026-11-30
 
-The latest published release is [v3.6.0](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.6.0), published on 2026-11-03 from tag commit `b487b98465a799f9ae1a7772fc28cb08355451f9`. This document is the durable record of release identity, artifact hashes, hosted gates, local acceptance, unsigned status, and waivers.
+The latest published release is [v3.7.0](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.7.0), published on 2026-11-30 from tag commit `6b1534baf478b5e5631c4d32edb6cff2c30483d0`. This document is the durable record of release identity, artifact hashes, hosted gates, local acceptance, unsigned status, and waivers.
+
+## Published release: v3.7.0 (minor, latest)
+
+The public [v3.7.0 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.7.0) is the latest release. Tag v3.7.0 resolves to source commit `6b1534baf478b5e5631c4d32edb6cff2c30483d0` (`main` and `develop` at publication). Prepare run [46436765149](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46436765149) and the owner-approved publish run [46443127824](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46443127824) succeeded. An earlier prepare run ([46432181100](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46432181100)) failed only at the populated upgrade gate: the fixture seeder still wrote the v3.5.0-era status `successful`, which the v3.6.0 baseline rejects. It now seeds `completed`, and the post-upgrade check also requires exactly one active default agent. Published assets were downloaded and their digests match the candidate receipt.
+
+| Published artifact | SHA-256 |
+|---|---|
+| DILIGENT-v3.7.0-windows-x64-portable.exe | 07dfb58ff3312a7614723d28fade5604bf5658a214c8aaf5d01a02b369399f80 |
+| DILIGENT-v3.7.0-windows-x64.msi | 8200f1e45d89a1187ea809a60f1b57474ae1c8ef80b0753b0b92f624bae83505 |
+| DILIGENT-v3.7.0-windows-x64.sha256 | d197fc7919b2b90f24f535d64ab4201198ead4b7d5ec0bb8f75f99c61a45f354 |
+
+Binaries are unsigned. The hosted candidate run passed the backend, persistence (SQLite and PostgreSQL), frontend, Windows Full browser (66), LiveProvider and security gates, the portable and deep-path smoke, the MSI install/uninstall/reinstall lifecycle, and an in-place upgrade from the published v3.6.0 MSI (digest `1583e9b0…`) with sessions, versions, settings, integrity, migration head `202611200001` and the migrated default agent verified, and user data surviving uninstall. Local acceptance of the exact candidate on Windows 11 Pro verified checksums, passed `smoke_release.ps1` for the portable and a deep path, and passed a 17-check CDP UI run against an isolated `LOCALAPPDATA` (styled UI, Default agent listed, `/clinical-sessions` full reload, a settings change surviving reload, no HTTP >= 400 responses or console errors, cooperative close with backend exit and port release). A scan of the extracted runtime found no credentials, databases, logs, tests, virtual environments or `node_modules`; the only key-like files are the public certifi CA bundle and the tracked, empty `.env.example`. Before preparation, local checks passed 1041 backend unit, 27 SQLite persistence, 248 frontend, 4 cargo and 66 Windows Full browser tests. The owner waived clinician-adjudicated cases, an assistive-technology pass, clean-host WebView2, a populated native analysis and successful revision finalization with a real model, and a local elevated MSI install; the [status ledger](../project_status_ledger.md) keeps the clinical-use hold open for those lanes.
 
 ## Published release: v3.5.0 (historical)
 
@@ -33,7 +45,7 @@ The public [v3.5.1 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot
 
 Binaries are unsigned. Before preparation, local checks passed (892 backend unit tests, 112 frontend tests, 57-test Windows Full browser suite). Local inspection of the first candidate build found the packaged window showing `asset not found`: the staged Tauri config set `frontendDist` to an absolute drive-letter path, which Tauri does not embed. The build now writes a path relative to `src-tauri`, and the smoke script no longer applies the current API-boundary assertions to the v3.5.0 upgrade baseline. The exact published portable EXE was launched natively (WebView2 inspection showed the bundled DILI Agent UI, `/api/health` ok, clean close, no orphan processes). The existing smoke checks only window title and health, so UI rendering is not automated; the owner-approved waivers were populated native analysis, clean-host WebView2, and local MSI install (needs elevation; hosted MSI lifecycle and v3.5.0 upgrade gates passed). The [v3.5.0 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.5.0) remains documented below.
 
-## Published release: v3.6.0 (minor, latest)
+## Published release: v3.6.0 (minor, historical)
 
 The public [v3.6.0 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.6.0) is the latest release. Tag v3.6.0 resolves to source commit `b487b98465a799f9ae1a7772fc28cb08355451f9` (`main` and `develop`). Prepare run [41637519430](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/41637519430) and the approved publish run [41684111486](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/41684111486) succeeded. An earlier prepare run failed only at the LiveProvider gate because the test used the retired `deepseek-v4-flash` id (HTTP 400); the test now uses `deepseek-v4.1-flash`. Published assets were downloaded and their digests match the candidate receipt.
 
