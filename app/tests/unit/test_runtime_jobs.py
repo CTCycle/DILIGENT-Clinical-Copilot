@@ -223,16 +223,12 @@ def test_shutdown_stops_new_work_and_waits_for_cooperative_worker() -> None:
 def test_terminal_job_records_are_bounded() -> None:
     manager = JobManager()
     manager.max_terminal_jobs = 2
-    job_ids = [manager.start_job("bounded_test", dict) for _ in range(3)]
-    for job_id in job_ids:
-        for _ in range(20):
-            if manager.get_job_status(job_id) is None or manager.get_job_status(job_id)[
-                "status"
-            ] in {
-                "completed",
-                "failed",
-                "cancelled",
-            }:
-                break
-            time.sleep(0.05)
+    for _ in range(3):
+        manager.start_job("bounded_test", dict)
+    # Workers prune before they deregister, so an empty thread map means every
+    # job is terminal and pruned; a fixed per-job budget flaked on slow runners.
+    deadline = time.monotonic() + 10
+    while manager.threads and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not manager.threads
     assert len(manager.jobs) <= 2
