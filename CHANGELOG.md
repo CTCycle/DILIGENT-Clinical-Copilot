@@ -2,13 +2,46 @@
 
 Release notes for DILIGENT Clinical Copilot. Earlier releases (v3.5.1 and before) are described on the [GitHub Releases](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases) page.
 
-## 3.6.1 (unreleased)
+## 3.7.0 (2026-11-30)
 
-- Recover desktop startup after an interrupted runtime extraction and verify the cached runtime before executing it.
-- Block Windows MSI downgrades and include the project license notice and frontend dependency notices in desktop packages.
-- Use stable inputs for freezing the backend and preserve the development environment when dependency downloads fail.
-- Choose models, reasoning levels, instructions, and retrieval preferences per agent in the Agents workspace instead of in Settings. On upgrade, the v3.6.0 model settings become the default agent.
-- Upgrade only from v3.6.0: databases from earlier releases are refused and must first be opened with v3.6.0. Old compatibility code was removed, including readers for pre-agent session payloads, the per-request revision limits, and the automatic switch to another installed Ollama model when the configured one is missing.
+Compared with v3.6.0 (2026-11-03). Minor release: the stack, packaging, and data locations are unchanged, and v3.6.0 data is upgraded automatically. The planned 3.6.1 patch was never published; its changes are included here.
+
+### Highlights
+
+- **Agents workspace.** Models, per-model reasoning levels, instructions, report template, and retrieval policy now live in reusable, versioned agents instead of Settings. One agent bundles three independently enabled capabilities (DILI Assessment, DILI Revision, Timeline) and has an active, locked, or archived lifecycle. The DILI Agent wizard, report revision, and Patient Timeline regeneration each let you pick the agent; every run freezes the exact agent revision, instructions, and report template in its snapshot.
+- **Simpler revision and timeline configuration.** The revision pipeline (stages, task and tool-iteration limits, tools) is fixed by the application; a revision agent takes one model and optional custom instructions. A timeline agent takes one model. Batch/concurrency, LLM timeout, and the Ollama seed remain global settings.
+- **Settings → Providers & Models** keeps provider access keys, model catalogs, and the shared RAG index settings. Catalogs are contacted only when you load or refresh them, and the last result is cached.
+- **More robust desktop runtime.** Startup recovers from an interrupted runtime extraction, every launch verifies the extracted runtime against the manifest embedded in the executable, and the MSI blocks downgrades. Packages now include the project license and frontend dependency notices.
+
+### Improvements
+
+- Report integrity: the report header reads evidence sources and agent from the executed run (editable metadata can no longer change provenance); a neutral **Reported Therapy** heading; ISO start/stop dates are read from each drug's own line; empty model output is replaced by fallback text with a `model_output_incomplete` warning and a human-review flag; combination products keep one parent identity; Markdown tables render; plain-text **Copy report** keeps hyphens and ISO dates.
+- Patient Timeline fallback keeps distinct explicit dates as separate events and is labelled as a fallback in the jobs list.
+- Revision cancellation shows *Stopping* until the worker has released its slot.
+- Responsive layout for compact viewports, lazy-loaded pages, and a persisted light/dark theme choice.
+- Clear All asks for confirmation before discarding unsaved input; cancelled RAG and update jobs report their state consistently.
+- Smaller embedding batches for steadier RAG indexing.
+- Launchers: `start_on_windows.bat` starts the application; setup, maintenance, and release builds moved to `setup_and_maintenance.ps1`.
+
+### Fixes and security
+
+- Concurrent timeline jobs each use their own model client, and simultaneous revision or timeline starts return 409 instead of a database-lock error.
+- Agent pickers and timeline regeneration stay on the selected agent; missing provider catalogs load in the agent editor without substituting models.
+- Validation errors and logs are redacted, and invalid visit dates are rejected.
+- Desktop dependencies updated for RUSTSEC-2026-0486 (`rustix`), RUSTSEC-2026-0592 (`url`), and RUSTSEC-2026-0548 (`zip`).
+
+### Removed
+
+- Settings → Models (replaced by Agents) and its per-session model overrides.
+- Compatibility code for databases older than v3.6.0, pre-agent session payloads, per-request revision limits, and the automatic switch to another installed Ollama model when the configured one is missing.
+
+### Upgrade notes
+
+- **Upgrade from v3.6.0 only.** Databases from earlier releases are refused; open them with v3.6.0 first. Back up `%LOCALAPPDATA%\DILIGENT\data` (or `data/` in source mode) before upgrading; migrations are forward-only and the MSI refuses downgrades.
+- Your v3.6.0 model settings become the **Default agent** on first start. Review it in **Agents**.
+- Let queued analyses finish, or cancel them, before upgrading. Runs still queued from v3.6.0 have no agent and fail on resume with "No agent runtime is active"; relaunch them from the session.
+- Execution settings moved from `/api/model-config` to `/api/agents`. This affects only API clients other than the bundled interface.
+- Both MSI and portable builds remain unsigned.
 
 ## 3.6.0 (2026-11-03)
 

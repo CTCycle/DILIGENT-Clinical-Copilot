@@ -1,5 +1,5 @@
 # Testing and Quality
-Last updated: 2026-11-02
+Last updated: 2026-11-30
 
 ## Testing standards
 
@@ -14,7 +14,7 @@ Last updated: 2026-11-02
 
 The Windows CI workflow is the required source-regression gate. It covers:
 
-- backend compilation, Alembic upgrade/head and metadata-drift checks, Ruff, Pyright, and backend unit tests;
+- backend compilation, Alembic upgrade/head and metadata-drift checks, Ruff, Pyright (`standard` mode, zero errors required), and backend unit tests;
 - SQLite and PostgreSQL persistence contracts;
 - the consolidated Angular/Vitest suite, including runtime network configuration contracts, and the Angular production build;
 - deterministic Windows browser E2E and the synthetic access-key lifecycle;

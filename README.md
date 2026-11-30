@@ -82,7 +82,7 @@ Download one of the Windows x64 builds from [Releases](https://github.com/CTCycl
 | `DILIGENT-vX.Y.Z-windows-x64.msi` | You want a standard installation with an uninstall entry. Installing a newer MSI upgrades in place and keeps your data. |
 | `DILIGENT-vX.Y.Z-windows-x64-portable.exe` | You want a single executable with no installation. It extracts its runtime under `%LOCALAPPDATA%\DILIGENT\rt` on first launch. |
 
-Both builds are unsigned, so Windows SmartScreen may show an unknown-publisher prompt. Both use the Windows WebView2 runtime and keep settings and data in `%LOCALAPPDATA%\DILIGENT\data`; uninstalling the MSI or deleting the portable EXE does not remove that data.
+Both builds are unsigned, so Windows SmartScreen may show an unknown-publisher prompt. Both use the Windows WebView2 runtime and keep settings and data in `%LOCALAPPDATA%\DILIGENT\data`; uninstalling the MSI or deleting the portable EXE does not remove that data. Upgrades are supported from v3.6.0 onward; data from an earlier release must first be opened with v3.6.0 (see the [Changelog](CHANGELOG.md)).
 
 ### Run from source
 
