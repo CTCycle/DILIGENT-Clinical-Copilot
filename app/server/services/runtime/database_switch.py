@@ -266,10 +266,14 @@ def _rebind_database_services() -> None:
 
 def _invalidate_database_snapshots() -> None:
     from services.catalogs.runtime import reload_reference_catalog_snapshot
+    from services.terminology.index import get_terminology_index_cache
     from services.text.vocabulary import invalidate_text_normalization_snapshot
 
     reload_reference_catalog_snapshot()
     invalidate_text_normalization_snapshot()
+    # The index is keyed by terminology revision, which another database can
+    # share while holding different names.
+    get_terminology_index_cache().invalidate()
 
 
 @lru_cache(maxsize=1)

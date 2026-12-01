@@ -325,3 +325,20 @@ def test_run_startup_validations_requires_reference_catalogs(
 
     with pytest.raises(RuntimeError, match="Reference catalogs"):
         startup_validation.run_startup_validations(get_server_settings())
+
+
+###############################################################################
+def test_database_switch_invalidates_terminology_index(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import services.catalogs.runtime as catalogs_runtime
+    import services.text.vocabulary as vocabulary
+    from services.terminology.index import get_terminology_index_cache
+
+    monkeypatch.setattr(catalogs_runtime, "reload_reference_catalog_snapshot", lambda: None)
+    monkeypatch.setattr(vocabulary, "invalidate_text_normalization_snapshot", lambda: None)
+    cache = get_terminology_index_cache()
+    cache.get(7, lambda: ["amoxicillin"])
+    assert cache.stats()["loaded"] == 1
+
+    database_switch_module._invalidate_database_snapshots()
+
+    assert cache.stats() == {"loaded": 0, "revision": None}
