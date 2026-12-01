@@ -42,6 +42,7 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
       ?? this.agents.preferredFor('timeline')
     );
   });
+  readonly agentNotice = computed(() => this.agents.fallbackNotice('timeline', this.timelineAgentId()));
   readonly modelName = computed(() => {
     const ref = this.agent()?.revision.configuration.timeline.model;
     return ref?.model ? `${ref.provider} / ${ref.model}` : '';

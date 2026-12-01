@@ -131,6 +131,7 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
             error: signal(null),
             selectableFor: () => [timelineAgent],
             preferredFor: () => timelineAgent,
+            fallbackNotice: () => null,
             load: vi.fn().mockResolvedValue([]),
           },
         },

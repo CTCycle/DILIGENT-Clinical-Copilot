@@ -96,6 +96,21 @@ export class AgentsStateService {
     return selectable.find((agent) => agent.is_default) ?? selectable[0] ?? null;
   }
 
+  /**
+   * Visible notice when a picker's chosen agent stopped being selectable (deleted,
+   * archived, deactivated or capability disabled) and the picker fell back.
+   */
+  fallbackNotice(capability: Capability, selectedId: string | null): string | null {
+    if (!selectedId || this.status() !== 'ready') return null;
+    if (this.selectableFor(capability).some((agent) => agent.id === selectedId)) return null;
+    const missing = this.byId(selectedId);
+    const subject = missing
+      ? `The selected agent "${this.displayName(missing)}" is no longer available`
+      : 'The selected agent was deleted';
+    const fallback = this.preferredFor(capability);
+    return fallback ? `${subject}; using "${this.displayName(fallback)}" instead.` : `${subject}.`;
+  }
+
   byId(id: string): Agent | null {
     return this.all().find((agent) => agent.id === id) ?? null;
   }

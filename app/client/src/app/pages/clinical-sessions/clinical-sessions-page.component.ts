@@ -225,6 +225,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       ?? this.agentsState.preferredFor('revision')
     );
   });
+  readonly revisionAgentNotice = computed(() => this.agentsState.fallbackNotice('revision', this.revisionAgentId()));
   readonly revisionAgentSummary = computed(() => {
     const config = this.revisionAgent()?.revision.configuration.revision;
     if (!config) return '';

@@ -456,6 +456,7 @@
                   <button type="button" class="btn btn-primary" (click)="startRevision()" [disabled]="revisionRunning() || !revisionAgent()">Start revision</button>
                 </div>
               </div>
+              @if (revisionAgentNotice(); as notice) { <p class="clinical-session-panel-note" role="status">{{ notice }}</p> }
               @if (revisionAgentLoading()) { <p class="clinical-session-panel-note">Loading revision agents...</p> }
               @if (revisionAgentError()) { <p class="clinical-session-panel-note is-error">{{ revisionAgentError() }}</p> }
             </div>

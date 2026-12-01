@@ -113,6 +113,7 @@ export class AnalysisWizardComponent {
       ?? this.agentsState.preferredFor('assessment')
     );
   });
+  readonly agentNotice = computed(() => this.agentsState.fallbackNotice('assessment', this.selectedAgentId()));
   readonly configKey = computed(() => JSON.stringify([this.agent()?.id ?? null, this.agent()?.current_revision ?? null]));
 
   private readonly formCurrent = computed(() => this.record()?.formKey === this.formKey());

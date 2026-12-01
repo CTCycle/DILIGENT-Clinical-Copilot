@@ -78,6 +78,18 @@ describe('AgentsStateService', () => {
     expect(service.preferredFor('timeline')).toBeNull();
   });
 
+  it('explains when a selected agent is no longer selectable and names the fallback', async () => {
+    await service.load();
+    expect(service.fallbackNotice('assessment', null)).toBeNull();
+    expect(service.fallbackNotice('assessment', 'a2')).toBeNull();
+    expect(service.fallbackNotice('assessment', 'a3')).toBe(
+      'The selected agent "a3" is no longer available; using "a1" instead.',
+    );
+    expect(service.fallbackNotice('timeline', 'gone')).toBe(
+      'The selected agent was deleted; using "a1" instead.',
+    );
+  });
+
   it('replaces the cached agent with the server response on save', async () => {
     await service.load();
     const saved = makeAgent('a1', { is_default: true, current_revision: 2 });

@@ -28,6 +28,7 @@
       </p>
       <button type="button" class="btn btn-primary" (click)="generateTimeline()" [disabled]="!canGenerate()">{{ generationRunning() ? 'Generating timeline…' : 'Generate Timeline' }}</button>
     </div>
+    @if (agentNotice(); as notice) { <p class="timeline-status" role="status">{{ notice }}</p> }
     @if (generationStatus()) { <p class="timeline-status" aria-live="polite">{{ generationStatus() }}</p> }
     @if (generationError()) { <p class="is-error" role="alert">{{ generationError() }}</p> }
   </section>
