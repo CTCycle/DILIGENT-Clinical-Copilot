@@ -14,7 +14,8 @@ from fastapi.testclient import TestClient
 from repositories.schemas.base import Base
 from repository_fixtures import build_repository_graph
 from services.agents import AgentService
-from sqlalchemy import create_engine
+from repositories.schemas.configuration import AgentRevision
+from sqlalchemy import create_engine, update
 from test_agents import (
     _FakeAccessKeys,
     _FakeModelConfigService,
@@ -182,3 +183,25 @@ def test_default_lifecycle_duplicate_and_delete(client: TestClient) -> None:
     client.put(f"/api/agents/{named.json()['id']}/lifecycle", json={"is_locked": False})
     assert client.delete(f"/api/agents/{named.json()['id']}").status_code == 204
     assert client.get(f"/api/agents/{named.json()['id']}").status_code == 404
+
+
+###############################################################################
+def test_list_skips_agent_with_invalid_stored_configuration(
+    client: TestClient, tmp_path: Path
+) -> None:
+    valid = _create(client, "Valid")
+    broken = _create(client, "Broken")
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'agents.db'}", future=True)
+    with engine.begin() as connection:
+        connection.execute(
+            update(AgentRevision)
+            .where(AgentRevision.id == broken["revision"]["revision_id"])
+            .values(configuration_json={"schema_version": 4, "unknown": True})
+        )
+    engine.dispose()
+
+    response = client.get("/api/agents")
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["agents"]] == [valid["id"]]
+    selectable = client.get("/api/agents", params={"selectable_for": "assessment"})
+    assert [item["id"] for item in selectable.json()["agents"]] == [valid["id"]]

@@ -33,3 +33,30 @@ def test_concurrent_session_writes_remain_isolated(persistence_engine) -> None: 
     )
     assert total == 4
     assert {item["session_id"] for item in items} == set(session_ids)
+
+
+###############################################################################
+def test_concurrent_set_default_leaves_exactly_one_default(persistence_engine) -> None:  # type: ignore[no-untyped-def]
+    repository = build_repository_graph(engine=persistence_engine).agent_repository
+    agent_ids = [
+        repository.create_agent(
+            name=f"Agent {index}",
+            description="",
+            configuration={"v": index},
+            configuration_hash="a" * 64,
+            schema_version=4,
+            is_default=index == 0,
+        )["id"]
+        for index in range(4)
+    ]
+
+    def promote(agent_id: str) -> str:
+        graph = build_repository_graph(engine=persistence_engine)
+        return graph.agent_repository.set_default(agent_id)["id"]
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        promoted = list(executor.map(promote, agent_ids * 3))
+
+    assert promoted == agent_ids * 3
+    defaults = [item["id"] for item in repository.list_agents() if item["is_default"]]
+    assert len(defaults) == 1

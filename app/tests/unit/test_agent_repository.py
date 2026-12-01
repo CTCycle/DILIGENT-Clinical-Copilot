@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -17,10 +18,10 @@ from repositories.agent_repository import (
     AgentRevisionConflictError,
 )
 from repositories.schemas.base import Base
-from repositories.schemas.clinical import ClinicalSession
+from repositories.schemas.clinical import ClinicalSession, ClinicalSessionTimeline
 from repositories.schemas.configuration import AgentDefinition
 from repository_fixtures import build_repository_graph
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.exc import IntegrityError
 
 
@@ -200,6 +201,48 @@ def test_delete_is_blocked_for_default_locked_and_referenced_agents(
     assert repository.get_revision(free["revision"]["id"]) is None
     with pytest.raises(AgentNotFoundError):
         repository.delete_agent(free["id"])
+
+
+# -----------------------------------------------------------------------------
+def test_list_counts_references_with_one_query_per_listing(
+    repository: AgentRepository,
+) -> None:
+    agents = [_create(repository, f"Agent {index}") for index in range(4)]
+    with repository.session_factory.begin() as db_session:
+        session = ClinicalSession(
+            patient_name="P", agent_revision_id=agents[0]["revision"]["id"]
+        )
+        db_session.add(session)
+        db_session.flush()
+        db_session.add(
+            ClinicalSessionTimeline(
+                session_id=session.id,
+                generated_at=datetime(2026, 1, 1),
+                generation_status="fallback",
+                timeline_payload_json="{}",
+                agent_revision_id=agents[0]["revision"]["id"],
+            )
+        )
+        db_session.add(
+            ClinicalSession(
+                patient_name="Q", agent_revision_id=agents[2]["revision"]["id"]
+            )
+        )
+
+    statements: list[str] = []
+
+    def record(*args: Any) -> None:
+        statements.append(args[2])
+
+    event.listen(repository.engine, "before_cursor_execute", record)
+    try:
+        listed = repository.list_agents()
+    finally:
+        event.remove(repository.engine, "before_cursor_execute", record)
+
+    assert [item["reference_count"] for item in listed] == [2, 0, 1, 0]
+    # One query for the agents and one grouped count, not one per agent.
+    assert len(statements) == 2
 
 
 # -----------------------------------------------------------------------------

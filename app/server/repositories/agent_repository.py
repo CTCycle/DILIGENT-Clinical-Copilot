@@ -7,7 +7,8 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, union_all, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from repositories.context import RepositoryContext
@@ -112,33 +113,64 @@ class AgentRepository:
             .where(*conditions)
             .order_by(AgentDefinition.created_at.asc(), AgentDefinition.id.asc())
         ).all()
+        counts = self._reference_counts(
+            db_session, [definition.id for definition, _ in rows]
+        )
         return [
-            self._agent_dict(
-                definition,
-                revision,
-                self._reference_count(db_session, definition.id),
-            )
+            self._agent_dict(definition, revision, counts.get(definition.id, 0))
             for definition, revision in rows
         ]
 
     # -------------------------------------------------------------------------
     @staticmethod
-    def _reference_count(db_session: Session, agent_id: str) -> int:
-        """Count persisted runs that point at any revision of the agent."""
+    def _reference_counts(
+        db_session: Session, agent_ids: list[str]
+    ) -> dict[str, int]:
+        """Count persisted runs that point at any revision of each agent.
 
-        revision_ids = select(AgentRevision.id).where(
-            AgentRevision.agent_id == agent_id
-        )
-        total = 0
-        for model in (ClinicalSession, ClinicalSessionRevisionRun, ClinicalSessionTimeline):
-            total += int(
-                db_session.execute(
-                    select(func.count())
-                    .select_from(model)
-                    .where(model.agent_revision_id.in_(revision_ids))
-                ).scalar_one()
+        One grouped query over the three referencing tables, whatever the
+        number of agents.
+        """
+
+        if not agent_ids:
+            return {}
+        references = union_all(
+            *(
+                select(model.agent_revision_id.label("agent_revision_id")).where(
+                    model.agent_revision_id.is_not(None)
+                )
+                for model in (
+                    ClinicalSession,
+                    ClinicalSessionRevisionRun,
+                    ClinicalSessionTimeline,
+                )
             )
-        return total
+        ).subquery()
+        rows = db_session.execute(
+            select(AgentRevision.agent_id, func.count())
+            .join(references, references.c.agent_revision_id == AgentRevision.id)
+            .where(AgentRevision.agent_id.in_(agent_ids))
+            .group_by(AgentRevision.agent_id)
+        ).all()
+        return {str(agent_id): int(count) for agent_id, count in rows}
+
+    # -------------------------------------------------------------------------
+    @staticmethod
+    def _lock_agents(db_session: Session) -> None:
+        """Serialize default changes across concurrent transactions.
+
+        SQLite already holds the write lock (BEGIN IMMEDIATE). On PostgreSQL
+        the row locks, taken in id order so two writers cannot deadlock, make a
+        concurrent default change wait; its next statement then sees the
+        committed default instead of a stale snapshot that would violate the
+        single-default index.
+        """
+
+        db_session.execute(
+            select(AgentDefinition.id)
+            .order_by(AgentDefinition.id)
+            .with_for_update()
+        ).all()
 
     # -------------------------------------------------------------------------
     @staticmethod
@@ -197,6 +229,7 @@ class AgentRepository:
         agent_id = uuid4().hex
         with unit_of_work(session_factory=self.session_factory, immediate=True) as db:
             if is_default:
+                self._lock_agents(db)
                 self._clear_default(db, keep_id=agent_id)
             definition = AgentDefinition(
                 id=agent_id,
@@ -286,6 +319,7 @@ class AgentRepository:
     # -------------------------------------------------------------------------
     def set_default(self, agent_id: str) -> dict[str, Any]:
         with unit_of_work(session_factory=self.session_factory, immediate=True) as db:
+            self._lock_agents(db)
             definition = db.get(AgentDefinition, agent_id)
             if definition is None:
                 raise AgentNotFoundError(agent_id)
@@ -332,21 +366,36 @@ class AgentRepository:
 
     # -------------------------------------------------------------------------
     def delete_agent(self, agent_id: str) -> None:
-        with unit_of_work(session_factory=self.session_factory, immediate=True) as db:
-            definition = db.get(AgentDefinition, agent_id)
-            if definition is None:
-                raise AgentNotFoundError(agent_id)
-            if definition.is_default:
-                raise AgentDeleteBlockedError("The default agent cannot be deleted.")
-            if definition.is_locked:
-                raise AgentDeleteBlockedError("Unlock the agent before deleting it.")
-            count = self._reference_count(db, agent_id)
-            if count:
-                raise AgentDeleteBlockedError(
-                    f"The agent is referenced by {count} saved run(s); archive it instead."
+        try:
+            with unit_of_work(
+                session_factory=self.session_factory, immediate=True
+            ) as db:
+                definition = db.get(AgentDefinition, agent_id)
+                if definition is None:
+                    raise AgentNotFoundError(agent_id)
+                if definition.is_default:
+                    raise AgentDeleteBlockedError(
+                        "The default agent cannot be deleted."
+                    )
+                if definition.is_locked:
+                    raise AgentDeleteBlockedError(
+                        "Unlock the agent before deleting it."
+                    )
+                count = self._reference_counts(db, [agent_id]).get(agent_id, 0)
+                if count:
+                    raise AgentDeleteBlockedError(
+                        f"The agent is referenced by {count} saved run(s); "
+                        "archive it instead."
+                    )
+                db.execute(
+                    delete(AgentRevision).where(AgentRevision.agent_id == agent_id)
                 )
-            db.execute(delete(AgentRevision).where(AgentRevision.agent_id == agent_id))
-            db.delete(definition)
+                db.delete(definition)
+        except IntegrityError as exc:
+            # A run saved a reference after the count (PostgreSQL foreign key).
+            raise AgentDeleteBlockedError(
+                "The agent was referenced by a run that just started; archive it instead."
+            ) from exc
 
     # -------------------------------------------------------------------------
     def list_revisions(self, agent_id: str) -> list[dict[str, Any]]:

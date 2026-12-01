@@ -5,11 +5,14 @@ from __future__ import annotations
 
 from typing import Any, cast
 
+from pydantic import ValidationError
+
 from common.exceptions import (
     ServiceConflictError,
     ServiceNotFoundError,
     ServiceValidationError,
 )
+from common.utils.logger import logger
 from domain.agents import (
     AGENT_CONFIG_SCHEMA_VERSION,
     AgentConfig,
@@ -137,19 +140,25 @@ class AgentService:
         include_archived: bool = False,
         selectable_for: Capability | None = None,
     ) -> AgentListResponse:
-        records = self.repository.list_agents(include_archived=include_archived)
-        if selectable_for is not None:
-            records = [
-                item
-                for item in records
-                if agent_is_selectable(
-                    parse_agent_config(item["revision"]["configuration"]),
-                    selectable_for,
-                    is_active=item["is_active"],
-                    is_archived=item["is_archived"],
+        agents: list[AgentResponse] = []
+        for item in self.repository.list_agents(include_archived=include_archived):
+            try:
+                response = self._to_response(item)
+            except ValidationError:
+                # One unreadable stored configuration must not hide the others.
+                logger.warning(
+                    "Skipping agent %s: its stored configuration is invalid.",
+                    item["id"],
                 )
-            ]
-        return AgentListResponse(agents=[self._to_response(item) for item in records])
+                continue
+            if selectable_for is None or agent_is_selectable(
+                response.revision.configuration,
+                selectable_for,
+                is_active=response.is_active,
+                is_archived=response.is_archived,
+            ):
+                agents.append(response)
+        return AgentListResponse(agents=agents)
 
     # -------------------------------------------------------------------------
     def get_agent(self, agent_id: str) -> AgentResponse:
