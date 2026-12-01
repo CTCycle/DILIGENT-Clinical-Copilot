@@ -1,5 +1,5 @@
 # Persistence
-Last updated: 2026-11-25
+Last updated: 2026-12-01
 
 ## Relational Database
 
@@ -250,7 +250,8 @@ erDiagram
   and the analysis lifecycle. `session_status` is one of `draft`, `queued`,
   `running`, `completed`, `cancelled`, `failed` (CHECK-constrained). The row
   exists from the first draft save or launch and owns the clinician-entered
-  `clinical_input`, the patient image, the frozen launch request
+  `clinical_input`, the patient image (a deferred column, loaded only by the
+  launch and input-editing reads), the frozen launch request
   (`run_request_json`), the executing `job_id`, the last persisted progress
   stage, the sanitized `error_json`, lifecycle timestamps, and a monotonic
   `state_version` used as a compare-and-swap token for draft edits.
@@ -366,7 +367,7 @@ The extracted runtime is versioned and hash-addressed so it can be replaced duri
 
 - `agent_definitions` holds one row per agent (name, description, and the lifecycle flags `is_default`, `is_active`, `is_locked`, `is_archived`); `agent_revisions` holds its immutable, numbered configuration snapshots with a configuration hash. Saving an agent appends a revision (optimistic concurrency via `expected_revision`); nothing is edited in place.
 - `clinical_sessions.agent_revision_id` and the revision-run records link each execution to the exact revision that produced it. The run snapshot also freezes the resolved agent configuration, so replays and queued work never pick up later edits.
-- Exactly one default agent exists (enforced by a partial unique index). The default cannot become inactive or archived. Configuration is editable only while an agent is active, unlocked and not archived; lifecycle changes never create revisions. A permanent delete is refused for the default agent, locked agents, and agents referenced by `clinical_sessions`, revision runs or `clinical_session_timelines` (`agent_revision_id`); archive those instead.
+- Exactly one default agent exists (enforced by a partial unique index; default changes lock the agent rows in id order so concurrent PostgreSQL transactions serialize). The default cannot become inactive or archived. Configuration is editable only while an agent is active, unlocked and not archived; lifecycle changes never create revisions. A permanent delete is refused for the default agent, locked agents, and agents referenced by `clinical_sessions`, revision runs or `clinical_session_timelines` (`agent_revision_id`); archive those instead.
 - Alembic `202611200001` creates the agent tables and the `agent_revision_id` links on sessions, revision runs and timelines. On a v3.6.0 database it converts the stored singleton execution settings (provider, role models, reasoning level, agent-owned retrieval keys) into one schema-4 "Default agent" and removes them from `application_configuration`. A database that still has no agent after migration (fresh, or without a complete stored configuration) gets one "Default agent" at initialization, built from the local catalog defaults (`repositories/agent_seed.py`).
 
 ## Model Configuration Persistence

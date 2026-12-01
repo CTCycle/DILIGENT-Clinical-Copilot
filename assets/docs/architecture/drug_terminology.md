@@ -1,5 +1,5 @@
 # Drug Terminology Resolution
-Last updated: 2026-11-25
+Last updated: 2026-12-01
 
 ## Purpose
 
@@ -86,7 +86,8 @@ Code: `services/updater/terminology/` (adapters, download, ingestor) and
      countries stays a legitimate ambiguity;
    - rebuild `drug_livertox_links`.
 4. The run row receives the import report and the process-wide fuzzy index is
-   invalidated.
+   invalidated. A database switch (or its rollback) also invalidates it, since
+   another database can share the terminology revision number.
 
 A failure or cancellation before commit leaves the previous snapshot in place.
 A rerun with unchanged input produces identical rows.

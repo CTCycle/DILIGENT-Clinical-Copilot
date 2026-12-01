@@ -1,5 +1,5 @@
 # API Surface
-Last updated: 2026-11-26
+Last updated: 2026-12-01
 
 `/api/agents` manages reusable versioned agents that bundle the DILI Assessment, DILI Revision and Timeline capabilities (see
 Agent Routes below). `/api/model-config` manages only the shared provider
@@ -78,7 +78,8 @@ poll only `/status`; there are no clinical job ids on the frontend.
 - `launch` runs the same launch checks as before (overrides, provider key,
   catalogs, sections, RAG readiness). Failures return `4xx` and leave the
   draft unchanged; a session that is no longer a draft returns `409`, so a
-  repeated request can never start a second analysis.
+  repeated request can never start a second analysis. An agent deleted between
+  resolution and queueing also returns `409` and leaves the draft unchanged.
 - `cancel` makes a queued session `cancelled` at once. A running session keeps
   `running` with `stop_requested: true` until its worker exits, then becomes
   `cancelled`. Drafts and terminal sessions return `409`.
@@ -92,14 +93,14 @@ poll only `/status`; there are no clinical job ids on the frontend.
 - `DELETE /api/models/jobs/{job_id}`
 
 ## Agent Routes
-- `GET /api/agents` (query `include_archived`, `selectable_for=assessment|revision|timeline`; the latter returns only agents that are active, not archived and have that capability enabled)
+- `GET /api/agents` (query `include_archived`, `selectable_for=assessment|revision|timeline`; the latter returns only agents that are active, not archived and have that capability enabled). An agent whose stored configuration no longer validates is skipped and logged instead of failing the list. Reference counts come from one grouped query.
 - `POST /api/agents` (name, description, full configuration)
 - `GET /api/agents/{agent_id}`
 - `PUT /api/agents/{agent_id}` (requires `expected_revision`; appends a new revision, `409` on a stale revision)
 - `POST /api/agents/{agent_id}/duplicate`
-- `PUT /api/agents/{agent_id}/default`
+- `PUT /api/agents/{agent_id}/default` (locks the agent rows, so concurrent changes serialize on PostgreSQL too)
 - `PUT /api/agents/{agent_id}/lifecycle` (any of `is_active`, `is_locked`, `is_archived`; never blocked by lock, inactivity or archive, but the default agent cannot become inactive or archived; lifecycle changes do not create revisions)
-- `DELETE /api/agents/{agent_id}` (`204`; `409` for the default agent, a locked agent, or an agent referenced by sessions, revision runs or timelines)
+- `DELETE /api/agents/{agent_id}` (`204`; `409` for the default agent, a locked agent, or an agent referenced by sessions, revision runs or timelines, including a reference written while the delete runs)
 - `GET /api/agents/{agent_id}/revisions`
 
 An agent has one configuration with three independently enabled capability
@@ -119,7 +120,11 @@ scripted and has no instructions. Disabling a capability keeps its values. Confi
 editable (`PUT`) only while the agent is active, unlocked and not archived
 (`409` otherwise). Session revision jobs and timeline jobs accept optional
 `agent_id`/`agent_revision` and use the default agent when omitted; the agent
-must be active, not archived and have the matching capability enabled.
+must be active, not archived and have the matching capability enabled. A
+revision start whose agent is deleted before the run is saved returns `409`
+and leaves no draft shell. A pipeline-run retry reruns the original agent
+revision with the original instruction and `selected_text`, and returns `409`
+when that revision no longer exists; it never falls back to the default agent.
 
 ## Model Configuration Routes
 - `GET /api/model-config`

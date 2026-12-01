@@ -5,7 +5,7 @@ Models are chosen per **agent**, not globally. Open **Agents** to see your agent
 
 **Settings → Providers & Models** is shared by every agent: access keys, provider model catalogs (install or refresh), and the knowledge-index (RAG) settings, which autosave. Per-agent model pickers use these catalogs.
 
-Last updated: 2026-11-25
+Last updated: 2026-12-01
 
 Sampling settings are selected automatically according to the provider, model
 family, and operation. They are not user-configurable.
@@ -54,7 +54,11 @@ to another model or provider.
 - Agent model pickers list only installed Ollama models for the local provider.
 - A run uses exactly the model its agent revision names. If that Ollama model is
   no longer installed, the run fails with a message naming the model; it does not
-  switch to another installed model.
+  switch to another installed model. A timeline falls back to the source-backed
+  chronology with a "Model not found" note that names the missing model.
+- If the agent you picked for a DILI run, revision or timeline is deleted,
+  archived, deactivated or loses that capability, the picker shows a notice
+  naming the agent it now uses instead.
 - When installed, `qwen3.5:2b` is a fast local extractor and `qwen3.5:9b` is the
   stronger local backup option for bounded extraction tests. Note that the
   validated timeline boundary is model-specific: exact `qwen3.5:2b` does not
