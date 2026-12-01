@@ -2,6 +2,37 @@
 
 Release notes for DILIGENT Clinical Copilot. Earlier releases (v3.5.1 and before) are described on the [GitHub Releases](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases) page.
 
+## 3.7.1 (2026-12-01)
+
+Compared with v3.7.0 (2026-11-30). Patch release: fixes, performance and dependency updates only. There are no database migrations, and v3.7.0 and v3.6.0 installations upgrade in place.
+
+### Fixes
+
+- The Agents list no longer fails when one stored agent configuration is invalid; that agent is skipped and logged.
+- Deleting an agent while a session or revision is starting returns a clear conflict and leaves no empty revision draft behind.
+- Retrying a report revision reruns the original agent revision with the original selected text instead of switching to the default agent.
+- Setting the default agent is serialized, so concurrent changes on PostgreSQL cannot leave two defaults.
+- The DILI, revision, and timeline agent pickers say when the chosen agent was deleted or disabled, and which agent is used instead.
+- A missing local Ollama model is reported as "model not found" in the timeline fallback note, with an actionable hint.
+- The drug terminology search index is rebuilt after switching to another database.
+
+### Performance
+
+- Session lists, details, and timelines no longer load the patient image unless it is shown or edited.
+- Cloud provider SDKs and the embedding runtime (ONNX Runtime, tokenizers) load on first use, lowering the backend's idle memory by about 65 MB on Windows.
+- The agent list counts references with one query.
+
+### Maintenance
+
+- Development dependency updates for npm advisories (`cross-spawn`, `hono`, `glob`, Vitest 4.1.12). None of them ship in the application bundle.
+- Refreshed README screenshots for Settings → Providers & Models and RAG settings.
+- The release upgrade test now starts from the published v3.7.0 installer.
+
+### Upgrade notes
+
+- Install over v3.7.0 or v3.6.0; data is kept. Earlier releases must first be upgraded to v3.6.0.
+- Both MSI and portable builds remain unsigned.
+
 ## 3.7.0 (2026-11-30)
 
 Compared with v3.6.0 (2026-11-03). Minor release: the stack, packaging, and data locations are unchanged, and v3.6.0 data is upgraded automatically. The planned 3.6.1 patch was never published; its changes are included here.

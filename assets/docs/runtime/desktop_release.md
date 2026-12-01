@@ -1,9 +1,13 @@
 # Windows Desktop Release
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
-The latest published release is [v3.7.0](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.7.0), published on 2026-11-30 from tag commit `6b1534baf478b5e5631c4d32edb6cff2c30483d0`. This document is the durable record of release identity, artifact hashes, hosted gates, local acceptance, unsigned status, and waivers.
+The latest published release is [v3.7.1](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.7.1), published on 2026-12-01. This document is the durable record of release identity, hosted gates, local acceptance, unsigned status, and waivers. From v3.7.1 on, this record is committed before the release is prepared, so the tag, `main`, and `develop` point to the same commit after publication; run IDs, artifact digests, and the local acceptance of the exact candidate are published in the GitHub release notes.
 
-## Published release: v3.7.0 (minor, latest)
+## Published release: v3.7.1 (patch, latest)
+
+The public [v3.7.1 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.7.1) is a patch on v3.7.0: agent edge-case fixes, deferred patient-image loading, lazy provider SDK and embedding-runtime imports, terminology index invalidation on a database switch, and development-dependency advisory updates. It has no database migration (head `202611200001`). The tag is the commit that contains this record, and `main` and `develop` were left on that commit. The hosted prepare run used the published v3.7.0 MSI as its upgrade baseline. Before preparation, the populated upgrade fixture was reproduced locally from the v3.7.0 source: sessions, versions and settings were preserved and the database kept one active default agent at head `202611200001`. Binaries are unsigned. The prepare and publish run IDs, artifact SHA-256 digests, hosted gate results, and local acceptance of the exact candidate are in the [release notes](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.7.1). The v3.7.0 waivers still apply: clinician-adjudicated cases, assistive technology, clean-host WebView2, real-model native analysis and revision finalization, and local elevated MSI install.
+
+## Published release: v3.7.0 (minor, historical)
 
 The public [v3.7.0 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.7.0) is the latest release. Tag v3.7.0 resolves to source commit `6b1534baf478b5e5631c4d32edb6cff2c30483d0` (`main` and `develop` at publication). Prepare run [46436765149](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46436765149) and the owner-approved publish run [46443127824](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46443127824) succeeded. An earlier prepare run ([46432181100](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46432181100)) failed only at the populated upgrade gate: the fixture seeder still wrote the v3.5.0-era status `successful`, which the v3.6.0 baseline rejects. It now seeds `completed`, and the post-upgrade check also requires exactly one active default agent. Published assets were downloaded and their digests match the candidate receipt.
 
@@ -104,7 +108,7 @@ Clinical-session attachments and patient profile images use normal HTML file inp
 Build on Windows x64 with Rust/Cargo, the Windows C++ build tools, network access for dependencies and the WebView2 bootstrapper, and the repository launcher for pinned runtimes. Set the version to the synchronized source manifest version:
 
 ~~~powershell
-.\setup_and_maintenance.ps1 -Action BuildDesktopRelease -Version 3.7.0 -DesktopTarget All
+.\setup_and_maintenance.ps1 -Action BuildDesktopRelease -Version 3.7.1 -DesktopTarget All
 ~~~
 
 Use `-DesktopTarget Portable` or `-DesktopTarget Msi` to build one artifact. `-OfflineWebView2` applies only to MSI builds. Release builds require a clean worktree unless `-AllowDirtyTree` is supplied intentionally and recorded.
@@ -121,7 +125,7 @@ For a local portable startup check, verify the EXE against its SHA-256 manifest,
 
 The release workflow is .github/workflows/release.yml. It is manually dispatched with mode=prepare or mode=publish; pushing a tag alone does not publish a release.
 
-Preparation runs the required backend quality and migration checks, SQLite/PostgreSQL persistence, frontend tests/build, the Windows Full browser harness, the LiveProvider lane, dependency audits, artifact checks, portable/deep-path smoke, the MSI install/launch/uninstall/reinstall lifecycle, and a populated MSI upgrade from the pinned published package. The hosted v3.6.0 workflow used v3.5.0. The v3.7.0 workflow uses v3.6.0. The upgrade fixture verifies sessions, versions, and settings at the current migration head. Preparation produces checksums and an immutable candidate receipt. Candidate workflow artifacts expire after 30 days; an expired candidate must be prepared and accepted again. Populated databases without a revision and databases with unknown or divergent revisions remain unsupported and are rejected without stamping.
+Preparation runs the required backend quality and migration checks, SQLite/PostgreSQL persistence, frontend tests/build, the Windows Full browser harness, the LiveProvider lane, dependency audits, artifact checks, portable/deep-path smoke, the MSI install/launch/uninstall/reinstall lifecycle, and a populated MSI upgrade from the pinned published package. The hosted v3.6.0 workflow used v3.5.0. The v3.7.0 workflow used v3.6.0, and the v3.7.1 workflow uses v3.7.0. The upgrade fixture verifies sessions, versions, and settings at the current migration head. Preparation produces checksums and an immutable candidate receipt. Candidate workflow artifacts expire after 30 days; an expired candidate must be prepared and accepted again. Populated databases without a revision and databases with unknown or divergent revisions remain unsupported and are rejected without stamping.
 
 Keep OPENCODE_GO_API_KEY in the GitHub secret store for LiveProvider E2E. Never put it in local evidence or logs.
 
@@ -131,7 +135,7 @@ Signing state must be explicit for every release. The v3.4.0 release was intenti
 
 ## Release evidence
 
-The release record above retains exact source and artifact hashes, hosted run IDs, native acceptance, download readback, waivers, and known release issues. Hosted workflow artifacts provide run-level logs and expire after 30 days. Local logs, screenshots, databases, and build output are temporary and are removed after any durable release conclusion is added here.
+The release record above retains release identity, hosted gates, native acceptance, waivers, and known release issues; up to v3.7.0 it also kept exact artifact hashes and run IDs. From v3.7.1 the record is committed before preparation so that publication leaves the tag, `main`, and `develop` on one commit, and the exact hashes, run IDs, download readback, and local acceptance of the candidate are written to the GitHub release notes after publication. Do not push a post-publication documentation commit; record anything learned during publication in the next release. Hosted workflow artifacts provide run-level logs and expire after 30 days. Local logs, screenshots, databases, and build output are temporary and are removed after any durable release conclusion is added here.
 
 ## Cleanup
 
