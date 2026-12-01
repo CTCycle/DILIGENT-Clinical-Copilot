@@ -40,7 +40,10 @@ class ClinicalSession(Base):
     anamnesis: Mapped[str | None] = mapped_column(Text)
     drugs_text: Mapped[str | None] = mapped_column(Text)
     laboratory_analysis: Mapped[str | None] = mapped_column(Text)
-    patient_image_blob: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # Deferred: only launch and input-editing paths need the image bytes.
+    patient_image_blob: Mapped[bytes | None] = mapped_column(
+        LargeBinary, deferred=True
+    )
     session_timestamp: Mapped[datetime | None] = mapped_column(DateTime)
     hepatic_pattern: Mapped[str | None] = mapped_column(String)
     text_extraction_model: Mapped[str | None] = mapped_column(String)

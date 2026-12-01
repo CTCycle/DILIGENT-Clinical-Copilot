@@ -1648,3 +1648,44 @@ def test_timeline_persistence_failure_keeps_history_unchanged_and_can_retry() ->
                 "DROP TRIGGER IF EXISTS fail_timeline_persistence"
             )
         jobs.shutdown(timeout=1.0)
+
+
+###############################################################################
+def test_session_detail_and_timeline_reads_do_not_load_patient_image(
+    tmp_path,
+) -> None:
+    import base64
+
+    from sqlalchemy import event
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'image.db'}", future=True)
+    Base.metadata.create_all(engine)
+    graph = build_repository_graph(engine=engine)
+    image = base64.b64encode(b"\x89PNG" + b"\x00" * 64).decode("ascii")
+    draft = graph.clinical_session_repository.create_draft(
+        patient_name="Image Patient",
+        visit_date=None,
+        clinical_input="ALT 400 U/L on 2026-01-10.",
+        patient_image_base64=image,
+    )
+    session_id = int(draft["session_id"])
+
+    statements: list[str] = []
+
+    def record(*args: Any) -> None:
+        statements.append(str(args[2]))
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        assert graph.clinical_session_repository.get_session_detail(session_id)
+        assert graph.session_timeline_repository.get_session_timeline_source(
+            session_id
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert statements
+    assert not any("patient_image_blob" in statement for statement in statements)
+    stored = graph.clinical_session_repository.get_session_input(session_id)
+    assert stored is not None
+    assert stored["patient_image_base64"].endswith(image)
