@@ -342,3 +342,27 @@ def test_database_switch_invalidates_terminology_index(monkeypatch) -> None:  # 
     database_switch_module._invalidate_database_snapshots()
 
     assert cache.stats() == {"loaded": 0, "revision": None}
+
+
+###############################################################################
+def test_app_import_leaves_provider_sdks_and_onnxruntime_unloaded() -> None:
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    server_root = Path(database_switch_module.__file__).resolve().parents[2]
+    heavy = ("openai", "anthropic", "google.genai", "onnxruntime", "tokenizers")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys, app; print(' '.join(n for n in sys.argv[1:] if n in sys.modules))",
+            *heavy,
+        ],
+        cwd=server_root,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+    )
+    assert result.stdout.strip() == ""

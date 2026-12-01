@@ -13,11 +13,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, cast
 
-import numpy
-import onnxruntime
-from huggingface_hub import snapshot_download
-from tokenizers import Tokenizer
-
 from common.embedding.config import CANONICAL_EMBEDDING_CONFIG, CanonicalEmbeddingConfig
 from common.paths import EMBEDDING_MODELS_PATH
 from services.retrieval.settings import build_effective_rag_settings
@@ -160,6 +155,9 @@ class EmbeddingRuntime:
     ) -> list[list[float]]:
         if not texts:
             return []
+        # Imported on first use to keep these libraries out of idle memory.
+        import numpy
+
         with self._lock:
             if self._closed:
                 raise EmbeddingRuntimeError("Embedding runtime is shutting down")
@@ -358,16 +356,22 @@ class EmbeddingRuntime:
 
 ###############################################################################
 def _default_snapshot_downloader(**kwargs: object) -> str:
+    from huggingface_hub import snapshot_download
+
     return str(cast(Any, snapshot_download)(**kwargs))
 
 
 ###############################################################################
 def _default_tokenizer_factory(path: str) -> Any:
+    from tokenizers import Tokenizer
+
     return Tokenizer.from_file(path)
 
 
 ###############################################################################
 def _default_session_factory(path: str, **kwargs: object) -> Any:
+    import onnxruntime
+
     return cast(Any, onnxruntime.InferenceSession)(path, **kwargs)
 
 

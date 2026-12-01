@@ -7,16 +7,10 @@ import hashlib
 import asyncio
 import json
 import re
+import sys
 from typing import Any
 
 import httpx
-from google.genai import errors as genai_errors
-from openai import (
-    APIConnectionError,
-    APIStatusError,
-    APITimeoutError,
-    OpenAIError,
-)
 
 from common.constants import GEMINI_API_BASE, OPENAI_API_BASE
 from common.prompts.structured_output import (
@@ -44,12 +38,7 @@ from domain.llm.transports import (
     ToolDefinition,
 )
 from services.llm.provider_registry import provider_registry
-from services.llm.transports.anthropic_messages import AnthropicMessagesTransport
 from services.llm.transports.base import CloudTransport
-from services.llm.transports.gemini import GeminiTransport
-from services.llm.transports.openai_chat import OpenAIChatTransport
-from services.llm.transports.openai_responses import OpenAIResponsesTransport
-from services.llm.transports.routed_gateway import RoutedGatewayTransport
 from services.llm.transports.errors import (
     TransportCancellation,
     TransportPartialResponse,
@@ -238,6 +227,8 @@ class CloudLLMClient:
                 "Authorization": f"Bearer {provider_access_key}",
                 "Content-Type": "application/json",
             }
+            from services.llm.transports.openai_responses import OpenAIResponsesTransport
+
             self.transport = OpenAIResponsesTransport(
                 api_key=provider_access_key,
                 base_url=self.base_url,
@@ -253,6 +244,8 @@ class CloudLLMClient:
                 "Content-Type": "application/json",
                 "x-goog-api-key": provider_access_key,
             }
+            from services.llm.transports.gemini import GeminiTransport
+
             self.transport = GeminiTransport(
                 api_key=provider_access_key,
                 timeout=self.timeout_s,
@@ -263,6 +256,8 @@ class CloudLLMClient:
                 raise LLMError("No active DeepSeek access key configured")
             self.base_url = (base_url or "https://api.deepseek.com").rstrip("/")
             headers = {"Authorization": f"Bearer {provider_access_key}"}
+            from services.llm.transports.openai_chat import OpenAIChatTransport
+
             self.transport = OpenAIChatTransport(
                 api_key=provider_access_key,
                 base_url=self.base_url,
@@ -274,6 +269,8 @@ class CloudLLMClient:
                 raise LLMError("No active Anthropic access key configured")
             self.base_url = (base_url or "https://api.anthropic.com").rstrip("/")
             headers = {"x-api-key": provider_access_key}
+            from services.llm.transports.anthropic_messages import AnthropicMessagesTransport
+
             self.transport = AnthropicMessagesTransport(
                 api_key=provider_access_key,
                 base_url=self.base_url,
@@ -286,6 +283,8 @@ class CloudLLMClient:
             definition = provider_registry.get(provider)
             self.base_url = (base_url or "https://opencode.ai").rstrip("/")
             headers = {"Authorization": f"Bearer {provider_access_key}"}
+            from services.llm.transports.routed_gateway import RoutedGatewayTransport
+
             self.transport = RoutedGatewayTransport(
                 api_key=provider_access_key,
                 base_url=self.base_url,
@@ -745,7 +744,15 @@ class CloudLLMClient:
                 model=model,
                 operation=operation,
             )
-        if isinstance(exc, (TimeoutError, APITimeoutError)):
+        # Provider SDKs load with their transport; an SDK exception can only
+        # exist once its module is imported.
+        openai_sdk = sys.modules.get("openai")
+        genai_errors = sys.modules.get("google.genai.errors")
+        api_timeout_error = (openai_sdk.APITimeoutError,) if openai_sdk else ()
+        api_connection_error = (openai_sdk.APIConnectionError,) if openai_sdk else ()
+        api_status_error = (openai_sdk.APIStatusError,) if openai_sdk else ()
+        openai_error = (openai_sdk.OpenAIError,) if openai_sdk else ()
+        if isinstance(exc, (TimeoutError, *api_timeout_error)):
             return LLMTimeout(
                 "Timed out waiting for cloud chat response",
                 provider=provider,
@@ -759,7 +766,7 @@ class CloudLLMClient:
                 model=model,
                 operation=operation,
             )
-        if isinstance(exc, (httpx.NetworkError, APIConnectionError)):
+        if isinstance(exc, (httpx.NetworkError, *api_connection_error)):
             return LLMError(
                 "Cloud provider connection failed",
                 error_code="network_unavailable",
@@ -782,7 +789,7 @@ class CloudLLMClient:
                 request_id=CloudLLMClient._response_request_id(exc.response),
                 provider_detail=CloudLLMClient._response_detail(exc.response),
             )
-        if isinstance(exc, APIStatusError):
+        if isinstance(exc, api_status_error):
             status_code = getattr(exc, "status_code", None)
             if not isinstance(status_code, int):
                 response = getattr(exc, "response", None)
@@ -816,7 +823,7 @@ class CloudLLMClient:
                 model=model,
                 operation=operation,
             )
-        if isinstance(exc, OpenAIError):
+        if isinstance(exc, openai_error):
             return LLMError(
                 f"Cloud LLM call failed: {exc}",
                 provider=provider,

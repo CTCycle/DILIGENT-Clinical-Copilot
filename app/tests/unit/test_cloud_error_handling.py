@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-import services.llm.cloud as cloud_module
 from openai import APIStatusError
 from pydantic import BaseModel, ConfigDict
 from services.llm.cloud import CloudLLMClient, LLMError, LLMTimeout
@@ -173,7 +172,9 @@ def test_gemini_client_receives_configured_timeout(
         async def close(self) -> None:
             return None
 
-    monkeypatch.setattr(cloud_module, "GeminiTransport", FakeGeminiClient)
+    import services.llm.transports.gemini as gemini_module
+
+    monkeypatch.setattr(gemini_module, "GeminiTransport", FakeGeminiClient)
     monkeypatch.setattr(
         CloudLLMClient,
         "resolve_provider_access_key",
