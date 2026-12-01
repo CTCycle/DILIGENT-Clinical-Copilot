@@ -748,6 +748,27 @@ def test_timeline_error_code_classifies_timeout_authentication_and_rate_limit(
 
 
 ###############################################################################
+def test_missing_local_model_is_classified_as_model_not_found() -> None:
+    from services.llm.ollama_runtime import OllamaError
+
+    wrapped = RuntimeError("timeline extraction failed")
+    wrapped.__cause__ = OllamaError(
+        "Ollama HTTP 404: {\"error\":\"model 'qwen3.5:9b' not found\"}"
+    )
+
+    error_code = _timeline_error_code(wrapped)
+    note = _timeline_fallback_note(
+        use_cloud_services=False,
+        provider="ollama",
+        model="qwen3.5:9b",
+        error_code=error_code,
+    )
+
+    assert error_code == "model_not_found"
+    assert "'qwen3.5:9b' is not installed" in note
+
+
+###############################################################################
 def test_timeline_fallback_note_includes_provider_contract_detail() -> None:
     note = _timeline_fallback_note(
         use_cloud_services=True,

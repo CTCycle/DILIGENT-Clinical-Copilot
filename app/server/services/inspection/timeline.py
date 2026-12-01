@@ -145,6 +145,7 @@ _TIMELINE_ERROR_CODES: frozenset[PatientTimelineGenerationErrorCode] = frozenset
         "upstream_error",
         "invalid_response",
         "configuration",
+        "model_not_found",
         "provider_error",
         "unknown",
     }
@@ -172,6 +173,13 @@ def _timeline_error_code(exc: BaseException) -> PatientTimelineGenerationErrorCo
             return "authentication"
         if "429" in text or "rate limit" in text or "rate-limit" in text:
             return "rate_limited"
+        # Ollama answers HTTP 404 "model '...' not found" for a missing local model.
+        if "http 404" in text or (
+            "model" in text
+            and "not found" in text
+            and "not found for provider" not in text
+        ):
+            return "model_not_found"
         if any(token in text for token in ("timed out", "timeout", "time out")):
             return "timeout"
         if any(
@@ -232,6 +240,7 @@ def _timeline_fallback_note(
             "upstream_error": "The provider returned a temporary upstream error. Retry shortly.",
             "invalid_response": "The provider returned invalid structured data. Retry the extraction.",
             "configuration": "The provider or model configuration is incomplete. Check model settings and retry.",
+            "model_not_found": "The provider does not offer this model. Choose another model for the agent.",
             "provider_error": "The provider request failed. Check backend logs and retry.",
         }
         message = messages.get(
@@ -250,6 +259,10 @@ def _timeline_fallback_note(
         "invalid_response": "The local model returned invalid structured data.",
         "configuration": "The local model configuration is incomplete.",
         "network_unavailable": "The local model runtime could not be reached.",
+        "model_not_found": (
+            f"The local model '{model_label}' is not installed. Pull it in Ollama "
+            "or choose another model for the agent."
+        ),
     }
     message = local_messages.get(
         error_code,

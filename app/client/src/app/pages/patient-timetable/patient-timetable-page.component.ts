@@ -247,6 +247,7 @@ export class PatientTimetablePageComponent implements OnInit {
       upstream_error: 'Provider upstream error',
       invalid_response: 'Invalid structured provider response',
       configuration: 'Provider configuration incomplete',
+      model_not_found: 'Model not found',
       provider_error: 'Provider request failed',
       unknown: 'Unknown generation failure',
     };

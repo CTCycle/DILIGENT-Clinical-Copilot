@@ -18,6 +18,7 @@ PatientTimelineGenerationErrorCode = Literal[
     "upstream_error",
     "invalid_response",
     "configuration",
+    "model_not_found",
     "provider_error",
     "unknown",
 ]

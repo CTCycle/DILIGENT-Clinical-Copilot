@@ -188,6 +188,7 @@ export type InspectionSessionTimeline = {
     | "upstream_error"
     | "invalid_response"
     | "configuration"
+    | "model_not_found"
     | "provider_error"
     | "unknown"
     | null;
@@ -218,6 +219,7 @@ export type InspectionSessionTimelinePreview = {
     | "upstream_error"
     | "invalid_response"
     | "configuration"
+    | "model_not_found"
     | "provider_error"
     | "unknown"
     | null;
