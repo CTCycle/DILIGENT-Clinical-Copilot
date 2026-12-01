@@ -59,11 +59,11 @@ All screenshots show the running application with fictional patients. Reports we
 
 Each agent selects the provider and model for every role it runs. Settings → Providers & Models holds the provider access keys, model catalogs, and shared RAG index settings; provider availability depends on the configured endpoint and credentials.
 
-![Settings showing the runtime source and local model catalog](assets/figures/05-model-settings.jpg)
+![Providers & Models settings with the local model catalog](assets/figures/05-model-settings.jpg)
 
-RAG settings control candidate counts, hybrid search, and reranking when retrieval is enabled. DILIrank is a drug-level hepatotoxicity reference, not a patient-specific causality result.
+Shared RAG settings control chunking, embeddings, and the vector index; each agent's retrieval policy chooses its evidence sources. DILIrank is a drug-level hepatotoxicity reference, not a patient-specific causality result.
 
-![RAG settings for retrieval, hybrid search, and reranking](assets/figures/06-rag-settings.jpg)
+![RAG settings for chunking, embeddings, and the vector index](assets/figures/06-rag-settings.jpg)
 
 ### Knowledge and drug terminology
 
@@ -140,4 +140,4 @@ DILIGENT is distributed under the [GNU General Public License v3.0 or later](LIC
 
 ---
 
-_Last updated: 2026-11-02_
+_Last updated: 2026-12-01_
