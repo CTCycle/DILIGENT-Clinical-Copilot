@@ -30,15 +30,20 @@ function Test-DiligentPathUnderRoot {
         $normalizedPath.StartsWith($normalizedRoot + [IO.Path]::AltDirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
 }
 
+function Test-DiligentIsMissingError {
+    param([Parameter(Mandatory = $true)][Management.Automation.ErrorRecord]$ErrorRecord)
+    $cause = if ($ErrorRecord.Exception.InnerException) { $ErrorRecord.Exception.InnerException } else { $ErrorRecord.Exception }
+    return ($cause -is [IO.FileNotFoundException] -or $cause -is [IO.DirectoryNotFoundException])
+}
+
 function Test-DiligentReparseChain {
     param([string]$Path)
     $cursor = $Path
     while (-not [string]::IsNullOrWhiteSpace($cursor)) {
-        if (Test-Path -LiteralPath $cursor) {
-            try {
-                $item = Get-Item -LiteralPath $cursor -Force -ErrorAction Stop
-                if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $false }
-            } catch { return $false }
+        try {
+            if (([IO.File]::GetAttributes($cursor) -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $false }
+        } catch {
+            if (-not (Test-DiligentIsMissingError -ErrorRecord $_)) { return $false }
         }
         $parent = [IO.Path]::GetDirectoryName($cursor)
         if ([string]::IsNullOrWhiteSpace($parent) -or $parent -eq $cursor) { break }
@@ -60,6 +65,8 @@ function New-DiligentCleanupPlan {
     if ($roots.Count -eq 0) { throw 'At least one validated cleanup root is required.' }
 
     $items = [Collections.Generic.List[object]]::new()
+    # Planned entries in deletion order (children before parents); every other status goes to $items.
+    $plannedOrder = [Collections.Generic.List[object]]::new()
     foreach ($spec in $Targets) {
         $specPropertyNames = if ($spec -is [string]) { @() } else { @($spec.PSObject.Properties.Name) }
         $pathValue = if ($spec -is [string]) { [string]$spec } else { [string]$spec.Path }
@@ -70,7 +77,7 @@ function New-DiligentCleanupPlan {
         $planError = if ($specPropertyNames -contains 'PlanError') { [string]$spec.PlanError } else { '' }
         try { $target = ConvertTo-DiligentCleanupPath -Path $pathValue }
         catch {
-            [void]$items.Add([pscustomobject]@{ Path = $pathValue; Label = $label; Kind = 'Target'; Status = 'Failed'; Message = $_.Exception.Message })
+            [void]$items.Add([pscustomobject]@{ Path = $pathValue; Label = $label; Kind = 'Target'; Status = 'Failed'; Message = $_.Exception.GetBaseException().Message })
             continue
         }
 
@@ -91,24 +98,29 @@ function New-DiligentCleanupPlan {
             [void]$items.Add([pscustomobject]@{ Path = $target; Label = $label; Kind = 'Target'; Status = 'Failed'; Message = $planError })
             continue
         }
-        try { $rootItem = Get-Item -LiteralPath $target -Force -ErrorAction Stop }
+        try { $rootAttributes = [IO.File]::GetAttributes($target) }
         catch {
-            if ($_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::ObjectNotFound) {
+            if (Test-DiligentIsMissingError -ErrorRecord $_) {
                 [void]$items.Add([pscustomobject]@{ Path = $target; Label = $label; Kind = 'Target'; Status = 'Skipped'; Message = 'Target does not exist.' })
             } else {
-                [void]$items.Add([pscustomobject]@{ Path = $target; Label = $label; Kind = 'Target'; Status = 'Failed'; Message = $_.Exception.Message })
+                [void]$items.Add([pscustomobject]@{ Path = $target; Label = $label; Kind = 'Target'; Status = 'Failed'; Message = $_.Exception.GetBaseException().Message })
             }
             continue
         }
+        $rootItem = if (($rootAttributes -band [IO.FileAttributes]::Directory) -ne 0) { [IO.DirectoryInfo]::new($target) } else { [IO.FileInfo]::new($target) }
 
+        # Pre-order walk using the attributes returned by enumeration (no per-entry stat or provider call);
+        # reversing the pre-order list yields children before their parents for deletion.
+        $targetPlanned = [Collections.Generic.List[object]]::new()
         $stack = [Collections.Generic.Stack[object]]::new()
-        $stack.Push([pscustomobject]@{ Item = $rootItem; IsRoot = $true })
+        $stack.Push([pscustomobject]@{ Item = $rootItem; Path = $target; IsRoot = $true })
         while ($stack.Count -gt 0) {
             $frame = $stack.Pop()
             $entry = $frame.Item
             $isRoot = [bool]$frame.IsRoot
-            $entryPath = [IO.Path]::GetFullPath($entry.FullName).TrimEnd('\', '/')
-            if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $entryPath = $frame.Path
+            $attributes = $entry.Attributes
+            if (($attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
                 [void]$items.Add([pscustomobject]@{ Path = $entryPath; Label = $label; Kind = 'Entry'; Status = 'Skipped'; Message = 'Reparse point left untouched.' })
                 continue
             }
@@ -120,33 +132,41 @@ function New-DiligentCleanupPlan {
                 [void]$items.Add([pscustomobject]@{ Path = $entryPath; Label = $label; Kind = 'Entry'; Status = 'Preserved'; Message = 'Preserve rule.' })
                 continue
             }
-            if ($entry.PSIsContainer) {
-                try {
-                    $children = @(Get-ChildItem -LiteralPath $entryPath -Force -ErrorAction Stop)
-                    foreach ($child in $children) { $stack.Push([pscustomobject]@{ Item = $child; IsRoot = $false }) }
-                } catch {
-                    [void]$items.Add([pscustomobject]@{ Path = $entryPath; Label = $label; Kind = 'Directory'; Status = 'Failed'; Message = "Cannot enumerate directory: $($_.Exception.Message)" })
-                }
+            if (($attributes -band [IO.FileAttributes]::Directory) -ne 0) {
                 if (-not ($isRoot -and $keepRoot)) {
-                    [void]$items.Add([pscustomobject]@{ Path = $entryPath; Label = $label; Kind = 'Directory'; Status = 'Planned'; Message = '' })
+                    [void]$targetPlanned.Add([pscustomobject]@{ Path = $entryPath; Label = $label; Kind = 'Directory'; Status = 'Planned'; Message = '' })
+                }
+                try {
+                    foreach ($child in ([IO.DirectoryInfo]$entry).GetFileSystemInfos()) {
+                        $stack.Push([pscustomobject]@{ Item = $child; Path = $child.FullName; IsRoot = $false })
+                    }
+                } catch {
+                    [void]$items.Add([pscustomobject]@{ Path = $entryPath; Label = $label; Kind = 'Directory'; Status = 'Failed'; Message = "Cannot enumerate directory: $($_.Exception.GetBaseException().Message)" })
                 }
             } else {
-                [void]$items.Add([pscustomobject]@{ Path = $entryPath; Label = $label; Kind = 'File'; Status = 'Planned'; Message = '' })
+                [void]$targetPlanned.Add([pscustomobject]@{ Path = $entryPath; Label = $label; Kind = 'File'; Status = 'Planned'; Message = '' })
             }
         }
+        for ($index = $targetPlanned.Count - 1; $index -ge 0; $index--) { [void]$plannedOrder.Add($targetPlanned[$index]) }
     }
 
-    $protectedPaths = @($items | Where-Object { $_.Status -in @('Preserved', 'Skipped', 'Failed') } | Select-Object -ExpandProperty Path)
-    $planned = @($items | Where-Object {
-        if ($_.Status -ne 'Planned') { return $false }
-        if ($_.Kind -ne 'Directory') { return $true }
-        foreach ($protectedPath in $protectedPaths) {
-            if (Test-DiligentPathUnderRoot -Path $protectedPath -Root $_.Path) { return $false }
+    # A directory is kept when any preserved, skipped, or failed path lies at or below it: index every
+    # ancestor of those paths once instead of comparing each planned directory against each of them.
+    $protectedDirectories = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($item in $items) {
+        $cursor = [string]$item.Path
+        while (-not [string]::IsNullOrWhiteSpace($cursor) -and $protectedDirectories.Add($cursor)) {
+            try { $parent = [IO.Path]::GetDirectoryName($cursor) } catch { break }
+            if ([string]::IsNullOrWhiteSpace($parent) -or $parent -eq $cursor) { break }
+            $cursor = $parent
         }
-        return $true
-    } | Sort-Object @{ Expression = { $_.Path.Length }; Descending = $true }, @{ Expression = { $_.Path.ToUpperInvariant() }; Descending = $false })
-    $initial = @($items | Where-Object Status -ne 'Planned')
-    return [pscustomobject]@{ Items = $planned; InitialResults = $initial; AllowedRoots = $roots }
+    }
+    $planned = [Collections.Generic.List[object]]::new($plannedOrder.Count)
+    foreach ($item in $plannedOrder) {
+        if ($item.Kind -eq 'Directory' -and $protectedDirectories.Contains($item.Path)) { continue }
+        [void]$planned.Add($item)
+    }
+    return [pscustomobject]@{ Items = $planned.ToArray(); InitialResults = $items.ToArray(); AllowedRoots = $roots }
 }
 
 function Test-DiligentReparseChainCached {
@@ -280,19 +300,19 @@ function Get-DiligentCacheTargets {
         $stack.Push([IO.Path]::GetFullPath($scanRoot))
         while ($stack.Count -gt 0) {
             $directory = $stack.Pop()
-            try { $entries = @(Get-ChildItem -LiteralPath $directory -Force -ErrorAction Stop) }
+            try { $entries = [IO.DirectoryInfo]::new($directory).GetFileSystemInfos() }
             catch {
-                & $add $directory 'Nested cache scan failed' -KeepRoot -PlanError $_.Exception.Message
+                & $add $directory 'Nested cache scan failed' -KeepRoot -PlanError $_.Exception.GetBaseException().Message
                 continue
             }
             foreach ($entry in $entries) {
                 if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-                    if (($entry.PSIsContainer -and $cacheNames -contains $entry.Name) -or $entry.Extension -in @('.pyc', '.pyo')) {
+                    if ((($entry -is [IO.DirectoryInfo]) -and $cacheNames -contains $entry.Name) -or $entry.Extension -in @('.pyc', '.pyo')) {
                         & $add $entry.FullName 'Cache reparse point left untouched'
                     }
                     continue
                 }
-                if ($entry.PSIsContainer) {
+                if (($entry -is [IO.DirectoryInfo])) {
                     if ($cacheNames -contains $entry.Name) { & $add $entry.FullName 'Nested Python or frontend cache'; continue }
                     if ($pruneNames -contains $entry.Name) { continue }
                     $stack.Push($entry.FullName)
@@ -313,16 +333,16 @@ function Get-DiligentCacheTargets {
         $stack.Push([IO.Path]::GetFullPath($bytecodeRoot))
         while ($stack.Count -gt 0) {
             $directory = $stack.Pop()
-            try { $entries = @(Get-ChildItem -LiteralPath $directory -Force -ErrorAction Stop) }
-            catch { & $add $directory 'Python environment cache scan failed' -KeepRoot -PlanError $_.Exception.Message; continue }
+            try { $entries = [IO.DirectoryInfo]::new($directory).GetFileSystemInfos() }
+            catch { & $add $directory 'Python environment cache scan failed' -KeepRoot -PlanError $_.Exception.GetBaseException().Message; continue }
             foreach ($entry in $entries) {
                 if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-                    if (($entry.PSIsContainer -and $entry.Name -in @('__pycache__', '.pytest_cache', '.ruff_cache', '.cache')) -or $entry.Extension -in @('.pyc', '.pyo')) {
+                    if ((($entry -is [IO.DirectoryInfo]) -and $entry.Name -in @('__pycache__', '.pytest_cache', '.ruff_cache', '.cache')) -or $entry.Extension -in @('.pyc', '.pyo')) {
                         & $add $entry.FullName 'Python environment cache reparse point left untouched'
                     }
                     continue
                 }
-                if ($entry.PSIsContainer) {
+                if (($entry -is [IO.DirectoryInfo])) {
                     if ($entry.Name -in @('__pycache__', '.pytest_cache', '.ruff_cache', '.cache')) {
                         & $add $entry.FullName 'Python environment cache'
                     } else { $stack.Push($entry.FullName) }
@@ -341,7 +361,7 @@ function Get-DiligentCacheTargets {
                 foreach ($file in Get-ChildItem -LiteralPath $fileSpec.Directory -File -Force -ErrorAction Stop | Where-Object { $_.Name -match $fileSpec.Pattern }) {
                     & $add $file.FullName $fileSpec.Label
                 }
-            } catch { & $add $fileSpec.Directory "$($fileSpec.Label) scan failed" -KeepRoot -PlanError $_.Exception.Message }
+            } catch { & $add $fileSpec.Directory "$($fileSpec.Label) scan failed" -KeepRoot -PlanError $_.Exception.GetBaseException().Message }
         }
     }
 
@@ -361,7 +381,7 @@ function Get-DiligentCacheTargets {
                         & $add $temporary.FullName 'Incomplete packaged runtime extraction'
                     }
                 }
-            } catch { & $add $runtimeRoot 'Packaged runtime temporary scan failed' -KeepRoot -PlanError $_.Exception.Message }
+            } catch { & $add $runtimeRoot 'Packaged runtime temporary scan failed' -KeepRoot -PlanError $_.Exception.GetBaseException().Message }
         }
     }
 
