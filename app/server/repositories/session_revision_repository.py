@@ -443,6 +443,20 @@ class SessionRevisionRepository:
             return serialize_version_row(shell)
 
     # -------------------------------------------------------------------------
+    def delete_revision_version_shell(self, pipeline_run_id: str) -> bool:
+        """Remove an unstarted draft shell whose revision run could not be saved."""
+        with self.session_factory() as db_session:
+            result = db_session.execute(
+                delete(ClinicalSessionVersion).where(
+                    ClinicalSessionVersion.pipeline_run_id == str(pipeline_run_id),
+                    ClinicalSessionVersion.session_id.is_(None),
+                    ClinicalSessionVersion.version_status == "draft_revision",
+                )
+            )
+            db_session.commit()
+            return bool(cast(Any, result).rowcount)
+
+    # -------------------------------------------------------------------------
     def create_or_update_revision_run(
         self,
         *,

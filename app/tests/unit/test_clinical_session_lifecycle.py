@@ -378,3 +378,27 @@ def test_active_sessions_cannot_be_deleted(client, analyses) -> None:
     wait_for_status(client, session_id, TERMINAL)
     wait_until(lambda: not get_job_manager().is_job_running("clinical"))
     assert client.delete(f"/api/inspection/sessions/{session_id}").status_code == 200
+
+
+###############################################################################
+def test_launch_returns_conflict_when_agent_is_deleted_before_queueing(
+    client, monkeypatch
+) -> None:
+    from dataclasses import replace
+
+    from services.agents import AgentService
+
+    resolve = AgentService.resolve_for_execution
+
+    def resolve_deleted(self: AgentService, **kwargs: Any) -> Any:
+        # The agent revision disappears between resolution and the write.
+        return replace(resolve(self, **kwargs), agent_revision_id=987654)
+
+    monkeypatch.setattr(AgentService, "resolve_for_execution", resolve_deleted)
+    session_id = create_draft(client, "G")["session_id"]
+    response = client.post(
+        f"/api/clinical/sessions/{session_id}/launch", json=launch_payload("G")
+    )
+    assert response.status_code == 409, response.text
+    assert "agent was deleted" in response.json()["detail"]
+    assert status_of(client, session_id)["status"] == "draft"

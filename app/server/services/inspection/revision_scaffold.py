@@ -6,6 +6,8 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from sqlalchemy.exc import IntegrityError
+
 from common.exceptions import ServiceNotFoundError
 from domain.agents import AgentExecutionContext
 from domain.inspection import SessionRevisionRequest
@@ -229,6 +231,7 @@ class InspectionRevisionScaffoldMixin:
             "model_name": runtime.model,
             "provider_max_retries": REVISION_PROVIDER_MAX_RETRIES,
             "metadata": dict(revision_request.metadata or {}),
+            "selected_text": revision_request.selected_text,
             "runtime_snapshot": runtime_snapshot,
             "runtime_snapshot_hash": runtime_snapshot_hash,
             "agent": agent_context.provenance(),
@@ -252,22 +255,33 @@ class InspectionRevisionScaffoldMixin:
             configuration=model_configuration,
         ) is None:
             raise RuntimeError("Failed to persist revision job recovery metadata.")
-        self.session_revision_repository.create_or_update_revision_run(
-            pipeline_run_id=pipeline_run_id,
-            session_id=int(session_id),
-            root_session_id=root_session_id,
-            source_version_id=int(source_version["version_id"]),
-            target_revision_version_id=revision_version_id,
-            revision_mode="agentic_revision",
-            revision_kind="llm_assisted_revision",
-            configuration=model_configuration,
-            reviewer_note=revision_request.revision_instruction,
-            status="running",
-            initiated_by="revision_agent",
-            actor_source="system",
-            actor_confidence="system",
-            agent_revision_id=agent_context.agent_revision_id,
-        )
+        try:
+            self.session_revision_repository.create_or_update_revision_run(
+                pipeline_run_id=pipeline_run_id,
+                session_id=int(session_id),
+                root_session_id=root_session_id,
+                source_version_id=int(source_version["version_id"]),
+                target_revision_version_id=revision_version_id,
+                revision_mode="agentic_revision",
+                revision_kind="llm_assisted_revision",
+                configuration=model_configuration,
+                reviewer_note=revision_request.revision_instruction,
+                status="running",
+                initiated_by="revision_agent",
+                actor_source="system",
+                actor_confidence="system",
+                agent_revision_id=agent_context.agent_revision_id,
+            )
+        except IntegrityError as exc:
+            # The run row is the agent's first saved reference, so the agent
+            # can be deleted between resolution and this write.
+            self.session_revision_repository.delete_revision_version_shell(
+                pipeline_run_id
+            )
+            raise SessionRevisionConflictError(
+                "The selected agent was deleted while the revision was starting. "
+                "Choose another agent and retry."
+            ) from exc
         job_id = self.jobs.start_job(
             job_type=self.REVISION_JOB_TYPE,
             runner=self._run_revision_agent,
@@ -302,22 +316,28 @@ class InspectionRevisionScaffoldMixin:
         configuration = run.get("configuration")
         if not isinstance(configuration, dict):
             configuration = {}
+        selected_text = configuration.get("selected_text")
         request = SessionRevisionRequest(
             revision_instruction=run.get("reviewer_note"),
+            selected_text=selected_text if isinstance(selected_text, str) else None,
             metadata=configuration.get("metadata") or {},
         )
-        # A retry reruns the exact agent revision of the original run.
+        # A retry reruns the exact agent revision of the original run; it never
+        # silently switches to another agent.
         agent = configuration.get("agent")
         revision_id = agent.get("agent_revision_id") if isinstance(agent, dict) else None
-        agent_context = None
-        if revision_id is not None:
-            try:
-                agent_context = self.agent_service.resolve_revision(
-                    int(revision_id), "revision"
-                )
-            except ServiceNotFoundError:
-                # The original agent no longer exists; use the selected default.
-                agent_context = None
+        if revision_id is None:
+            raise SessionRevisionConflictError(
+                "The original run has no recorded agent. Start a new revision."
+            )
+        try:
+            agent_context = self.agent_service.resolve_revision(
+                int(revision_id), "revision"
+            )
+        except ServiceNotFoundError as exc:
+            raise SessionRevisionConflictError(
+                "The agent of the original run no longer exists. Start a new revision."
+            ) from exc
         return self.start_revision_job(
             int(run["session_id"]), request, agent_context=agent_context
         )

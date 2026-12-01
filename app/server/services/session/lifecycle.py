@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
+
 from common.exceptions import ServiceConflictError, ServiceNotFoundError
 from configurations.startup import get_server_settings
 from domain.clinical.entities import ClinicalSessionRequest
@@ -99,23 +101,31 @@ class ClinicalSessionLifecycleService:
             "runtime_snapshot": launch["runtime_snapshot"],
             "runtime_snapshot_hash": launch["runtime_snapshot_hash"],
         }
-        launched = self.repository.launch_draft(
-            session_id,
-            patient_name=patient.name,
-            visit_date=patient.visit_date,
-            clinical_input=request_payload.clinical_input or "",
-            patient_image_base64=request_payload.patient_image_base64,
-            metadata={
-                "evidence_sources": list(request_payload.evidence_sources),
-                "agent": {
-                    key: value
-                    for key, value in agent_context.provenance().items()
-                    if key != "agent_configuration"
+        try:
+            launched = self.repository.launch_draft(
+                session_id,
+                patient_name=patient.name,
+                visit_date=patient.visit_date,
+                clinical_input=request_payload.clinical_input or "",
+                patient_image_base64=request_payload.patient_image_base64,
+                metadata={
+                    "evidence_sources": list(request_payload.evidence_sources),
+                    "agent": {
+                        key: value
+                        for key, value in agent_context.provenance().items()
+                        if key != "agent_configuration"
+                    },
                 },
-            },
-            run_request=run_request,
-            agent_revision_id=agent_context.agent_revision_id,
-        )
+                run_request=run_request,
+                agent_revision_id=agent_context.agent_revision_id,
+            )
+        except IntegrityError as exc:
+            # The queued session is the agent's first saved reference, so the
+            # agent can be deleted between resolution and this write.
+            raise ServiceConflictError(
+                "The selected agent was deleted while the session was starting. "
+                "Choose another agent and retry."
+            ) from exc
         if not launched:
             raise ServiceConflictError("This session was already launched.")
         self.scheduler.dispatch()

@@ -1464,6 +1464,11 @@ def test_missing_revision_worker_is_recoverable_and_retry_preserves_source(
         "model_provider": "ollama",
         "model_name": "qwen3.5:9b",
         "metadata": {"origin": "recovery-test"},
+        "agent": {
+            "agent_revision_id": serializer.agent_repository.get_default()["revision"][
+                "id"
+            ]
+        },
     }
     shell = serializer.session_revision_repository.create_revision_version_shell(
         session_id,
@@ -1549,6 +1554,11 @@ def test_startup_reconciles_orphaned_revision_after_process_restart(
         "model_provider": "ollama",
         "model_name": "qwen3.5:9b",
         "metadata": {"origin": "process-restart-test"},
+        "agent": {
+            "agent_revision_id": serializer.agent_repository.get_default()["revision"][
+                "id"
+            ]
+        },
     }
     shell = serializer.session_revision_repository.create_revision_version_shell(
         session_id,
@@ -2119,3 +2129,61 @@ def test_revision_job_keeps_request_limits_and_retry_reuses_agent_revision(
     retry_run = service.get_revision_run(retried["result"]["pipeline_run_id"])
     assert retry_run is not None
     assert retry_run["configuration"]["agent"]["agent_revision_id"] == first_revision_id
+
+
+###############################################################################
+def test_revision_retry_keeps_selected_text(tmp_path: Path) -> None:
+    serializer = build_file_serializer(tmp_path)
+    session_id = save_revision_source_session(serializer)
+    service = build_service(serializer, JobManager())
+    service.revision_agent_runner = build_runner(
+        serializer, structured_call=fake_issue_scan_call
+    )
+
+    started = service.start_revision_job(
+        session_id, SessionRevisionRequest(selected_text="ALT 400 U/L")
+    )
+    _wait_for_revision(service, started["job_id"])
+    retried = service.retry_revision_job(started["result"]["pipeline_run_id"])
+    _wait_for_revision(service, retried["job_id"])
+
+    retry_run = service.get_revision_run(retried["result"]["pipeline_run_id"])
+    assert retry_run is not None
+    assert retry_run["configuration"]["selected_text"] == "ALT 400 U/L"
+
+
+###############################################################################
+def test_revision_start_with_deleted_agent_conflicts_without_shell(
+    tmp_path: Path,
+) -> None:
+    from dataclasses import replace
+
+    from repositories.schemas.clinical import ClinicalSessionVersion
+    from sqlalchemy import event, func, select
+
+    serializer = build_file_serializer(tmp_path)
+
+    @event.listens_for(serializer.context.engine, "connect")
+    def enforce_foreign_keys(dbapi_connection: Any, _record: Any) -> None:
+        dbapi_connection.execute("PRAGMA foreign_keys=ON")
+
+    serializer.context.engine.dispose()
+    session_id = save_revision_source_session(serializer)
+    service = build_service(serializer, JobManager())
+    agent = service.agent_service.resolve_for_execution(capability="revision")
+    # The agent revision disappears between resolution and the run write.
+    deleted = replace(agent, agent_revision_id=987654)
+
+    def shell_count() -> int:
+        with serializer.context.session_factory() as db_session:
+            return int(
+                db_session.execute(
+                    select(func.count()).where(
+                        ClinicalSessionVersion.version_status == "draft_revision"
+                    )
+                ).scalar_one()
+            )
+
+    with pytest.raises(SessionRevisionConflictError, match="agent was deleted"):
+        service.start_revision_job(session_id, None, agent_context=deleted)
+    assert shell_count() == 0
