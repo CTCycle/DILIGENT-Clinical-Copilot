@@ -38,38 +38,82 @@ DILIGENT brings a structured DILI assessment workflow, saved clinical sessions, 
 - **Clinical Sessions** – every analysis is a session with a visible lifecycle (queued, running, completed, failed, cancelled). Search and filter sessions, open the report, review metadata and attachments, and revise the report with version tracking.
 - **Patient Timeline** – a date-grounded chronology of medication, clinical, and laboratory events with source evidence, available as a list or a horizontal timeline.
 - **Knowledge** – local drug and liver-injury references (RxNav, LiverTox, FDA DILIrank 2.0), a drug terminology mapper (RxNorm, DrugCentral, ChEMBL, Swissmedic) with reviewer decisions, and optional RAG over your own documents.
-- **Agents** – reusable, versioned agents that bundle the models, reasoning levels, instructions, and retrieval policy for the DILI assessment, report revision, and timeline capabilities.
+- **Agents** – reusable, versioned agents that bundle the models, reasoning levels, instructions, and retrieval policy for the DILI assessment, report review, and timeline capabilities.
 - **Settings** – provider access keys and model catalogs, shared RAG index settings, runtime and network options, drug matching, and a SQLite or PostgreSQL database.
 
 The app runs as a single-user application on Windows, either as the packaged desktop app or from source in a browser. Navigation wraps and workspaces can stack vertically in compact windows.
 
 ## Screenshots
 
-All screenshots show the running application with fictional patients. Reports were produced by the assessment pipeline from synthetic cases; no real patient data is shown.
+All screenshots show the running application at 1440 × 900 with fictional patients and synthetic cases; no real patient data is shown. The model catalog and drug knowledge are small test fixtures, not a full production import.
 
-![DILI Agent with a fictional case ready to run](assets/figures/01-dili-agent.jpg)
+### Run an assessment
 
-![Clinical Sessions with the saved report preview](assets/figures/02-clinical-sessions.jpg)
+**DILI Agent** collects the anamnesis, therapy, and dated laboratory results for one patient. Before anything is sent to a model, **Run DILI analysis** opens a short setup dialog (Preflight → Agent → Review) that shows how the input was split into sections.
 
-![Completed DILI report with adjudication summary](assets/figures/03-report.jpg)
+<p align="center">
+  <img src="assets/figures/01-dili-agent.jpg" alt="DILI Agent with a fictional case entered and ready to run" width="900"><br>
+  <em>DILI Agent with a fictional case ready to run.</em>
+</p>
 
-![Patient Timeline in horizontal view](assets/figures/04-patient-timeline.jpg)
+<p align="center">
+  <img src="assets/figures/02-preflight.jpg" alt="Prepare analysis dialog showing passed preflight checks and the detected input sections" width="900"><br>
+  <em>Preflight checks and the section split DILIGENT detected in the input.</em>
+</p>
 
-### Models and retrieval
+### Review sessions, reports, and timelines
 
-Each agent selects the provider and model for every role it runs. Settings → Providers & Models holds the provider access keys, model catalogs, and shared RAG index settings; provider availability depends on the configured endpoint and credentials.
+Every analysis is saved as a clinical session that you can search, reopen, and revise. The report summarizes the hepatic injury pattern, per-drug evidence, missing data, and limitations; the patient timeline orders medication, clinical, and laboratory events by date with their source evidence.
 
-![Providers & Models settings with the local model catalog](assets/figures/05-model-settings.jpg)
+<p align="center">
+  <img src="assets/figures/03-clinical-sessions.jpg" alt="Clinical Sessions list with the saved report preview of a completed session" width="900"><br>
+  <em>Clinical Sessions with the saved report preview.</em>
+</p>
+
+<p align="center">
+  <img src="assets/figures/04-report.jpg" alt="Completed DILI report showing the adjudication summary" width="900"><br>
+  <em>Completed DILI report with the adjudication summary.</em>
+</p>
+
+<p align="center">
+  <img src="assets/figures/05-patient-timeline.jpg" alt="Patient Timeline in horizontal view with medication, clinical, and laboratory events" width="900"><br>
+  <em>Patient Timeline in horizontal view.</em>
+</p>
+
+### Agents, models, and retrieval
+
+An agent bundles the models, instructions, and retrieval policy for the DILI assessment, report review, and timeline capabilities. Settings → Providers & Models holds the provider access keys, model catalogs, and shared RAG index settings; provider availability depends on the configured endpoint and credentials.
+
+<p align="center">
+  <img src="assets/figures/06-agents.jpg" alt="Agents workspace listing a default agent and a custom agent" width="900"><br>
+  <em>Agents workspace.</em>
+</p>
+
+<p align="center">
+  <img src="assets/figures/07-agent-editor.jpg" alt="Agent editor on the DILI Assessment tab with custom instructions and model selection" width="900"><br>
+  <em>Agent editor: instructions, models, reasoning level, and evidence sources per capability.</em>
+</p>
+
+<p align="center">
+  <img src="assets/figures/09-model-settings.jpg" alt="Providers and Models settings with the local model catalog" width="900"><br>
+  <em>Providers &amp; Models settings with the local model catalog.</em>
+</p>
 
 Shared RAG settings control chunking, embeddings, and the vector index; each agent's retrieval policy chooses its evidence sources. DILIrank is a drug-level hepatotoxicity reference, not a patient-specific causality result.
 
-![RAG settings for chunking, embeddings, and the vector index](assets/figures/06-rag-settings.jpg)
+<p align="center">
+  <img src="assets/figures/10-rag-settings.jpg" alt="RAG settings dialog showing the embedding settings" width="900"><br>
+  <em>Shared RAG settings for chunking, embeddings, and the vector index.</em>
+</p>
 
 ### Knowledge and drug terminology
 
-Knowledge → Terminology resolves a drug name, brand, or abbreviation against the locally imported terminology. Ambiguous matches can be confirmed or rejected by a reviewer. The capture below uses a small test fixture, not a full import.
+Knowledge → Terminology resolves a drug name, brand, or abbreviation against the locally imported terminology. Ambiguous matches can be confirmed or rejected by a reviewer.
 
-![Knowledge terminology resolving a drug name to a verified concept](assets/figures/07-knowledge-terminology.jpg)
+<p align="center">
+  <img src="assets/figures/08-knowledge-terminology.jpg" alt="Knowledge terminology resolving a drug name to a verified concept" width="900"><br>
+  <em>Knowledge terminology resolving a drug name to a verified concept.</em>
+</p>
 
 ## Run on Windows
 
@@ -140,4 +184,4 @@ DILIGENT is distributed under the [GNU General Public License v3.0 or later](LIC
 
 ---
 
-_Last updated: 2026-12-01_
+_Last updated: 2026-12-03_
