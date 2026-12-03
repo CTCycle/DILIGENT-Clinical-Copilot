@@ -1,5 +1,5 @@
 # User Checklists
-Last updated: 2026-10-27
+Last updated: 2026-12-03
 
 ## Windows desktop launch checklist
 
@@ -13,18 +13,17 @@ Last updated: 2026-10-27
 1. Start DILIGENT with the packaged desktop app, or run `setup_and_maintenance.ps1` for source/development mode.
 2. Confirm the UI opens.
 3. In source mode, confirm backend health at `http://127.0.0.1:7690/api/health`; in packaged mode, use the port recorded in `desktop-backend-ready.json`.
-4. Open **Settings → Providers & Models**.
-5. Select provider and model.
-6. Add and activate any required access key.
-7. Open **DILI Agent**.
-8. Enter patient context, medication exposure, labs, symptoms, and timing.
-9. Run the assessment.
-10. Review the generated report.
-11. Correct or enrich the input if needed.
-12. Re-run if needed.
-13. Copy the final reviewed output.
-14. Open **Clinical Sessions** to confirm the session was saved.
-15. Open the selected session's **Timeline** tab, or use **Knowledge**, for supporting review when needed.
+4. Open **Settings → Providers & Models** and add and activate any required access key.
+5. Open **Agents** and check the models and evidence sources of the default agent.
+6. Open **DILI Agent**.
+7. Enter patient context, medication exposure, labs, symptoms, and timing.
+8. Run the assessment.
+9. Review the generated report.
+10. Correct or enrich the input if needed.
+11. Re-run if needed.
+12. Copy the final reviewed output.
+13. Open **Clinical Sessions** to confirm the session was saved.
+14. Open the selected session's **Timeline** tab, or use **Knowledge**, for supporting review when needed.
 
 ## Good Input Checklist
 - patient age or relevant demographic context

@@ -1,5 +1,5 @@
 # Sessions, Timeline, And Data
-Last updated: 2026-11-26
+Last updated: 2026-12-03
 
 ## Inspect Saved Clinical Sessions
 Open **Clinical Sessions** from the sidebar.
@@ -37,21 +37,17 @@ Recommended workflow:
 3. Select the session.
 4. Use **Text Editor** for direct in-place manual report edits.
    The Source view preserves Markdown, whitespace, blank lines, and unsaved drafts while Rendered shows a read-only preview of that same draft. Save persists the source text directly.
-5. Use **LLM Revision** to create a new draft revision version when a model-assisted rewrite is needed.
-   Cancelling a running revision shows **Stopping…** until the agent has actually stopped; **Start revision** becomes available again only then.
-6. Use **Official Version History** to inspect version lineage separately from **Manual Edit History**.
-7. Use **Version Comparison** to compare the selected official version against its source or another persisted official version using backend-computed entity and report diffs.
-8. Use **Human Clinical Review** to mark a revision version `under_review`, `approved_by_human`, or `rejected_by_human`.
-9. Review **Revision QA And Artifacts**, **Revision Consultation Provenance**, **Revision Finalization Provenance**, **Persisted Revision Entities**, and persisted pipeline steps before approving an LLM-assisted revision.
+5. Use **Revision** to create a draft with an agent that has the DILI Report Review capability. Pick the agent, optionally describe what to change in **Instruction**, and select **Start revision**. **Cancel** shows **Stopping…** until the agent has actually stopped; **Start revision** becomes available again only then.
+6. Review the **Generated draft**. The current report stays unchanged until a human records a decision with **Approve by human** or **Reject**. **Process and saved outputs** lists the agent trace and the draft artifacts.
 
 If a session is missing, confirm that the assessment completed successfully and that local persistence is initialized.
 
 Important distinctions:
-- Manual report edits do not create a new official version.
+- Manual report edits do not create a new revision draft.
 - If the report changed after you opened the editor, Save is refused; use **Reload latest** to load the current report while keeping your draft text.
 - Metadata attachments are downloaded through the app. HTML, SVG, script, and executable files are not accepted.
 - LLM-assisted revision creates a new versioned draft and keeps the previous version unchanged.
-- Human clinical review status is separate from LLM QA status.
+- Human clinical review status is separate from the automated QA checks.
 - Backend-provided matched drugs, structured case fields, revision entities, RxNav identifiers, LiverTox matches, and linked FDA DILIrank identifiers are authoritative persisted evidence only within their documented source semantics.
 - A DILIrank category is a drug-level hepatotoxicity prior, not a patient-level causality score.
 - **Detected drugs** shows each entered name with its identity status: **Verified**, **Probable — review** (matched by spelling correction), **Ambiguous** (several candidate drugs, no evidence attached), or **Unresolved**. An arrow shows the resolved ingredient or combination. For an ambiguous name you can click the correct candidate to confirm it; the confirmation applies to future assessments and does not change the stored session.
@@ -148,11 +144,11 @@ Some data sources or embeddings may require initialization or refresh through th
 setup_and_maintenance.ps1
 ```
 
-The Knowledge sidebar groups Drug Catalog, LiverTox and DILIrank under *Knowledge sources*, Terminology under *Mapping*, and RAG under *Retrieval*; the **?** button beside *Sources* opens a Knowledge help dialog covering sources, updates, terminology mapping, dependencies and update status. In Clinical Sessions the refresh icon beside Search reloads the persisted sessions while keeping the query, filters and selection.
+The Knowledge sidebar groups Drug Catalog, LiverTox and DILIrank as sources, Terminology under *Mapping*, and RAG under *Retrieval*; the **?** button beside *Sources* opens a Knowledge help dialog covering sources, updates, terminology mapping, dependencies and update status. In Clinical Sessions the refresh icon beside Search reloads the persisted sessions while keeping the query, filters and selection.
 
 **Update all** refreshes RxNav (RxNorm Prescribable Content and curated aliases), LiverTox, Terminology, and DILIrank in that order. DrugCentral and ChEMBL data are licensed CC BY-SA and are downloaded to your local database by this update; they are never bundled with the application. The Update all dialog has an **Include terminology mapping** checkbox (on by default); clearing it skips terminology for that run and shows it as excluded. The Terminology update dialog uses a segmented refresh mode (skip unchanged or full re-import) and a checkbox per source (DrugCentral, ChEMBL, Swissmedic) with purpose and licence notes.
 
-DILIrank updates use the official FDA workbook. The default update may reuse a validated local workbook while checking HTTP freshness metadata; **Download fresh source** forces a new download. A downloaded candidate is validated before it replaces the last-known-good cache.
+DILIrank updates use the official FDA workbook. The default update may reuse a validated local workbook while checking HTTP freshness metadata; **Download fresh archive** forces a new download. A downloaded candidate is validated before it replaces the last-known-good cache.
 
 Use the launcher menu options for database initialization, dependency maintenance, test execution, log cleanup, or cache cleanup when those broader maintenance operations are needed.
 

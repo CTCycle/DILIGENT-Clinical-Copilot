@@ -1,7 +1,7 @@
 # API Surface
-Last updated: 2026-12-01
+Last updated: 2026-12-03
 
-`/api/agents` manages reusable versioned agents that bundle the DILI Assessment, DILI Revision and Timeline capabilities (see
+`/api/agents` manages reusable versioned agents that bundle the DILI Assessment, DILI Report Review and Timeline capabilities (see
 Agent Routes below). `/api/model-config` manages only the shared provider
 catalogs and the shared RAG index settings; models, reasoning and per-agent
 retrieval live on agents, and it does not expose sampling temperature. `GET`
@@ -160,6 +160,11 @@ one of `openai`, `gemini`, `deepseek`, `anthropic`, `opencode`, or `brave`.
 - `GET /api/settings`
 - `PATCH /api/settings`
 - `POST /api/settings/reset/{category}`
+
+## Database Routes
+- `GET /api/database/configuration` returns the active backend and saved connection state.
+- `POST /api/database/test` tests a SQLite or PostgreSQL target without switching.
+- `PUT /api/database/configuration` saves the target and performs the controlled live switch (see [persistence](persistence.md)).
 
 ## Desktop Runtime Routes
 - `POST /api/desktop/bootstrap`

@@ -1,11 +1,17 @@
 # Model Setup
+Last updated: 2026-12-03
 
 ## Agents And Shared Resources
-Models are chosen per **agent**, not globally. Open **Agents** to see your agents as cards: each shows its status (active, locked, archived, default), version and which workflows it supports (DILI Assessment, DILI Revision, Timeline). Icon buttons (hover or focus for the tooltip) edit, duplicate, set as default, lock or unlock, archive or restore, and delete an agent; a disabled button's tooltip explains why. **New agent** and **Edit** open the same page: the **Agent profile** card (name, description, lifecycle) beside a placeholder **Agent validation** card, then one collapsible section per workflow, each with its own on/off switch, models, instructions and settings. Model choices sit in a shared **Model(s)** section with one **Refresh models** action; each model carries its own reasoning level (**Model default** sends no reasoning preference), and catalog warnings appear on a line below the controls. DILI Revision has a single optional **Custom instructions** field (review focus, writing style, terminology, tone) and one model used for every review stage; its stages, limits and tools are fixed by the application. Timeline has only provider, model and reasoning, because extraction is scripted. The DILI Assessment report template is set with a **Write | Upload file** control. Turning a workflow off keeps its settings but makes the agent unavailable for that workflow. **Save agent** creates a new numbered revision; earlier sessions keep the revision they ran with. Locked, inactive and archived agents are read-only until unlocked, reactivated or restored from the profile card. The default agent cannot be deactivated, archived or deleted, and an agent used by saved runs can only be archived, not deleted.
+Models are chosen per **agent**, not globally. Open **Agents** to see your agents as cards: each shows its status (default, locked, inactive, archived), revision, last modification, and which workflows it supports (DILI Assessment, DILI Report Review, Timeline). The **⋯** menu on a card duplicates, sets as default, locks or unlocks, archives or restores, and deletes an agent; a disabled item explains why. **New agent** and **Edit** open the same page, with four tabs:
+
+- **Overview** – name, description, revision and usage details, the **Active**, **Locked** and **Archived** lifecycle switches, and the revision history.
+- **DILI Assessment** – the workflow switch, optional custom instructions, an optional report template (**Write** or **Upload file**), the clinical and extraction models (each with a provider, model, and reasoning level), and the evidence and retrieval policy.
+- **DILI Report Review** – the workflow switch, one optional **Custom instructions** field (review focus, writing style, terminology, tone), and one model used for every review stage. Its stages, limits, and tools are fixed by the application.
+- **Timeline** – the workflow switch and a provider, model, and reasoning level, because extraction is scripted.
+
+**Refresh models** reloads the model catalog from the picker. **Model default** sends no reasoning preference. Turning a workflow off keeps its settings but makes the agent unavailable for that workflow. **Save** creates a new numbered revision (**Create agent** for a new agent); earlier sessions keep the revision they ran with. Locked, inactive, and archived agents are read-only until unlocked, reactivated, or restored from the Overview tab. The default agent cannot be deactivated, archived, or deleted, and an agent used by saved runs can only be archived, not deleted.
 
 **Settings → Providers & Models** is shared by every agent: access keys, provider model catalogs (install or refresh), and the knowledge-index (RAG) settings, which autosave. Per-agent model pickers use these catalogs.
-
-Last updated: 2026-12-01
 
 Sampling settings are selected automatically according to the provider, model
 family, and operation. They are not user-configurable.
@@ -56,7 +62,7 @@ to another model or provider.
   no longer installed, the run fails with a message naming the model; it does not
   switch to another installed model. A timeline falls back to the source-backed
   chronology with a "Model not found" note that names the missing model.
-- If the agent you picked for a DILI run, revision or timeline is deleted,
+- If the agent you picked for a DILI run, report review or timeline is deleted,
   archived, deactivated or loses that capability, the picker shows a notice
   naming the agent it now uses instead.
 - When installed, `qwen3.5:2b` is a fast local extractor and `qwen3.5:9b` is the

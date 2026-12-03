@@ -1,12 +1,12 @@
 # User Troubleshooting
-Last updated: 2026-10-29
+Last updated: 2026-12-03
 
 ## Windows desktop app does not open
 
 - Confirm that you are opening the current `DILIGENT-v<version>-windows-x64-portable.exe` or launching the application installed by the matching MSI.
 - Check **Event Viewer → Windows Logs → Application** for an error naming the portable executable.
 - Inspect `%LOCALAPPDATA%\DILIGENT\data\cache\logs\desktop-backend.log` and `state\desktop-backend-ready.json`.
-- If the runtime contains stale `.extract-*` directories, close DILIGENT and remove only those temporary directories under `%LOCALAPPDATA%\DILIGENT\runtime\<version>`, then retry.
+- If the runtime contains stale `.extract-*` directories, close DILIGENT and remove only those temporary directories under `%LOCALAPPDATA%\DILIGENT\rt\<version>`, then retry.
 - The portable app uses the system WebView2 runtime. An MSI built with the standard bootstrapper may need network access for WebView2; use an offline-WebView2 MSI when network access is unavailable.
 
 Packaged desktop startup uses a random localhost backend port, so source and development ports are not a packaged health check. Read the port from `desktop-backend-ready.json` and request `/api/health` on that port. Source production serves the SPA and API at the FastAPI origin (default `http://127.0.0.1:7690`). `UI_PORT` (default `9847`) is used only by `npm run dev`.
@@ -38,8 +38,7 @@ http://127.0.0.1:7690/api/health
 
 ## Model Call Fails
 Check that:
-- provider is selected
-- model is selected
+- the agent you ran uses a provider and model that are installed or listed in the catalog
 - required access key is saved and active
 - local Ollama is running for local models
 - network access is available for cloud providers

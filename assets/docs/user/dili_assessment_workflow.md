@@ -1,5 +1,5 @@
 # DILI Assessment Workflow
-Last updated: 2026-11-26
+Last updated: 2026-12-03
 
 ## Open The DILI Agent
 Open **DILI Agent** from the sidebar.
@@ -18,7 +18,7 @@ Typical input areas include:
 - optional file upload where enabled
 - **Save as draft** and **Run DILI analysis** actions
 
-On a first empty assessment, the page may show a small optional **Get started with DILI Agent** callout. Use **Show me** for the three-step tour of clinical input, patient name/date, and review/run, or use **Open Settings** to choose a runtime and the four role models. The tour can be closed with its X button and reopened from header **Help**.
+On a first empty assessment, the page may show a small optional **Get started with DILI Agent** callout. Use **Show me** for the three-step tour of clinical input, patient name/date, and review/run, or use **Open Settings** to open model and provider setup. The tour can be closed with its X button and reopened from header **Help**.
 
 ## Enter Clinical Context
 Use clear, specific, structured text. Prefer input like:
@@ -63,8 +63,7 @@ until you select **Start analysis**.
    **Indexed documents**; none means LLM knowledge only. If the agent excludes
    LiverTox, an accuracy warning is shown: its drug-level hepatotoxicity
    evidence is then removed from the causality assessment as well as from the
-   narrative. Changing the agent re-runs the checks. Edit agents in **Agent
-   Studio**; nothing is changed from here.
+   narrative. Changing the agent re-runs the checks. Edit agents in **Agents**; nothing is changed from here.
 3. **Review** summarizes patient, visit date, input readiness, the agent and
    revision, sources, and the preflight result. If you changed the agent,
    the checks re-run before **Start analysis** is enabled. Start can
@@ -125,8 +124,8 @@ Expected result:
 - the backend uses the configured provider with any session model overrides
 - the report page shows the generated DILI assessment or a clear error message
 
-**Settings** controls the retrieval and reranking setup of the document
-library; the Evidence Sources step decides whether a given session uses it.
+**Settings → Providers & Models** holds the shared index (RAG) settings of the document
+library; the agent's evidence sources decide whether a given session uses it.
 If the library is selected but unavailable, the setup blocks until you
 deselect it or repair the cache. A selected source that is not imported
 (for example DILIrank) is reported as unavailable in the report, which is not a

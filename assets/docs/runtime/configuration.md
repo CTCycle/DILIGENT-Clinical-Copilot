@@ -1,5 +1,5 @@
 # Configuration
-Last updated: 2026-11-25
+Last updated: 2026-12-03
 
 Temperature is not a deployment or operator setting; it is resolved by the
 source-controlled effective inference policy immediately before each LLM call.
@@ -178,7 +178,7 @@ authentication, and provider-side errors still fail promptly.
 - The packaged Tauri shell does not read the development UI/API port settings for its backend listener.
 - The Angular build and startup splash are Tauri assets; the backend runtime archive contains the API sidecar and data catalogs but no SPA files.
 - Tauri passes the random loopback API origin and session token to the SPA. The API uses an exact Tauri-origin CORS allowlist and the session request header.
-- The immutable runtime is addressed by version and payload digest under `%LOCALAPPDATA%\DILIGENT\runtime`.
+- The immutable runtime is addressed by version and payload digest under `%LOCALAPPDATA%\DILIGENT\rt`.
 - Mutable settings, database, vectors, exports, state, and access-key material live under `%LOCALAPPDATA%\DILIGENT\data`; disposable logs and embedding caches live under `%LOCALAPPDATA%\DILIGENT\data\cache`.
 
 ## Feature Toggles

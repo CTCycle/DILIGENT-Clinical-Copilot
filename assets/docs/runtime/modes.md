@@ -1,5 +1,5 @@
 # Runtime Modes
-Last updated: 2026-10-21
+Last updated: 2026-12-03
 
 ## Supported Modes
 ### Local Application
@@ -12,15 +12,14 @@ Last updated: 2026-10-21
 
 ### Packaged Windows Desktop
 - Tauri shell: `app/desktop/src-tauri`.
-- Backend: embedded PyInstaller onedir runtime, launched on `127.0.0.1` with an OS-selected port.
 - Frontend: Angular production files and startup splash embedded as Tauri assets. Tauri's asset resolver serves client-side routes from the bundled `index.html`.
-- Backend: API-only PyInstaller sidecar on a random loopback port, owned and stopped by Tauri.
+- Backend: API-only PyInstaller onedir sidecar on a random loopback port, owned and stopped by Tauri.
 - API security: the shell passes the API origin and a one-time session token to the bundled SPA. API calls carry `X-DILIGENT-Desktop-Session`; CORS allows only `http://tauri.localhost`.
 - Runtime dependencies: no Python, Node.js, npm, Rust, uv, or source checkout is required on the target machine.
 - Distribution forms: single-file `*-portable.exe` for no-install use and `*.msi` for installed use, with a matching `.sha256` manifest.
 - WebView2: the portable shell uses the system runtime; MSI builds can embed an offline installer with `-OfflineWebView2`.
 - Persistent data: `%LOCALAPPDATA%\DILIGENT\data`.
-- Extracted immutable runtime: `%LOCALAPPDATA%\DILIGENT\runtime\<version>\<payload-sha256>`.
+- Extracted immutable runtime: `%LOCALAPPDATA%\DILIGENT\rt\<version>\<payload-sha256>`.
 - Development ports `7690` and `9847` do not apply to packaged desktop startup.
 
 ### Containerized Runtime

@@ -1,5 +1,5 @@
 # Getting Started
-Last updated: 2026-11-12
+Last updated: 2026-12-03
 
 ## Purpose
 DILIGENT is a local clinical copilot interface for Drug-Induced Liver Injury review workflows. It helps users enter clinical context, configure model providers, inspect local data, run DILI-oriented analysis, and review saved sessions.
@@ -50,6 +50,7 @@ DILIGENT uses desktop-style navigation and information-dense workspaces designed
 Main navigation sections:
 - **DILI Agent**
 - **Clinical Sessions**, including the contextual **Timeline** tab
+- **Agents**
 - **Knowledge**
 - **Settings**
 
@@ -70,7 +71,7 @@ connection details. A successful switch reloads settings from that database;
 application settings are kept separately in each database and are not copied.
 
 ## Optional Help And Tips
-The **Help** action in the existing header opens **Tips & Tricks**. It is a short, optional reference for model roles, RAG behavior, Clinical Session sections, and timeline review. Use **Show me** to restart the four-step DILI assessment walkthrough at any time. The walkthrough can be closed with its X button.
+The **Help** action in the existing header opens **Tips & Tricks**. It is a short, optional reference for model roles, RAG behavior, Clinical Session sections, and timeline review. Use **Show me** to restart the three-step DILI assessment walkthrough at any time. The walkthrough can be closed with its X button.
 
 The first time the DILI Agent is opened with an empty assessment, a small **Get started with DILI Agent** callout may appear in the report area. **Show me** opens the walkthrough, **Open Settings** takes you to model setup, and the close button dismisses the callout. The callout will not return after it has been seen or dismissed in the same browser unless its content version changes.
 
@@ -83,11 +84,13 @@ Open the portable EXE, or launch the application installed by the MSI. The Tauri
 
 ### Source production mode
 
-On Windows, open PowerShell in the repository root and run:
+On Windows, run `start_on_windows.bat` from the repository root, or open PowerShell 7 there and run:
 
 ```powershell
 .\setup_and_maintenance.ps1
 ```
+
+The script opens the setup and maintenance menu; `-Launch` (or `-Action Launch`) starts the app directly.
 
 Expected source-mode result:
 - the visible launcher starts and owns one FastAPI process
