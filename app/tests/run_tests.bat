@@ -236,9 +236,19 @@ if errorlevel 1 set "TEST_RESULT=1"
 
 :cleanup
 if "%STARTED_BACKEND%"=="1" (
-  for /f "tokens=5" %%P in ('netstat -ano ^| findstr LISTENING ^| findstr ":%FASTAPI_PORT%"') do taskkill /PID %%P /F >nul 2>&1
+  call :stop_test_listener FASTAPI_PORT
 )
 if defined PYTEST_BASETEMP if exist "!PYTEST_BASETEMP!" rmdir /s /q "!PYTEST_BASETEMP!" >nul 2>&1
 if defined PYTEST_CACHE if exist "!PYTEST_CACHE!" rmdir /s /q "!PYTEST_CACHE!" >nul 2>&1
 
 exit /b %TEST_RESULT%
+
+:stop_test_listener
+rem Match the local endpoint in a TCP listening row.
+powershell.exe -NoProfile -Command ^
+  "$port = 0; $value = [Environment]::GetEnvironmentVariable('%~1');" ^
+  "if (-not [int]::TryParse($value, [ref]$port) -or $port -lt 1 -or $port -gt 65535) { exit };" ^
+  "$pattern = '^\s*TCP\s+\S+:' + $port + '\s+\S+\s+(?:LISTENING|IN\s+ASCOLTO)\s+([1-9]\d*)\s*$';" ^
+  "$owners = foreach ($line in (netstat.exe -ano -p tcp)) { if ($line -match $pattern) { [int]$Matches[1] } };" ^
+  "foreach ($owner in ($owners | Sort-Object -Unique)) { taskkill.exe /PID $owner /F > $null 2>&1 }"
+exit /b
