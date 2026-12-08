@@ -6,6 +6,7 @@ import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { ModelConfigStateResponse } from '../../../../core/models/types';
+import { JobMonitorService } from '../../../../core/services/job-monitor.service';
 import { ProviderCatalogPanelComponent } from './components/provider-catalog-panel.component';
 import { ProviderCredentialsPanelComponent } from './components/provider-credentials-panel.component';
 import { RagResourcesPanelComponent } from './components/rag-resources-panel.component';
@@ -127,5 +128,19 @@ describe('ProvidersResourcesComponent', () => {
     fixture.debugElement.query(By.directive(ProviderCredentialsPanelComponent))
       .componentInstance.keysChanged.emit();
     await vi.waitFor(() => expect(calls('GET').length).toBe(getsBefore + 1));
+  });
+
+  it('shows a pull from the shared job store, so it survives leaving and returning', () => {
+    TestBed.inject(JobMonitorService).track(
+      { job_id: 'pull-1', job_type: 'ollama_pull', status: 'running', message: 'Pulling layers' },
+      { resourceKey: 'ollama_pull:qwen3:8b' },
+    );
+    expect(component.isPulling()).toBe(true);
+    expect(component.progressForModel('qwen3:8b')).toMatchObject({ message: 'Pulling layers' });
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(ProvidersResourcesComponent);
+    expect(fixture.componentInstance.progressForModel('qwen3:8b')).toMatchObject({ message: 'Pulling layers' });
+    expect(fixture.componentInstance.progressForModel('other:1b')).toBeNull();
   });
 });

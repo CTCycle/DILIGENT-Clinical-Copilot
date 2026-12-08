@@ -14,11 +14,9 @@ import {
   ModelConfigStateResponse,
   RagSettings,
 } from '../../../../core/models/types';
-import { updateModelConfigState } from '../../../../core/services/model-config-api';
-import {
-  ModelPullJobService,
-  ModelPullProgressState,
-} from '../../../../core/services/model-pull-job.service';
+import { JobMonitorService, isActiveJob } from '../../../../core/services/job-monitor.service';
+import { startModelPullJob, updateModelConfigState } from '../../../../core/services/model-config-api';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { ModelConfigStateService } from '../../../../core/state/model-config-state.service';
 import { formatErrorMessage, formatUnknownError } from '../../../../core/utils';
 import { ProviderCatalogPanelComponent } from './components/provider-catalog-panel.component';
@@ -121,7 +119,8 @@ function formatTokenCount(tokens: number): string {
 })
 export class ProvidersResourcesComponent implements OnInit, OnDestroy {
   private readonly modelConfigState = inject(ModelConfigStateService);
-  readonly modelPullJobs = inject(ModelPullJobService);
+  private readonly jobs = inject(JobMonitorService);
+  private readonly notifications = inject(NotificationService);
 
   readonly isLoading = signal(true);
   readonly statusMessage = signal('');
@@ -133,7 +132,12 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
   readonly visibleModelLimit = signal(MODEL_BATCH_SIZE);
   readonly activeFilters = signal<Record<ModelFilterKey, boolean>>({ ...NO_FILTERS });
   readonly catalogProviderInFlight = signal<CatalogProvider | null>(null);
-  readonly modelPullProgress = signal<Record<string, ModelPullProgressState>>({});
+  /** The model whose pull request has not been answered yet. */
+  private readonly startingPull = signal<string | null>(null);
+  /** Backend pulls run one at a time, wherever they were started. */
+  readonly isPulling = computed(
+    () => this.startingPull() !== null || this.jobs.activeJobs().some((job) => job.job_type === 'ollama_pull'),
+  );
 
   readonly localModels = computed(() => this.modelConfigState.data()?.local_models ?? []);
   readonly localCatalog = computed(() => this.modelConfigState.data()?.local_catalog ?? EMPTY_LOCAL_CATALOG);
@@ -364,36 +368,34 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
 
   async pullModelByName(modelName: string): Promise<void> {
     const candidate = modelName.trim();
-    if (!candidate) return;
+    if (!candidate || this.isPulling()) return;
 
+    this.startingPull.set(candidate);
     this.statusMessage.set(`[INFO] Pulling '${candidate}' from Ollama...`);
-    let failureMessage = '';
     try {
-      const { completedModels } = await this.modelPullJobs.pullModels(
-        [candidate],
-        (name, progress) => this.updateModelPullProgress(name, progress),
-      );
-      this.statusMessage.set(`[INFO] Model available locally: ${completedModels[0] ?? candidate}.`);
+      this.jobs.track(await startModelPullJob(candidate), { resourceKey: `ollama_pull:${candidate}` });
     } catch (error) {
-      const description = error instanceof Error ? error.message : 'Failed to pull selected models.';
-      failureMessage = description.startsWith('[ERROR]') ? description : `[ERROR] ${description}`;
+      const message = formatUnknownError(error, `Failed to pull '${candidate}'.`);
+      this.statusMessage.set(`[ERROR] ${message}`);
+      this.notifications.notify(message, 'error');
+      // A refusal means another pull is running: show it.
+      void this.jobs.refresh();
     } finally {
-      await this.loadModelConfig();
-      if (failureMessage) this.statusMessage.set(failureMessage);
+      this.startingPull.set(null);
     }
   }
 
-  private updateModelPullProgress(modelName: string, progress: ModelPullProgressState | null): void {
-    this.modelPullProgress.update((current) => {
-      if (progress !== null) return { ...current, [modelName]: progress };
-      const { [modelName]: removed, ...rest } = current;
-      void removed;
-      return rest;
-    });
-  }
-
-  progressForModel(name: string): ModelPullProgressState | null {
-    return this.modelPullProgress()[name] || null;
+  /** Live progress, or why the last pull of this model failed. `progress` is null once it stopped. */
+  progressForModel(name: string): { progress: number | null; message: string } | null {
+    const job = this.jobs.find('ollama_pull', { resourceKey: `ollama_pull:${name}` });
+    if (job && isActiveJob(job)) {
+      return { progress: job.progress ?? 0, message: job.message || `Pulling '${name}' from Ollama...` };
+    }
+    if (this.startingPull() === name) return { progress: 1, message: `Starting pull for '${name}'...` };
+    if (job?.status === 'failed' || job?.status === 'interrupted') {
+      return { progress: null, message: job.error || `Pull failed for '${name}'.` };
+    }
+    return null;
   }
 
   // Catalog row labels

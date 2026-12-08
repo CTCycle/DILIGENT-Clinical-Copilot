@@ -120,9 +120,9 @@
                       [attr.aria-label]="'Install ' + model.name"
                       [attr.title]="modelStatus(model) === 'Installed' ? 'Already installed' : 'Install model'"
                       (click)="pullModelByName(model.name)"
-                      [disabled]="isLoading() || modelPullJobs.isPulling() || modelStatus(model) === 'Installed'"
+                      [disabled]="isLoading() || isPulling() || modelStatus(model) === 'Installed'"
                     >
-                      <span class="model-config-action-label">{{ progressForModel(model.name) ? 'Installing...' : 'Install' }}</span>
+                      <span class="model-config-action-label">{{ progressForModel(model.name)?.progress != null ? 'Installing...' : 'Install' }}</span>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" /></svg>
                     </button>
                   </div>
@@ -132,9 +132,11 @@
                 <tr class="model-config-progress-row">
                   <td colspan="6">
                     <div class="model-config-pull-progress" role="status" aria-live="polite">
-                      <div class="model-config-pull-progress-track" aria-hidden="true">
-                        <div class="model-config-pull-progress-fill" [style.width.%]="progress.progress"></div>
-                      </div>
+                      @if (progress.progress !== null) {
+                        <div class="model-config-pull-progress-track" aria-hidden="true">
+                          <div class="model-config-pull-progress-fill" [style.width.%]="progress.progress"></div>
+                        </div>
+                      }
                       <p class="model-config-pull-progress-label">{{ progress.message }}</p>
                     </div>
                   </td>

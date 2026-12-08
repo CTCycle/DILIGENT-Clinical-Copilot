@@ -6,17 +6,14 @@ import {
   AccessKeyProvider,
   AccessKeyRecord,
   JobStartResponse,
-  JobStatusResponse,
   ModelConfigStateResponse,
   ModelCatalogOperationResponse,
   CatalogProvider,
   ModelConfigPersistResponse,
   ModelConfigUpdateRequest,
-  OllamaPullJobResult,
 } from "../models/types";
 import {
   buildQueryString,
-  HTTP_TIMEOUT,
   requestJson,
 } from "./http-api";
 import { serializeApplicationConfigurationWrite } from "./application-configuration-write-queue";
@@ -77,17 +74,6 @@ export async function startModelPullJob(
   return requestJson<JobStartResponse>(
     `${API_BASE_URL}/models/pull/jobs${queryString}`,
     { method: "POST" },
-  );
-}
-
-export async function fetchModelPullJobStatus(
-  jobId: string,
-  timeoutSeconds: number = HTTP_TIMEOUT,
-): Promise<JobStatusResponse<OllamaPullJobResult>> {
-  return requestJson<JobStatusResponse<OllamaPullJobResult>>(
-    `${API_BASE_URL}/models/jobs/${encodeURIComponent(jobId)}`,
-    { method: "GET" },
-    timeoutSeconds,
   );
 }
 
