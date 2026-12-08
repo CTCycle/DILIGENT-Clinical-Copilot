@@ -20,6 +20,7 @@ import {
 } from '../../core/services/clinical-session-lifecycle-api';
 import { ClinicalSessionPoller, PollConnection } from '../../core/services/clinical-session-poller';
 import { fetchClinicalSessionDetail } from '../../core/services/clinical-sessions-api';
+import { isNotFoundError } from '../../core/services/http-api';
 import { MarkdownRendererService } from '../../core/services/markdown-renderer.service';
 import { createDownloadUrl, formatUnknownError } from '../../core/utils';
 import { isActiveSessionStatus, isInterruptedSession, sessionStatusLabel, sessionStatusTone } from '../../core/utils/session-status';
@@ -220,7 +221,10 @@ export class DiliReportPageComponent {
       sessionId,
       (next) => this.applyState(next, generation),
       (error) => {
-        if (generation === this.loadGeneration && this.state() === null) {
+        if (generation !== this.loadGeneration) return;
+        // A 404 ends the poll: the session is gone, so its snapshot is dropped.
+        if (isNotFoundError(error)) this.state.set(null);
+        if (this.state() === null) {
           this.loadError.set(formatUnknownError(error, 'Failed to load the session.'));
         }
       },

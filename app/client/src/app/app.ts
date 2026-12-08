@@ -12,7 +12,11 @@ import {
   resolvePageIdFromPath,
   resolvePathFromPage,
 } from './core/state/app-state.service';
-import { InspectionUpdateJobTrackerService } from './core/state/inspection-update-job-tracker.service';
+import { JobMonitorService } from './core/services/job-monitor.service';
+import { JobSummary } from './core/services/jobs-api';
+import { NotificationService } from './core/services/notification.service';
+import { ModelConfigStateService } from './core/state/model-config-state.service';
+import { describeSettledJob } from './core/utils/job-types';
 import { NavSidebarComponent } from './components/nav-sidebar/nav-sidebar.component';
 import { StatusBarComponent } from './components/status-bar/status-bar.component';
 import { NotificationToastComponent } from './components/notification-toast/notification-toast.component';
@@ -27,12 +31,18 @@ import { TipsAndTricksComponent } from './core/guidance/tips-and-tricks.componen
 export class App {
   readonly stateService = inject(AppStateService);
   readonly tipsOpen = signal(false);
-  private readonly inspectionUpdateTracker = inject(InspectionUpdateJobTrackerService);
+  private readonly jobs = inject(JobMonitorService);
+  private readonly notifications = inject(NotificationService);
+  private readonly modelConfig = inject(ModelConfigStateService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
-    void this.inspectionUpdateTracker;
+    // Outcomes are announced here so they are seen from any page.
+    this.jobs.settled$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((job) => this.announce(job));
+    this.jobs.start();
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -49,6 +59,14 @@ export class App {
       void this.router.navigateByUrl(nextPath);
     }
     this.stateService.setActivePage(pageId);
+  }
+
+  private announce(job: JobSummary): void {
+    const { message, tone } = describeSettledJob(job);
+    this.notifications.notify(message, tone);
+    if (job.job_type === 'ollama_pull' && job.status === 'completed') {
+      void this.modelConfig.refreshCatalogs(['ollama']);
+    }
   }
 
   openTips(): void {

@@ -11,6 +11,7 @@ import {
 import { requestJson } from './http-api';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const STATUS_TIMEOUT_SECONDS = 20;
 
 function sessionUrl(sessionId: number, suffix = ''): string {
   return `${API_BASE_URL}/clinical/sessions/${encodeURIComponent(String(sessionId))}${suffix}`;
@@ -61,7 +62,7 @@ export function fetchClinicalSessionStatus(sessionId: number): Promise<ClinicalS
     method: 'GET',
     cache: 'no-store',
     headers: { 'Cache-Control': 'no-cache, no-store, max-age=0', Pragma: 'no-cache' },
-  });
+  }, STATUS_TIMEOUT_SECONDS);
 }
 
 export function cancelClinicalSession(sessionId: number): Promise<ClinicalSessionState> {

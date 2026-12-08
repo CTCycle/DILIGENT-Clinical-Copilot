@@ -5,29 +5,18 @@ import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, HostListener, OnDestroy, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { JobMonitorService } from '../../core/services/job-monitor.service';
-import { JobStatus, JobSummary } from '../../core/services/jobs-api';
+import { JobMonitorService, isActiveJob } from '../../core/services/job-monitor.service';
+import { JobSummary, TrackedJobStatus } from '../../core/services/jobs-api';
 import { NotificationService } from '../../core/services/notification.service';
+import { jobKind, jobName } from '../../core/utils/job-types';
 
-const JOB_TYPE_INFO: Record<string, { name: string; kind: string }> = {
-  clinical: { name: 'Clinical analysis', kind: 'Analysis' },
-  ollama_pull: { name: 'Model download', kind: 'Download' },
-  rxnav_update: { name: 'RxNav catalog update', kind: 'Knowledge update' },
-  livertox_update: { name: 'LiverTox update', kind: 'Knowledge update' },
-  terminology_update: { name: 'Terminology update', kind: 'Knowledge update' },
-  dilirank_update: { name: 'DILIrank update', kind: 'Knowledge update' },
-  structured_sources_update: { name: 'Structured sources update', kind: 'Knowledge update' },
-  rag_update: { name: 'RAG embeddings update', kind: 'Indexing' },
-  session_timeline: { name: 'Patient timeline', kind: 'Timeline' },
-  session_revision: { name: 'Report revision', kind: 'Revision' },
-};
-
-const STATUS_LABEL: Record<JobStatus, string> = {
+const STATUS_LABEL: Record<TrackedJobStatus, string> = {
   pending: 'Queued',
   running: 'Running',
   completed: 'Completed',
   failed: 'Failed',
   cancelled: 'Cancelled',
+  interrupted: 'Interrupted',
 };
 
 @Component({
@@ -76,7 +65,7 @@ export class JobsMonitorComponent implements OnDestroy {
   }
 
   name(job: JobSummary): string {
-    return JOB_TYPE_INFO[job.job_type]?.name ?? job.job_type;
+    return jobName(job.job_type);
   }
 
   reportLink(job: JobSummary): Array<string | number> | null {
@@ -84,7 +73,7 @@ export class JobsMonitorComponent implements OnDestroy {
   }
 
   kind(job: JobSummary): string {
-    return JOB_TYPE_INFO[job.job_type]?.kind ?? 'Job';
+    return jobKind(job.job_type);
   }
 
   statusLabel(job: JobSummary): string {
@@ -92,12 +81,12 @@ export class JobsMonitorComponent implements OnDestroy {
   }
 
   detail(job: JobSummary): string {
-    if (job.status === 'failed') return job.error ?? 'The job failed.';
+    if (job.status === 'failed' || job.status === 'interrupted') return job.error ?? 'The job failed.';
     return job.message ?? job.phase ?? '';
   }
 
   isActive(job: JobSummary): boolean {
-    return job.status === 'pending' || job.status === 'running';
+    return isActiveJob(job);
   }
 
   timing(job: JobSummary): string {
@@ -113,7 +102,7 @@ export class JobsMonitorComponent implements OnDestroy {
   async cancel(job: JobSummary): Promise<void> {
     this.cancelling.update((ids) => new Set(ids).add(job.job_id));
     try {
-      await this.monitor.cancel(job.job_id);
+      await this.monitor.cancel(job);
     } catch {
       this.notifications.notify(`Could not cancel ${this.name(job).toLowerCase()}.`, 'error');
     } finally {

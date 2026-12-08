@@ -24,6 +24,9 @@ function job(overrides: Partial<JobSummary>): JobSummary {
     finished_at: null,
     stop_requested: false,
     cancellable: true,
+    resource_key: null,
+    version: 1,
+    result: null,
     ...overrides,
   };
 }

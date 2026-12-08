@@ -1,5 +1,5 @@
 # DILI Assessment Workflow
-Last updated: 2026-12-03
+Last updated: 2026-12-08
 
 ## Open The DILI Agent
 Open **DILI Agent** from the sidebar.
@@ -101,8 +101,9 @@ A collapsible **Clinical input** section shows exactly what was submitted.
 You can leave the page, refresh, or close the browser: reopening the report
 (or the session in Clinical Sessions) reconnects to the live progress.
 If the connection to the backend drops, the page keeps the last loaded state
-and shows **Connection lost, retrying…**; after repeated failures it shows
-**Updates paused** with a **Reconnect** button.
+and shows **Connection lost, retrying…**; after repeated failures it says the
+application cannot be reached, keeps retrying, and offers **Reconnect** to try
+at once.
 
 ## Save And Reopen A Draft
 

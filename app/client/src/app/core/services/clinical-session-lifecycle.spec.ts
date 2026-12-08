@@ -152,7 +152,7 @@ describe('ClinicalSessionPoller', () => {
     expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/sessions/9/'))).toHaveLength(1);
   });
 
-  it('backs off after failures, recovers on success, and disconnects once retries are exhausted', async () => {
+  it('backs off after failures, keeps retrying through an outage, and recovers', async () => {
     vi.useFakeTimers();
     try {
       let failing = false;
@@ -182,12 +182,22 @@ describe('ClinicalSessionPoller', () => {
 
       failing = true;
       await vi.advanceTimersByTimeAsync(60_000);
-      expect(connection.slice(3)).toEqual(['retrying', 'retrying', 'retrying', 'retrying', 'disconnected']);
+      expect(connection.slice(3, 8)).toEqual(['retrying', 'retrying', 'retrying', 'retrying', 'disconnected']);
       expect(onError).toHaveBeenCalledTimes(1);
+
+      // The capped delay is 30 s, and coming back online retries at once.
+      const callsDuringOutage = fetchSpy.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetchSpy.mock.calls.length).toBeGreaterThan(callsDuringOutage);
+      failing = false;
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(connection.at(-1)).toBe('live');
+
+      stop();
       const callsAtStop = fetchSpy.mock.calls.length;
       await vi.advanceTimersByTimeAsync(60_000);
       expect(fetchSpy).toHaveBeenCalledTimes(callsAtStop);
-      stop();
     } finally {
       vi.useRealTimers();
     }

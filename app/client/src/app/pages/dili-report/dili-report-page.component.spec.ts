@@ -192,7 +192,7 @@ describe('DiliReportPageComponent', () => {
 });
 
 describe('DiliReportPageComponent connection banner', () => {
-  it('keeps the last snapshot visible, flags paused updates, and restarts polling on reconnect', async () => {
+  it('keeps the last snapshot visible, flags the outage, and restarts polling on reconnect', async () => {
     const connectionHandlers: Array<(connection: PollConnection) => void> = [];
     const watch = vi.fn((_id: number, onState: (state: ClinicalSessionState) => void, _onError: unknown, onConnection: (c: PollConnection) => void) => {
       connectionHandlers.push(onConnection);
@@ -221,7 +221,7 @@ describe('DiliReportPageComponent connection banner', () => {
 
     connectionHandlers[0]('disconnected');
     fixture.detectChanges();
-    expect(banner()?.textContent).toContain('Updates paused');
+    expect(banner()?.textContent).toContain('still retrying');
     [...root.querySelectorAll('button')].find((button) => button.textContent?.includes('Reconnect'))!.click();
     fixture.detectChanges();
 

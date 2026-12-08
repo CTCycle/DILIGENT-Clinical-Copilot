@@ -100,7 +100,10 @@ function buildHttpErrorMessage(statusCode: number, detail: string): string {
 }
 
 export function normalizeThrownError(error: unknown, fallback: string): string {
-  if (error instanceof DOMException && error.name === "AbortError") {
+  if (
+    error instanceof DOMException &&
+    (error.name === "AbortError" || error.name === "TimeoutError")
+  ) {
     return TIMEOUT_REQUEST_ERROR;
   }
   if (error instanceof TypeError) {
@@ -154,9 +157,9 @@ export async function fetchWithTimeout(
   options: RequestInit,
   timeoutSeconds: number = HTTP_TIMEOUT,
 ): Promise<Response> {
-  const controller = new AbortController();
-  const timeoutMs = Math.max(timeoutSeconds, 1) * 1000;
-  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  // The signal outlives this call, so a stalled response body times out too.
+  const timeout = AbortSignal.timeout(Math.max(timeoutSeconds, 1) * 1000);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
 
   try {
     const headers = new Headers(options.headers);
@@ -164,12 +167,14 @@ export async function fetchWithTimeout(
     if (sessionToken) {
       headers.set("X-DILIGENT-Desktop-Session", sessionToken);
     }
-    return await fetch(url, { ...options, headers, signal: controller.signal });
+    return await fetch(url, { ...options, headers, signal });
   } catch (error) {
     throw new Error(normalizeThrownError(error, GENERIC_REQUEST_ERROR));
-  } finally {
-    globalThis.clearTimeout(timer);
   }
+}
+
+export function isNotFoundError(error: unknown): boolean {
+  return error instanceof ApiHttpError && error.statusCode === 404;
 }
 
 export async function parseApiResponse(response: Response): Promise<ApiResult> {
@@ -225,7 +230,12 @@ export async function requestJson<T>(
   timeoutSeconds: number = HTTP_TIMEOUT,
 ): Promise<T> {
   const response = await fetchWithTimeout(url, options, timeoutSeconds);
-  const result = await parseApiResponse(response);
+  let result: ApiResult;
+  try {
+    result = await parseApiResponse(response);
+  } catch (error) {
+    throw new Error(normalizeThrownError(error, GENERIC_REQUEST_ERROR));
+  }
   if (!response.ok) {
     throw new ApiHttpError(result.message || GENERIC_REQUEST_ERROR, response.status);
   }
