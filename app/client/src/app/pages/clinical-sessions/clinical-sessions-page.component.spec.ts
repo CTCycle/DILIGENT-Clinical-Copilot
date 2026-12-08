@@ -10,6 +10,7 @@ import {
   InspectionSessionItem,
 } from '../../core/models/inspection-types';
 import { SessionVersionSummary } from '../../core/models/revision-types';
+import { JobMonitorService } from '../../core/services/job-monitor.service';
 import { makeAgent, makeAgentConfig } from '../../core/testing/agent-fixtures';
 import { jsonResponse as lifecycleJson } from '../../core/testing/clinical-session-fixtures';
 import { ClinicalSessionsPageComponent } from './clinical-sessions-page.component';
@@ -595,45 +596,53 @@ describe('ClinicalSessionsPageComponent revision agent', () => {
 
   it('keeps Start revision blocked until a cancelled worker has stopped', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    let cancelRequested = false;
-    let pollsAfterCancel = 0;
+    let job = { status: 'pending', stop_requested: false, result: {} as Record<string, unknown> };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.includes('/agents')) return jsonResponse({ agents: [revisionAgent('r1', true)] });
+      if (url === '/api/jobs') {
+        return jsonResponse({
+          instance_id: 'backend-1',
+          jobs: [{
+            job_id: 'job-9', job_type: 'session_revision', session_id: 9, resource_key: 'revision:9',
+            progress: null, phase: null, message: null, error: null, started_at: 1, finished_at: null,
+            cancellable: false, version: 1, ...job,
+          }],
+        });
+      }
       if (url.endsWith('/revision/jobs')) {
         return jsonResponse({ job_id: 'job-9', job_type: 'session_revision', status: 'pending', message: '', poll_interval: 1 });
       }
       if (url.endsWith('/revision/jobs/job-9') && init?.method === 'DELETE') {
-        cancelRequested = true;
+        job = { ...job, stop_requested: true };
         return jsonResponse({ job_id: 'job-9', success: true, message: 'Stop requested.' });
-      }
-      if (url.endsWith('/revision/jobs/job-9')) {
-        if (!cancelRequested) return jsonResponse({ status: 'running', stop_requested: false, result: { revision_phase: 'planning' } });
-        pollsAfterCancel += 1;
-        return pollsAfterCancel === 1
-          ? jsonResponse({ status: 'running', stop_requested: true, result: { revision_phase: 'planning' } })
-          : jsonResponse({ status: 'cancelled', stop_requested: true, result: {} });
       }
       throw new Error(`Unexpected request: ${url}`);
     });
+    const tick = async (ms = 1000) => {
+      await vi.advanceTimersByTimeAsync(ms);
+      fixture.detectChanges();
+    };
     try {
+      TestBed.inject(JobMonitorService).start();
       component.selected.set(sessionDetail(9));
       await component.loadRevisionAgents();
-      const run = component.startRevision();
-      await vi.waitFor(() => expect(component.revisionStatus()).toBe('Planning revision...'));
+      await component.startRevision();
+      job = { status: 'running', stop_requested: false, result: { revision_phase: 'planning' } };
+      await tick();
+      expect(component.revisionStatus()).toBe('Planning revision...');
 
       await component.cancelRevision();
       expect(component.revisionRunning()).toBe(true);
       expect(component.revisionStopping()).toBe(true);
       expect(component.revisionStatus()).toContain('Stopping revision');
 
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(pollsAfterCancel).toBe(1);
+      await tick();
       expect(component.revisionRunning()).toBe(true);
       expect(component.revisionStatus()).toContain('Stopping revision');
 
-      await vi.advanceTimersByTimeAsync(1000);
-      await run;
+      job = { status: 'cancelled', stop_requested: true, result: {} };
+      await tick();
       expect(component.revisionRunning()).toBe(false);
       expect(component.revisionStopping()).toBe(false);
       expect(component.revisionStatus()).toBe('Revision cancelled.');

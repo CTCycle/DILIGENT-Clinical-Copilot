@@ -2,7 +2,8 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import {
@@ -52,7 +53,8 @@ import {
   SessionVersionSummary,
 } from '../../core/models/revision-types';
 import { MarkdownRendererService } from '../../core/services/markdown-renderer.service';
-import { JobPollingService } from '../../core/services/job-polling.service';
+import { JobMonitorService, isActiveJob } from '../../core/services/job-monitor.service';
+import { JobSummary } from '../../core/services/jobs-api';
 import { AgentsStateService, mayReflectAgentChange } from '../../core/state/agents-state.service';
 import { formatErrorMessage, formatUnknownError, isRecord } from '../../core/utils';
 import {
@@ -156,7 +158,8 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly markdownRenderer = inject(MarkdownRendererService);
-  private readonly jobPolling = inject(JobPollingService);
+  private readonly jobs = inject(JobMonitorService);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly agentsState = inject(AgentsStateService);
 
   readonly store = inject(ClinicalSessionsStore);
@@ -244,12 +247,32 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     || this.revisionSteps().length > 0
     || this.revisionArtifacts().length > 0
   ));
-  private revisionPollCancelled = false;
   private revisionLoadGeneration = 0;
+  /** The running revision of the open session, as the shared job store sees it. */
+  private readonly activeRevisionJob = computed(() => {
+    const session = this.selected();
+    const job = session ? this.jobs.find('session_revision', { sessionId: session.session_id }) : null;
+    return job && isActiveJob(job) ? job : null;
+  });
   private detailLoadGeneration = 0;
   private requestedSessionId: number | null = null;
   private deepLinkPending = false;
   private refreshTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+
+  constructor() {
+    effect(() => {
+      const job = this.activeRevisionJob();
+      if (job) untracked(() => this.showRunningRevision(job));
+    });
+    this.jobs.settled$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((job) => {
+        const session = this.selected();
+        if (job.job_type === 'session_revision' && session && job.session_id === session.session_id) {
+          void this.finishRevision(session.session_id, this.revisionLoadGeneration, job);
+        }
+      });
+  }
 
   ngOnInit(): void {
     this.deepLinkPending = parseQueryId(this.route.snapshot.queryParamMap.get('session')) !== null;
@@ -259,7 +282,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.stopPoller();
     this.clearRefreshTimer();
     this.store.destroy();
   }
@@ -330,7 +352,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     const detailLoadGeneration = ++this.detailLoadGeneration;
     const isCurrentLoad = (): boolean => detailLoadGeneration === this.detailLoadGeneration;
     const revisionLoadGeneration = ++this.revisionLoadGeneration;
-    this.revisionPollCancelled = true;
     this.revisionInstruction.set('');
     this.revisionStatus.set('');
     this.revisionRunning.set(false);
@@ -432,7 +453,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     this.detectedDiseases.set([]);
     this.labTimeline.set([]);
     this.hepatotoxicityPattern.set('N/A');
-    this.revisionPollCancelled = true;
     this.revisionInstruction.set('');
     this.revisionStatus.set('');
     this.revisionRunning.set(false);
@@ -590,7 +610,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     const agent = this.revisionAgent();
     this.revisionRunAgent.set(agent ? `${this.agentsState.displayName(agent)} · revision ${agent.current_revision}` : null);
     this.revisionStatus.set('Starting revision agent...');
-    this.revisionPollCancelled = false;
     try {
       const started = await startSessionRevisionJob(detail.session_id, {
         revision_instruction: this.revisionInstruction().trim() || null,
@@ -598,11 +617,12 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
         // Pin the revision shown to the user; the server rejects a newer one.
         agent_revision: agent?.current_revision ?? null,
       });
-      if (!isCurrentLoad()) return;
-      this.revisionJobId.set(started.job_id);
-      await this.pollRevision(detail.session_id, started.job_id, revisionLoadGeneration);
+      // The store keeps following the job even after the user moves to another session.
+      this.jobs.track(started, { sessionId: detail.session_id, resourceKey: `revision:${detail.session_id}` });
+      if (isCurrentLoad()) this.revisionJobId.set(started.job_id);
     } catch (error) {
-      if (isCurrentLoad()) {
+      await this.jobs.refresh();
+      if (isCurrentLoad() && !this.activeRevisionJob()) {
         this.revisionStatus.set(formatUnknownError(error, 'Failed to start revision agent.'));
         this.revisionRunning.set(false);
         this.revisionStopping.set(false);
@@ -627,6 +647,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     this.revisionStatus.set(REVISION_STOPPING_LABEL);
     try {
       await cancelSessionRevisionJob(jobId);
+      await this.jobs.refresh();
     } catch (error) {
       if (isCurrentLoad()) {
         this.revisionStopping.set(false);
@@ -657,63 +678,63 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       }
     }
   }
-  private async pollRevision(
+  /** Shows the progress of a revision that is still running. */
+  private showRunningRevision(job: JobSummary): void {
+    const result = (job.result ?? {}) as RevisionJobResult;
+    this.revisionRunning.set(true);
+    this.revisionJobId.set(job.job_id);
+    if (job.stop_requested) this.revisionStopping.set(true);
+    this.revisionStatus.set(
+      this.revisionStopping() ? REVISION_STOPPING_LABEL : this.revisionJobStatusLabel(job.status, result),
+    );
+    if (typeof result.revision_version_id === 'number') this.revisionVersionId.set(result.revision_version_id);
+    if (this.isRevisionVersionStatus(result.revision_status)) this.revisionVersionStatus.set(result.revision_status);
+  }
+
+  /** Shows the outcome of a revision that reached its final state, then loads what it produced. */
+  private async finishRevision(
     sessionId: number,
-    jobId: string,
     revisionLoadGeneration: number,
+    job: Pick<JobSummary, 'status' | 'error' | 'result'>,
   ): Promise<void> {
     const isCurrentLoad = (): boolean => (
       revisionLoadGeneration === this.revisionLoadGeneration
       && this.selected()?.session_id === sessionId
     );
-    await this.jobPolling.run({
-      intervalMs: 1000,
-      isCancelled: () => this.revisionPollCancelled || !isCurrentLoad(),
-      pollStep: async () => {
-        const status = await fetchSessionRevisionJobStatus(jobId);
-        if (this.revisionPollCancelled || !isCurrentLoad()) return false;
-        const result = status.result;
-        const failed = status.status === 'failed';
-        const terminal = status.status === 'completed' || failed || status.status === 'cancelled';
-        this.revisionStatus.set(failed
-          ? formatRevisionFailure(this.revisionSteps(), status.error)
-          : !terminal && (status.stop_requested || this.revisionStopping())
-            ? REVISION_STOPPING_LABEL
-            : this.revisionJobStatusLabel(status.status, result));
-        if (typeof result?.revision_version_id === 'number') this.revisionVersionId.set(result.revision_version_id);
-        if (this.isRevisionVersionStatus(result?.revision_status)) {
-          this.revisionVersionStatus.set(result.revision_status);
-        }
-        if (terminal) {
-          this.revisionRunning.set(false);
-          this.revisionStopping.set(false);
-          this.revisionJobId.set(null);
-          if (status.status === 'cancelled') {
-            this.revisionVersionStatus.set('cancelled');
-          }
-          const pipelineRunId = typeof result?.pipeline_run_id === 'string' ? result.pipeline_run_id : null;
-          const versionId = this.revisionVersionId();
-          try {
-            if (pipelineRunId) {
-              const steps = (await fetchRevisionPipelineSteps(pipelineRunId)).items;
-              if (!isCurrentLoad()) return false;
-              this.revisionSteps.set(steps);
-              if (failed) this.revisionStatus.set(formatRevisionFailure(steps, status.error));
-            }
-            if (versionId) {
-              const artifacts = (await fetchRevisionArtifacts(sessionId, versionId)).items;
-              if (!isCurrentLoad()) return false;
-              this.revisionArtifacts.set(artifacts);
-              this.applyRevisionDraftArtifact(artifacts);
-            }
-          } catch (error) {
-            if (!failed) throw error;
-          }
-          return false;
-        }
-        return true;
-      },
-    });
+    if (!isCurrentLoad()) return;
+    const result = (job.result ?? {}) as RevisionJobResult;
+    const interrupted = job.status === 'interrupted';
+    const failed = job.status === 'failed' || interrupted;
+    const error = interrupted ? 'The application stopped before the revision finished.' : job.error;
+    this.revisionRunning.set(false);
+    this.revisionStopping.set(false);
+    this.revisionJobId.set(null);
+    this.revisionStatus.set(failed
+      ? formatRevisionFailure(this.revisionSteps(), error)
+      : this.revisionJobStatusLabel(job.status, result));
+    if (typeof result.revision_version_id === 'number') this.revisionVersionId.set(result.revision_version_id);
+    if (this.isRevisionVersionStatus(result.revision_status)) this.revisionVersionStatus.set(result.revision_status);
+    if (job.status === 'cancelled') this.revisionVersionStatus.set('cancelled');
+    const pipelineRunId = typeof result.pipeline_run_id === 'string' ? result.pipeline_run_id : null;
+    const versionId = this.revisionVersionId();
+    try {
+      if (pipelineRunId) {
+        const steps = (await fetchRevisionPipelineSteps(pipelineRunId)).items;
+        if (!isCurrentLoad()) return;
+        this.revisionSteps.set(steps);
+        if (failed) this.revisionStatus.set(formatRevisionFailure(steps, error));
+      }
+      if (versionId) {
+        const artifacts = (await fetchRevisionArtifacts(sessionId, versionId)).items;
+        if (!isCurrentLoad()) return;
+        this.revisionArtifacts.set(artifacts);
+        this.applyRevisionDraftArtifact(artifacts);
+      }
+    } catch (loadError) {
+      if (!failed && isCurrentLoad()) {
+        this.revisionStatus.set(formatUnknownError(loadError, 'Unable to load the revision result.'));
+      }
+    }
   }
 
   private revisionJobStatusLabel(
@@ -771,12 +792,13 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       this.applyRevisionDraftArtifact(artifacts);
       const jobId = typeof configuration['job_id'] === 'string' ? configuration['job_id'] : null;
       if (jobId && ['draft_revision', 'pending_qa'].includes(latest.version_status)) {
+        await this.jobs.refresh();
         if (!isCurrentLoad()) return;
-        this.revisionJobId.set(jobId);
-        this.revisionRunning.set(true);
-        this.revisionStatus.set('Revision agent is working...');
-        this.revisionPollCancelled = false;
-        await this.pollRevision(sessionId, jobId, revisionLoadGeneration);
+        // A running job is shown by the job store; one that is gone is settled from its saved run.
+        if (!this.activeRevisionJob()) {
+          const saved = await fetchSessionRevisionJobStatus(jobId);
+          await this.finishRevision(sessionId, revisionLoadGeneration, saved);
+        }
         return;
       }
       if (!isCurrentLoad()) return;
@@ -887,7 +909,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       this.editorText.set(persistedEditorValue);
       this.manualEditReviewerNote.set('');
       const revisionLoadGeneration = ++this.revisionLoadGeneration;
-      this.revisionPollCancelled = true;
       this.revisionInstruction.set('');
       this.revisionStatus.set('');
       this.revisionRunning.set(false);
@@ -1076,10 +1097,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     } catch (error) {
       this.metadataSaveStatus.set(formatUnknownError(error, 'Failed to remove attachment.'));
     }
-  }
-
-  private stopPoller(): void {
-    this.revisionPollCancelled = true;
   }
 }
 
