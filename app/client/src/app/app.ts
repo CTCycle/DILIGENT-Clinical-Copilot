@@ -15,6 +15,7 @@ import {
 import { JobMonitorService } from './core/services/job-monitor.service';
 import { JobSummary } from './core/services/jobs-api';
 import { NotificationService } from './core/services/notification.service';
+import { UnsavedChangesService } from './core/services/unsaved-changes.service';
 import { ModelConfigStateService } from './core/state/model-config-state.service';
 import { describeSettledJob } from './core/utils/job-types';
 import { NavSidebarComponent } from './components/nav-sidebar/nav-sidebar.component';
@@ -43,6 +44,8 @@ export class App {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((job) => this.announce(job));
     this.jobs.start();
+    // The case form lives in root state, so only closing or refreshing the window can lose it.
+    inject(UnsavedChangesService).track(() => this.stateService.state().diliAgent.isDirty);
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -56,9 +59,9 @@ export class App {
   navigateToPage(pageId: PageId): void {
     const nextPath = resolvePathFromPage(pageId);
     if (window.location.pathname !== nextPath) {
+      // The sidebar follows the completed navigation, so it stays put if a page asks the user to stay.
       void this.router.navigateByUrl(nextPath);
     }
-    this.stateService.setActivePage(pageId);
   }
 
   private announce(job: JobSummary): void {

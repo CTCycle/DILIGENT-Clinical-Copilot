@@ -25,6 +25,8 @@ export class DraftNotEditableError extends Error {
 export class ClinicalSessionDraftService {
   private readonly stateService = inject(AppStateService);
   private saveQueue: Promise<unknown> = Promise.resolve();
+  /** Bumped whenever the form is replaced, so a save that finishes later cannot restore old state. */
+  private formEpoch = 0;
 
   private get vm() {
     return this.stateService.state().diliAgent;
@@ -43,6 +45,7 @@ export class ClinicalSessionDraftService {
     if (input.status !== 'draft') {
       throw new DraftNotEditableError();
     }
+    this.formEpoch += 1;
     this.stateService.updateDiliAgent({
       form: {
         patientName: input.patient_name ?? '',
@@ -61,6 +64,7 @@ export class ClinicalSessionDraftService {
 
   /** Clears the form and forgets the draft (the stored session is untouched). */
   reset(): void {
+    this.formEpoch += 1;
     this.stateService.updateDiliAgent({
       ...DEFAULT_DILI_AGENT_STATE,
       form: { ...DEFAULT_FORM_STATE },
@@ -69,12 +73,15 @@ export class ClinicalSessionDraftService {
 
   private async performSave(): Promise<number | null> {
     const { form, draftSessionId, draftUpdatedAt } = this.vm;
+    const epoch = this.formEpoch;
     const payload = buildSessionInputPayload(form);
     this.stateService.updateDiliAgent({ saveStatus: 'saving' });
     try {
       const state = draftSessionId !== null && draftUpdatedAt !== null
         ? await updateClinicalSessionInput(draftSessionId, payload, draftUpdatedAt)
         : await createClinicalSession(payload);
+      // The form was cleared or replaced meanwhile: the session is stored, but the form no longer is it.
+      if (epoch !== this.formEpoch) return state.session_id;
       // Edits made while the request was in flight keep the form dirty.
       const unchanged = this.vm.form === form;
       this.stateService.updateDiliAgent({
@@ -86,6 +93,7 @@ export class ClinicalSessionDraftService {
       });
       return state.session_id;
     } catch (error) {
+      if (epoch !== this.formEpoch) return null;
       const conflict = error instanceof ApiHttpError && error.statusCode === 409;
       this.stateService.updateDiliAgent({ saveStatus: conflict ? 'conflict' : 'error' });
       return null;

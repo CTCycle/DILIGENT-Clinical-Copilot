@@ -1,7 +1,7 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { Component, HostListener, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { LucideArrowLeft } from '@lucide/angular';
@@ -15,6 +15,7 @@ import {
   Capability,
 } from '../../core/models/agent-types';
 import { ApiHttpError } from '../../core/services/http-api';
+import { UnsavedChangesService } from '../../core/services/unsaved-changes.service';
 import { AgentsStateService } from '../../core/state/agents-state.service';
 import { ModelConfigStateService } from '../../core/state/model-config-state.service';
 import { formatAppDateTime } from '../../core/utils/date-formatting';
@@ -161,6 +162,8 @@ export class AgentEditorComponent implements OnInit {
   private resetAgentId = '';
 
   constructor() {
+    // Closing or reloading the tab with unsaved edits asks first.
+    inject(UnsavedChangesService).track(() => this.dirty() && !this.saving());
     effect(() => {
       const state = this.loadState();
       const agent = this.agent();
@@ -343,12 +346,6 @@ export class AgentEditorComponent implements OnInit {
   isCapabilityEnabled(id: EditorTab): boolean {
     const config = this.config();
     return id === 'overview' || !config ? true : config[id].enabled;
-  }
-
-  /** Browser-level guard: closing or reloading the tab with unsaved edits asks first. */
-  @HostListener('window:beforeunload', ['$event'])
-  onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.dirty() && !this.saving()) event.preventDefault();
   }
 
   /** Route guard hook: unsaved edits require an explicit confirmation to leave. */

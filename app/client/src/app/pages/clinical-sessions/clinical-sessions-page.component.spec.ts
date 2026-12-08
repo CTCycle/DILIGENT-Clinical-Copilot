@@ -395,6 +395,73 @@ describe('ClinicalSessionsPageComponent request generations', () => {
     expect(component.staleEditDetected()).toBe(false);
   });
 
+  it('asks before replacing unsaved edits and only switches when the user agrees', async () => {
+    const requested: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      requested.push(url);
+      if (url.endsWith('/inspection/sessions/1')) return jsonResponse(sessionDetail(1));
+      if (url.endsWith('/inspection/sessions/2')) return jsonResponse(sessionDetail(2));
+      return jsonResponse({ items: [] });
+    });
+    await component.openSession(1);
+    expect(component.hasUnsavedEdits()).toBe(false);
+    component.editorText.set('Typed but not saved');
+    expect(component.hasUnsavedEdits()).toBe(true);
+
+    const confirmSpy = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
+    await component.openSession(2);
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(component.selected()?.session_id).toBe(1);
+    expect(component.editorText()).toBe('Typed but not saved');
+    expect(requested.some((url) => url.endsWith('/inspection/sessions/2'))).toBe(false);
+    expect(component.canLeave()).toBe(false);
+
+    confirmSpy.mockReturnValue(true);
+    await component.openSession(2);
+    expect(component.selected()?.session_id).toBe(2);
+    expect(component.editorText()).toBe('Report');
+    expect(component.canLeave()).toBe(true);
+  });
+
+  it('keeps typed text when the open session is refreshed after its status changed', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => (
+      String(input).endsWith('/inspection/sessions/1') ? jsonResponse(sessionDetail(1)) : jsonResponse({ items: [] })
+    ));
+    await component.openSession(1);
+    component.editorText.set('Typed but not saved');
+
+    await component.openSession(1, 'preview', false);
+
+    expect(component.editorText()).toBe('Typed but not saved');
+    expect(component.hasUnsavedEdits()).toBe(true);
+  });
+
+  it('does not apply a finished save to the session opened meanwhile', async () => {
+    const saveResponse = deferred<Response>();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/sessions/1/report')) return saveResponse.promise;
+      if (url.endsWith('/inspection/sessions/2')) return jsonResponse(sessionDetail(2));
+      return jsonResponse({ items: [] });
+    });
+    component.selected.set(sessionDetail(1));
+    component.editorText.set('Edit for session 1');
+    const saving = component.saveManualReportEdit();
+    await Promise.resolve();
+    expect(component.manualSaving()).toBe(true);
+
+    vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+    await component.openSession(2);
+    saveResponse.resolve(jsonResponse({ session: { ...sessionDetail(1), version: 2 }, audit: {} }));
+    await saving;
+
+    expect(component.selected()?.session_id).toBe(2);
+    expect(component.editorText()).toBe('Report');
+    expect(component.saveStatus()).toBe('Saving manual report edit...');
+    expect(component.manualSaving()).toBe(false);
+  });
+
   it('explains a refused delete when the session has revised child sessions', async () => {
     vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(

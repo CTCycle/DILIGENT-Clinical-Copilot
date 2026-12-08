@@ -63,6 +63,15 @@ export class DiliAgentPageComponent {
       .subscribe((params) => {
         const requested = parseDraftId(params.get('session'));
         if (requested !== null && requested !== this.vm.draftSessionId) {
+          if (this.vm.isDirty && !globalThis.confirm('Open this draft? Unsaved changes in the current case will be discarded.')) {
+            // Stay on the current case: put its id (or none) back in the URL.
+            void this.router.navigate([], {
+              queryParams: { session: this.vm.draftSessionId },
+              queryParamsHandling: 'merge',
+              replaceUrl: true,
+            });
+            return;
+          }
           void this.openDraft(requested);
         }
       });

@@ -392,6 +392,7 @@
                 class="clinical-session-json-save"
                 aria-label="Save metadata"
                 title="Save metadata"
+                [disabled]="metadataSaving()"
                 (click)="saveMetadata()"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -473,12 +474,12 @@
                 @if (revisionReviewAvailable()) {
                   <div class="clinical-session-revision-decision">
                     <span>Human review required</span>
-                    <div class="clinical-session-actions"><button type="button" class="btn" (click)="recordRevisionReview('rejected')">Reject</button><button type="button" class="btn btn-primary" (click)="recordRevisionReview('approved')">Approve by human</button></div>
+                    <div class="clinical-session-actions"><button type="button" class="btn" [disabled]="reviewPending()" (click)="recordRevisionReview('rejected')">Reject</button><button type="button" class="btn btn-primary" [disabled]="reviewPending()" (click)="recordRevisionReview('approved')">Approve by human</button></div>
                   </div>
                 }
               </section>
             } @else if (revisionReviewAvailable()) {
-              <div class="clinical-session-actions"><button type="button" class="btn btn-primary" (click)="recordRevisionReview('approved')">Approve by human</button><button type="button" class="btn" (click)="recordRevisionReview('rejected')">Reject</button></div>
+              <div class="clinical-session-actions"><button type="button" class="btn btn-primary" [disabled]="reviewPending()" (click)="recordRevisionReview('approved')">Approve by human</button><button type="button" class="btn" [disabled]="reviewPending()" (click)="recordRevisionReview('rejected')">Reject</button></div>
             }
             @if (revisionAuditVisible()) {
               <app-clinical-session-revision-audit

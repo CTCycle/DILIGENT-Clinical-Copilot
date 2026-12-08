@@ -6,7 +6,12 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   { path: '', loadComponent: () => import('./pages/dili-agent/dili-agent-page.component').then((m) => m.DiliAgentPageComponent), title: 'DILI Agent | DILIGENT' },
   { path: 'report/:sessionId', loadComponent: () => import('./pages/dili-report/dili-report-page.component').then((m) => m.DiliReportPageComponent), title: 'DILI Report | DILIGENT' },
-  { path: 'clinical-sessions', loadComponent: () => import('./pages/clinical-sessions/clinical-sessions-page.component').then((m) => m.ClinicalSessionsPageComponent), title: 'Clinical Sessions | DILIGENT' },
+  {
+    path: 'clinical-sessions',
+    loadComponent: () => import('./pages/clinical-sessions/clinical-sessions-page.component').then((m) => m.ClinicalSessionsPageComponent),
+    canDeactivate: [(component: { canLeave(): boolean | Promise<boolean> }) => component.canLeave()],
+    title: 'Clinical Sessions | DILIGENT',
+  },
   { path: 'agents', loadComponent: () => import('./pages/agents/agents-page.component').then((m) => m.AgentsPageComponent), title: 'Agents | DILIGENT' },
   {
     path: 'agents/:id',
