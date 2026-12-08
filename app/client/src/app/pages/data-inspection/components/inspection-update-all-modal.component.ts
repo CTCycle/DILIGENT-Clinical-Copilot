@@ -425,6 +425,7 @@ export class InspectionUpdateAllModalComponent {
     if (status === 'completed') return 'Completed';
     if (status === 'failed') return 'Failed';
     if (status === 'cancelled') return 'Cancelled';
+    if (status === 'interrupted') return 'Interrupted';
     if (status === 'running') return 'Running';
     if (status === 'pending') return 'Queued';
     if (this.configLoading()[target]) return 'Loading';

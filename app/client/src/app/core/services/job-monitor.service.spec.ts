@@ -117,6 +117,19 @@ describe('JobMonitorService', () => {
     expect(settled.map((item) => [item.status, item.error])).toEqual([['failed', 'No documents.']]);
   });
 
+  it('drops an interrupted entry when the backend lists the job again', async () => {
+    const store = createStore();
+    await poll(0);
+    store.track({ job_id: 'late', job_type: 'rag_update', status: 'pending' });
+    await poll();
+    expect(store.find('rag_update')?.status).toBe('interrupted');
+
+    listed = [job({ job_id: 'late' })];
+    await poll(10_000);
+
+    expect(store.jobs().map((item) => [item.job_id, item.status])).toEqual([['late', 'running']]);
+  });
+
   it('keeps jobs through an outage and reports them interrupted after a backend restart', async () => {
     listed = [job()];
     const store = createStore();

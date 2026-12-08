@@ -114,7 +114,6 @@ describe('InspectionUpdateAllModalComponent', () => {
 
   function state(phase: InspectionUpdateAllState['phase'] = 'idle'): InspectionUpdateAllState {
     return {
-      runId: phase === 'idle' ? null : 1,
       phase,
       progress: phase === 'running' ? 42 : 0,
       message: phase === 'running' ? 'Source updates are running.' : '',

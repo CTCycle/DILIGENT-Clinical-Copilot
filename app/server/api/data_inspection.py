@@ -41,7 +41,6 @@ def register_inspection_routes(router: APIRouter) -> None:
     )
     for endpoint in endpoints[-3:]:
         endpoint.add_routes()
-    catalog_endpoint.add_update_job_discovery_route()
     _inspection_endpoints.extend(endpoints)
 
 

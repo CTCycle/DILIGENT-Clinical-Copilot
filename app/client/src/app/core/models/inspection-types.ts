@@ -9,25 +9,12 @@ import type {
   JobStatusResponse,
 } from "./types";
 
-export type InspectionUpdateJobResult = {
-  phase?: string;
-  step_index?: number;
-  step_count?: number;
-  progress_message?: string;
-  summary?: Record<string, unknown>;
-  sources?: Partial<Record<InspectionUpdateAllTarget, InspectionStructuredSourceJobState>>;
-  summaries?: Partial<Record<InspectionUpdateAllTarget, Record<string, unknown>>>;
-  [key: string]: unknown;
-};
-
 export type InspectionStructuredSourceJobState = {
   status: JobStatus | "skipped";
   progress: number;
   message: string;
   error: string | null;
 };
-
-export type InspectionUpdateJobStatusResponse = JobStatusResponse<InspectionUpdateJobResult>;
 
 export type InspectionTimelineJobResult = {
   session_id?: number;
@@ -38,10 +25,6 @@ export type InspectionTimelineJobResult = {
 };
 
 export type InspectionTimelineJobStatusResponse = JobStatusResponse<InspectionTimelineJobResult>;
-
-export type InspectionUpdateJobListResponse = {
-  jobs: InspectionUpdateJobStatusResponse[];
-};
 
 export type InspectionSessionStatus = ClinicalSessionStatus;
 export type InspectionSessionSort = "updated_desc" | "created_desc" | "created_asc";
@@ -395,14 +378,13 @@ export type InspectionUpdateAllTargetState = {
   started: boolean;
   skipped?: boolean;
   jobId: string | null;
-  status: JobStatus | null;
+  status: JobStatus | "interrupted" | null;
   progress: number;
   message: string;
   error: string | null;
 };
 
 export type InspectionUpdateAllState = {
-  runId: number | null;
   phase: InspectionUpdateAllPhase;
   progress: number;
   message: string;

@@ -338,11 +338,8 @@ export type JobCancelResponse = {
 };
 
 export type {
-  InspectionUpdateJobResult,
-  InspectionUpdateJobStatusResponse,
   InspectionTimelineJobResult,
   InspectionTimelineJobStatusResponse,
-  InspectionUpdateJobListResponse,
   InspectionSessionStatus,
   InspectionSessionDateField,
   InspectionSessionItem,

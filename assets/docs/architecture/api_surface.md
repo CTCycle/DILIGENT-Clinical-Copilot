@@ -1,5 +1,5 @@
 # API Surface
-Last updated: 2026-12-03
+Last updated: 2026-12-08
 
 `/api/agents` manages reusable versioned agents that bundle the DILI Assessment, DILI Report Review and Timeline capabilities (see
 Agent Routes below). `/api/model-config` manages only the shared provider
@@ -171,7 +171,6 @@ one of `openai`, `gemini`, `deepseek`, `anthropic`, `opencode`, or `brave`.
 - `POST /api/desktop/shutdown`
 
 ## Inspection Routes
-- `GET /api/inspection/jobs`
 - `GET /api/inspection/sessions` (`status` is repeatable and combines with OR; `sort` is `updated_desc` (default), `created_desc` or `created_asc`; `date_field` is `created` (default), `updated` or `visit` with a half-open `date_from`/`date_to` window; `created_before` bounds historical queries; `search` matches name, `#id` and content; items include `visit_date`)
 - `GET /api/inspection/sessions/{session_id}`
 - `GET /api/inspection/sessions/{session_id}/versions`

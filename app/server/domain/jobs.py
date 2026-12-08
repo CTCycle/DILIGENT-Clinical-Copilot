@@ -32,11 +32,6 @@ class JobStatusResponse(BaseModel):
 
 
 ###############################################################################
-class JobListResponse(BaseModel):
-    jobs: list[JobStatusResponse]
-
-
-###############################################################################
 class JobSummary(BaseModel):
     job_id: str
     job_type: str

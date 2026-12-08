@@ -84,6 +84,7 @@ export class JobMonitorService {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private inFlight = false;
   private refreshQueued = false;
+  private waiting: Array<() => void> = [];
   private failures = 0;
   private started = false;
   private panelOpen = false;
@@ -91,23 +92,24 @@ export class JobMonitorService {
   constructor() {
     const destroyRef = inject(DestroyRef);
     const onVisibility = (): void => {
-      if (!document.hidden) this.refresh();
+      if (!document.hidden) this.requestPoll();
     };
     const onOnline = (): void => {
       this.failures = 0;
-      this.refresh();
+      this.requestPoll();
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('online', onOnline);
     const navigation = this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe(() => this.refresh());
+      .subscribe(() => this.requestPoll());
     destroyRef.onDestroy(() => {
       this.started = false;
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('online', onOnline);
       navigation.unsubscribe();
       this.stopTimer();
+      this.releaseWaiting();
     });
   }
 
@@ -115,12 +117,12 @@ export class JobMonitorService {
     if (this.started) return;
     this.started = true;
     this.restore();
-    this.refresh();
+    this.requestPoll();
   }
 
   setPanelOpen(open: boolean): void {
     this.panelOpen = open;
-    if (open) this.refresh();
+    if (open) this.requestPoll();
   }
 
   /** The active job of these types matching the filter, else the newest one. */
@@ -156,7 +158,7 @@ export class JobMonitorService {
     this.watched.set(key, summary);
     this.listed.update((jobs) => [summary, ...jobs.filter((item) => trackingKey(item) !== key)]);
     this.persist();
-    this.refresh();
+    this.requestPoll();
   }
 
   async cancel(job: JobSummary): Promise<void> {
@@ -169,7 +171,7 @@ export class JobMonitorService {
     } else {
       await cancelJob(job.job_id);
     }
-    this.refresh();
+    await this.refresh();
   }
 
   /** Drops job state that belongs to a database that is being replaced. */
@@ -180,7 +182,15 @@ export class JobMonitorService {
     this.persist();
   }
 
-  refresh(): void {
+  /** Resolves once the backend has been read again. */
+  refresh(): Promise<void> {
+    if (!this.started) return Promise.resolve();
+    const read = new Promise<void>((resolve) => this.waiting.push(resolve));
+    this.requestPoll();
+    return read;
+  }
+
+  private requestPoll(): void {
     if (!this.started) return;
     if (this.inFlight) {
       this.refreshQueued = true;
@@ -204,9 +214,17 @@ export class JobMonitorService {
       this.unavailable.set(true);
     } finally {
       this.inFlight = false;
-      if (this.refreshQueued) this.refresh();
-      else this.scheduleNext();
+      if (this.refreshQueued) {
+        this.requestPoll();
+      } else {
+        this.releaseWaiting();
+        this.scheduleNext();
+      }
     }
+  }
+
+  private releaseWaiting(): void {
+    this.waiting.splice(0).forEach((resolve) => resolve());
   }
 
   private async apply(instanceId: string, jobs: JobSummary[]): Promise<void> {
@@ -239,7 +257,10 @@ export class JobMonitorService {
     const unlisted = [...this.watched].filter(([key]) => !listedKeys.has(key)).map(([, job]) => job);
     const lost = settledNow.filter((job) => job.status === 'interrupted' || !listedKeys.has(trackingKey(job)));
     this.listed.set([...unlisted, ...jobs]);
-    this.interrupted.update((items) => [...lost, ...items].slice(0, MAX_INTERRUPTED));
+    // A job the backend lists again was not interrupted after all.
+    this.interrupted.update((items) =>
+      [...lost, ...items.filter((item) => !listedKeys.has(trackingKey(item)))].slice(0, MAX_INTERRUPTED),
+    );
     this.persist();
     for (const job of settledNow) this.settled.next(job);
   }
@@ -317,7 +338,7 @@ export class JobMonitorService {
     const delay = this.failures > 0
       ? Math.min(MAX_BACKOFF_MS, base * 2 ** this.failures)
       : base;
-    this.timer = setTimeout(() => this.refresh(), delay);
+    this.timer = setTimeout(() => this.requestPoll(), delay);
   }
 
   private stopTimer(): void {

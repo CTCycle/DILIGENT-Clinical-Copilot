@@ -2,6 +2,7 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,8 +20,6 @@ describe('DataInspectionPageComponent folder selection', () => {
   let tracker: {
     targetState: ReturnType<typeof signal>;
     updateAllState: ReturnType<typeof signal>;
-    configureRefreshers: ReturnType<typeof vi.fn>;
-    discover: ReturnType<typeof vi.fn>;
     start: ReturnType<typeof vi.fn>;
     startAll: ReturnType<typeof vi.fn>;
     cancelAll: ReturnType<typeof vi.fn>;
@@ -41,7 +40,6 @@ describe('DataInspectionPageComponent folder selection', () => {
         rag: { jobId: null, running: false, progress: 0, message: '', error: null },
       }),
       updateAllState: signal({
-        runId: null,
         phase: 'idle',
         progress: 0,
         message: '',
@@ -53,8 +51,6 @@ describe('DataInspectionPageComponent folder selection', () => {
           dilirank: { started: false, jobId: null, status: null, progress: 0, message: '', error: null },
         },
       }),
-      configureRefreshers: vi.fn(),
-      discover: vi.fn().mockResolvedValue(undefined),
       start: vi.fn().mockResolvedValue(undefined),
       startAll: vi.fn().mockResolvedValue(undefined),
       cancelAll: vi.fn().mockResolvedValue(undefined),
@@ -65,6 +61,7 @@ describe('DataInspectionPageComponent folder selection', () => {
     await TestBed.configureTestingModule({
       imports: [DataInspectionPageComponent],
       providers: [
+        provideRouter([]),
         { provide: DesktopDialogService, useValue: desktopDialog },
         { provide: InspectionUpdateJobTrackerService, useValue: tracker },
       ],
@@ -211,9 +208,6 @@ describe('DataInspectionPageComponent folder selection', () => {
     createComponent(false);
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.endsWith('/inspection/jobs')) {
-        return jsonResponse({ jobs: [] });
-      }
       const target = url.split('/').at(-2);
       const defaults = target === 'livertox'
         ? { livertox_monograph_max_workers: 4, livertox_archive: 'livertox.tar.gz', redownload: false }

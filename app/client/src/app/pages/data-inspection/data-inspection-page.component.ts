@@ -2,7 +2,8 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import { InspectionActionIconButtonComponent } from '../../components/inspection-action-icon-button/inspection-action-icon-button.component';
@@ -24,26 +25,11 @@ import {
   updateInspectionRxNavDrug,
 } from '../../core/services/knowledge-catalog-api';
 import {
-  cancelInspectionDiliRankUpdateJob,
-  cancelInspectionLiverToxUpdateJob,
-  cancelInspectionRagUpdateJob,
-  cancelInspectionRxNavUpdateJob,
-  cancelInspectionTerminologyUpdateJob,
   fetchInspectionDiliRankUpdateConfig,
-  fetchInspectionDiliRankUpdateJobStatus,
   fetchInspectionLiverToxUpdateConfig,
-  fetchInspectionLiverToxUpdateJobStatus,
   fetchInspectionRagUpdateConfig,
-  fetchInspectionRagUpdateJobStatus,
   fetchInspectionRxNavUpdateConfig,
-  fetchInspectionRxNavUpdateJobStatus,
   fetchInspectionTerminologyUpdateConfig,
-  fetchInspectionTerminologyUpdateJobStatus,
-  startInspectionDiliRankUpdateJob,
-  startInspectionLiverToxUpdateJob,
-  startInspectionRagUpdateJob,
-  startInspectionRxNavUpdateJob,
-  startInspectionTerminologyUpdateJob,
 } from '../../core/services/inspection-jobs-api';
 import {
   decideTerminologyAlias,
@@ -52,7 +38,7 @@ import {
   fetchTerminologySummary,
   resolveTerminologyName,
 } from '../../core/services/terminology-api';
-import { JobPollingService } from '../../core/services/job-polling.service';
+import { JobMonitorService } from '../../core/services/job-monitor.service';
 import { DesktopDialogService } from '../../core/services/desktop-dialog.service';
 import {
   InspectionDiliRankItem,
@@ -76,8 +62,12 @@ import {
 import { terminologyRunStatusTone, terminologyStatusLabel, terminologyStatusTone } from '../../core/utils/terminology-status';
 import { InspectionDetailResource } from '../../core/state/inspection-detail-resource';
 import { InspectionPagedResource } from '../../core/state/inspection-paged-resource';
-import { InspectionUpdateJobResource, InspectionUpdateTargetActionsMap } from '../../core/state/inspection-update-job-resource';
-import { InspectionUpdateJobTrackerService } from '../../core/state/inspection-update-job-tracker.service';
+import { InspectionUpdateJobResource } from '../../core/state/inspection-update-job-resource';
+import {
+  INSPECTION_UPDATE_JOB_TYPES,
+  InspectionUpdateJobTrackerService,
+  STRUCTURED_SOURCES_JOB_TYPE,
+} from '../../core/state/inspection-update-job-tracker.service';
 import {
   InspectionViewId,
   InspectionViewOption,
@@ -156,10 +146,10 @@ const RAG_SUMMARY_FIELDS: ReadonlyArray<{
   templateUrl: './data-inspection-page.component.html',
   styleUrl: './data-inspection-page.component.scss',
 })
-export class DataInspectionPageComponent implements OnInit, OnDestroy {
-  private readonly jobPolling = inject(JobPollingService);
+export class DataInspectionPageComponent implements OnInit {
+  private readonly jobs = inject(JobMonitorService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly desktopDialog = inject(DesktopDialogService);
-  private readonly inspectionUpdateTracker = inject(InspectionUpdateJobTrackerService);
   readonly isTauriSurface = this.desktopDialog.isTauriSurface();
   readonly inspectionViews = INSPECTION_VIEWS;
   readonly activeView = signal<InspectionViewId>('rxnav');
@@ -250,68 +240,16 @@ export class DataInspectionPageComponent implements OnInit, OnDestroy {
   readonly excerptLoading = this.excerptDetail.loading;
   readonly excerptError = this.excerptDetail.error;
 
-  private readonly updateTargetActions: InspectionUpdateTargetActionsMap = {
-    rxnav: {
-      fetchConfig: () => fetchInspectionRxNavUpdateConfig(),
-      start: (overrides) => startInspectionRxNavUpdateJob(overrides),
-      status: (jobId, timeoutSeconds) => fetchInspectionRxNavUpdateJobStatus(jobId, timeoutSeconds),
-      cancel: async (jobId) => {
-        await cancelInspectionRxNavUpdateJob(jobId);
-      },
-      refresh: async () => {
-        await this.loadRxNav();
-      },
-    },
-    livertox: {
-      fetchConfig: () => fetchInspectionLiverToxUpdateConfig(),
-      start: (overrides) => startInspectionLiverToxUpdateJob(overrides),
-      status: (jobId, timeoutSeconds) => fetchInspectionLiverToxUpdateJobStatus(jobId, timeoutSeconds),
-      cancel: async (jobId) => {
-        await cancelInspectionLiverToxUpdateJob(jobId);
-      },
-      refresh: async () => {
-        await this.loadLiverTox();
-      },
-    },
-    terminology: {
-      fetchConfig: () => fetchInspectionTerminologyUpdateConfig(),
-      start: (overrides) => startInspectionTerminologyUpdateJob(overrides),
-      status: (jobId, timeoutSeconds) => fetchInspectionTerminologyUpdateJobStatus(jobId, timeoutSeconds),
-      cancel: async (jobId) => {
-        await cancelInspectionTerminologyUpdateJob(jobId);
-      },
-      refresh: async () => {
-        await this.loadTerminology();
-      },
-    },
-    dilirank: {
-      fetchConfig: () => fetchInspectionDiliRankUpdateConfig(),
-      start: (overrides) => startInspectionDiliRankUpdateJob(overrides),
-      status: (jobId, timeoutSeconds) => fetchInspectionDiliRankUpdateJobStatus(jobId, timeoutSeconds),
-      cancel: async (jobId) => {
-        await cancelInspectionDiliRankUpdateJob(jobId);
-      },
-      refresh: async () => {
-        await this.loadDiliRank();
-      },
-    },
-    rag: {
-      fetchConfig: () => fetchInspectionRagUpdateConfig(),
-      start: (overrides) => startInspectionRagUpdateJob(overrides),
-      status: (jobId, timeoutSeconds) => fetchInspectionRagUpdateJobStatus(jobId, timeoutSeconds),
-      cancel: async (jobId) => {
-        await cancelInspectionRagUpdateJob(jobId);
-      },
-      refresh: async () => {
-        await this.loadRag();
-      },
-    },
-  };
   private readonly updateJob = new InspectionUpdateJobResource(
-    this.jobPolling,
-    this.updateTargetActions,
-    () => this.ragSelectedFolderPath(),
+    {
+      rxnav: fetchInspectionRxNavUpdateConfig,
+      livertox: fetchInspectionLiverToxUpdateConfig,
+      terminology: fetchInspectionTerminologyUpdateConfig,
+      dilirank: fetchInspectionDiliRankUpdateConfig,
+      rag: fetchInspectionRagUpdateConfig,
+    },
     inject(InspectionUpdateJobTrackerService),
+    () => this.ragSelectedFolderPath(),
   );
   readonly activeUpdateTarget = this.updateJob.activeTarget;
   readonly updateConfig = this.updateJob.updateConfig;
@@ -322,14 +260,12 @@ export class DataInspectionPageComponent implements OnInit, OnDestroy {
   readonly updateMessage = this.updateJob.updateMessage;
   readonly updateError = this.updateJob.updateError;
   readonly updateStatus = computed<{ label: string; tone: string }>(() => {
-    const error = this.updateError();
     if (this.updateRunning()) return { label: 'Running', tone: 'running' };
-    if (error) {
-      return /cancel/i.test(error)
-        ? { label: 'Cancelled', tone: 'cancelled' }
-        : { label: 'Failed', tone: 'failed' };
-    }
-    if (this.updateJobId()) return { label: 'Completed', tone: 'completed' };
+    const status = this.updateJob.updateJobStatus();
+    if (status === 'cancelled') return { label: 'Cancelled', tone: 'cancelled' };
+    if (status === 'interrupted') return { label: 'Interrupted', tone: 'failed' };
+    if (status === 'failed' || this.updateError()) return { label: 'Failed', tone: 'failed' };
+    if (status === 'completed') return { label: 'Completed', tone: 'completed' };
     return { label: 'Ready', tone: 'ready' };
   });
   readonly updateTargetState = this.updateJob.targetState;
@@ -398,12 +334,11 @@ export class DataInspectionPageComponent implements OnInit, OnDestroy {
   readonly dilirankUpdateMessage = computed(() => this.updateTargetState().dilirank.message);
 
   ngOnInit(): void {
-    void this.initializePageData();
-  }
-
-  private async initializePageData(): Promise<void> {
-    await this.inspectionUpdateTracker.discover();
-    await Promise.all([
+    // Reload whatever an update changed, including a failed or cancelled one.
+    this.jobs.settled$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((job) => void this.reloadAfter(job.job_type));
+    void Promise.all([
       this.loadRxNav(),
       this.loadLiverTox(),
       this.loadTerminology(),
@@ -412,8 +347,16 @@ export class DataInspectionPageComponent implements OnInit, OnDestroy {
     ]);
   }
 
-  ngOnDestroy(): void {
-    this.updateJob.dispose();
+  private async reloadAfter(jobType: string): Promise<void> {
+    const combined = jobType === STRUCTURED_SOURCES_JOB_TYPE;
+    const types = INSPECTION_UPDATE_JOB_TYPES;
+    await Promise.all([
+      ...(combined || jobType === types.rxnav ? [this.loadRxNav()] : []),
+      ...(combined || jobType === types.livertox ? [this.loadLiverTox()] : []),
+      ...(combined || jobType === types.terminology ? [this.loadTerminology()] : []),
+      ...(combined || jobType === types.dilirank ? [this.loadDiliRank()] : []),
+      ...(jobType === types.rag ? [this.loadRag()] : []),
+    ]);
   }
 
   formatDateTime(value: string | null): string {
