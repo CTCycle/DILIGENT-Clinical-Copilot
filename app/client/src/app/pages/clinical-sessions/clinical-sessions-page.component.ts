@@ -276,7 +276,9 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.deepLinkPending = parseQueryId(this.route.snapshot.queryParamMap.get('session')) !== null;
-    this.route.queryParamMap.subscribe((params) => this.applyQueryParams(params));
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => this.applyQueryParams(params));
     void this.loadSessions();
     void this.loadRevisionAgents();
   }
@@ -310,7 +312,8 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
 
   private scheduleRefresh(): void {
     this.clearRefreshTimer();
-    if (!this.store.hasActiveSessions()) return;
+    // A request that finishes after the page is gone must not restart the refresh.
+    if (this.destroyRef.destroyed || !this.store.hasActiveSessions()) return;
     this.refreshTimer = globalThis.setTimeout(() => {
       this.refreshTimer = null;
       void this.syncActiveSessions();

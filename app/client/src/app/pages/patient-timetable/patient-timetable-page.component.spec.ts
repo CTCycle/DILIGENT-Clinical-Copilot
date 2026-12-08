@@ -2,7 +2,7 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +11,7 @@ import {
   InspectionSessionTimelinePreview,
   InspectionTimelineEvent,
 } from '../../core/models/inspection-types';
+import { JobMonitorService } from '../../core/services/job-monitor.service';
 import { makeAgent, makeAgentConfig, withDisabled } from '../../core/testing/agent-fixtures';
 import { PatientTimetablePageComponent } from './patient-timetable-page.component';
 import { formatDayGap } from './timeline-date';
@@ -399,5 +400,43 @@ describe('PatientTimetablePageComponent', () => {
     expect(component.selectedEventId()).toBeNull();
     await pendingSecondLoad;
     expect(component.timeline()?.session_id).toBe(2);
+  });
+
+  it('stays busy while a generation started elsewhere runs, then shows the saved timeline', async () => {
+    let job: Record<string, unknown> = { status: 'running', progress: 20, result: null };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/jobs') {
+        return jsonResponse({
+          instance_id: 'backend-1',
+          jobs: [{
+            job_id: 'job-1', job_type: 'session_timeline', session_id: 12, resource_key: 'session_timeline:12',
+            phase: null, message: null, error: null, started_at: 1, finished_at: null,
+            stop_requested: false, cancellable: true, version: 1, ...job,
+          }],
+        });
+      }
+      if (url.endsWith('/sessions/12/timelines')) return jsonResponse({ items: [timelinePreview(12, 5, false)] });
+      if (url.endsWith('/sessions/12/timelines/5')) {
+        return jsonResponse({ timeline_id: 5, session_id: 12, generated_at: '2026-09-17T09:00:00Z', events: [] });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const store = TestBed.inject(JobMonitorService);
+    store.start();
+    await store.refresh();
+
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(component.timeline()?.timeline_id).toBe(5));
+    await vi.waitFor(() => expect(component.loading()).toBe(true));
+
+    job = { status: 'completed', progress: 100, finished_at: 5, result: { timeline_id: 5 } };
+    await store.refresh();
+
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+    expect(component.error()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/sessions', 12, 'timetable', 5], { replaceUrl: true });
+    sessionStorage.clear();
   });
 });

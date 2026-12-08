@@ -20,17 +20,16 @@ import {
 import { HelpPopoverComponent } from '../../core/guidance/help-popover.component';
 import {
   fetchInspectionSessionTimelineById,
-  fetchInspectionSessionTimelineJobStatus,
   fetchInspectionSessionTimelineList,
   startInspectionSessionTimelineJob,
 } from '../../core/services/session-timeline-api';
 import { Agent } from '../../core/models/agent-types';
-import { JobPollingService } from '../../core/services/job-polling.service';
+import { JobMonitorService, isActiveJob } from '../../core/services/job-monitor.service';
+import { JobSummary } from '../../core/services/jobs-api';
 import { AgentsStateService, mayReflectAgentChange } from '../../core/state/agents-state.service';
 import {
   InspectionSessionTimeline,
   InspectionSessionTimelineListResponse,
-  InspectionTimelineJobStatusResponse,
   InspectionTimelineEvent,
 } from '../../core/models/inspection-types';
 import {
@@ -98,7 +97,7 @@ export class PatientTimetablePageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly jobPolling = inject(JobPollingService);
+  private readonly jobs = inject(JobMonitorService);
   private readonly agents = inject(AgentsStateService);
 
   readonly sessionId = signal<number | null>(null);
@@ -322,31 +321,24 @@ export class PatientTimetablePageComponent implements OnInit {
     try {
       const agent = await this.timelineAgent();
       if (!isCurrentGeneration()) return;
-      const started = await startInspectionSessionTimelineJob(id, {
-        force_regenerate: true,
-        agent_id: agent?.id,
-        agent_revision: agent?.current_revision,
-      });
-      if (!isCurrentGeneration()) return;
-      const job = await this.waitForTimelineJob(id, started.job_id, started.poll_interval, loadGeneration);
-      if (!job) return;
-      if (!isCurrentGeneration()) return;
-      if (job.status !== 'completed') {
-        throw new Error(job.error || 'Timeline generation did not complete.');
+      let jobId: string;
+      try {
+        const started = await startInspectionSessionTimelineJob(id, {
+          force_regenerate: true,
+          agent_id: agent?.id,
+          agent_revision: agent?.current_revision,
+        });
+        this.jobs.track(started, { sessionId: id, resourceKey: `session_timeline:${id}` });
+        jobId = started.job_id;
+      } catch (startError) {
+        // A refused start usually means a timeline already runs for this session: follow that one.
+        await this.jobs.refresh();
+        const running = this.runningTimelineJob(id);
+        if (!running) throw startError;
+        jobId = running.job_id;
       }
-      const generatedTimelineId = job.result?.timeline_id;
-      const { timeline: payload, isStale } = await this.fetchTimeline(
-        id,
-        typeof generatedTimelineId === 'number' ? generatedTimelineId : null,
-      );
       if (!isCurrentGeneration()) return;
-      this.applyTimeline(payload);
-      this.timelineId.set(payload.timeline_id ?? null);
-      this.isStale.set(isStale);
-      if (payload.timeline_id) {
-        if (!isCurrentGeneration()) return;
-        await this.router.navigate(['/sessions', id, 'timetable', payload.timeline_id], { replaceUrl: true });
-      }
+      await this.completeGeneration(id, jobId, loadGeneration);
     } catch (error) {
       if (!this.destroyRef.destroyed && isCurrentGeneration()) {
         this.error.set(error instanceof Error ? error.message : 'Failed to regenerate timetable.');
@@ -355,6 +347,78 @@ export class PatientTimetablePageComponent implements OnInit {
     } finally {
       if (!this.destroyRef.destroyed && isCurrentGeneration()) this.loading.set(false);
     }
+  }
+
+  /** Shows the page as busy until an already running generation settles, then loads its result. */
+  private async followGeneration(sessionId: number, jobId: string, loadGeneration: number): Promise<void> {
+    const isCurrentGeneration = (): boolean => (
+      loadGeneration === this.routeLoadGeneration
+      && this.sessionId() === sessionId
+    );
+    this.loading.set(true);
+    try {
+      await this.completeGeneration(sessionId, jobId, loadGeneration);
+    } catch (error) {
+      if (!this.destroyRef.destroyed && isCurrentGeneration()) {
+        this.error.set(error instanceof Error ? error.message : 'Failed to regenerate timetable.');
+      }
+    } finally {
+      if (!this.destroyRef.destroyed && isCurrentGeneration()) this.loading.set(false);
+    }
+  }
+
+  private runningTimelineJob(sessionId: number): JobSummary | null {
+    const job = this.jobs.find('session_timeline', { sessionId });
+    return job && isActiveJob(job) ? job : null;
+  }
+
+  /** Waits for the job in the shared store and loads the timeline it saved. */
+  private async completeGeneration(id: number, jobId: string, loadGeneration: number): Promise<void> {
+    const isCurrentGeneration = (): boolean => (
+      loadGeneration === this.routeLoadGeneration
+      && this.sessionId() === id
+    );
+    const job = await this.settledJob(jobId);
+    if (!job) return;
+    if (!isCurrentGeneration()) return;
+    if (job.status !== 'completed') {
+      throw new Error(
+        job.status === 'interrupted'
+          ? 'Timeline generation was interrupted because the application stopped.'
+          : job.status === 'cancelled'
+            ? 'Timeline generation was cancelled.'
+            : job.error || 'Timeline generation did not complete.',
+      );
+    }
+    const generatedTimelineId = job.result?.['timeline_id'];
+    const { timeline: payload, isStale } = await this.fetchTimeline(
+      id,
+      typeof generatedTimelineId === 'number' ? generatedTimelineId : null,
+    );
+    if (!isCurrentGeneration()) return;
+    this.applyTimeline(payload);
+    this.timelineId.set(payload.timeline_id ?? null);
+    this.isStale.set(isStale);
+    if (payload.timeline_id) {
+      if (!isCurrentGeneration()) return;
+      await this.router.navigate(['/sessions', id, 'timetable', payload.timeline_id], { replaceUrl: true });
+    }
+  }
+
+  /** Resolves with the job once it reaches a final state, or null if this page is destroyed first. */
+  private settledJob(jobId: string): Promise<JobSummary | null> {
+    return new Promise((resolve) => {
+      const subscription = this.jobs.settled$.subscribe((job) => {
+        if (job.job_id !== jobId) return;
+        subscription.unsubscribe();
+        unregister();
+        resolve(job);
+      });
+      const unregister = this.destroyRef.onDestroy(() => {
+        subscription.unsubscribe();
+        resolve(null);
+      });
+    });
   }
 
   /** This page has no agent picker: use the Timeline agent the session workspace preselects. */
@@ -497,6 +561,11 @@ export class PatientTimetablePageComponent implements OnInit {
     this.sessionId.set(sessionId);
     this.timelineId.set(timelineId);
     await this.loadTimeline(sessionId, timelineId, loadGeneration);
+    // A generation started earlier (here or from the session workspace) is still running.
+    const running = this.runningTimelineJob(sessionId);
+    if (running && loadGeneration === this.routeLoadGeneration && this.sessionId() === sessionId) {
+      void this.followGeneration(sessionId, running.job_id, loadGeneration);
+    }
   }
 
   /** Loads a saved timeline (latest when no id is given); staleness only exists on the preview list. */
@@ -521,48 +590,6 @@ export class PatientTimetablePageComponent implements OnInit {
     const loadedId = timeline.timeline_id ?? timelineId;
     const preview = previews.items.find((item) => item.timeline_id === loadedId);
     return { timeline, isStale: preview?.is_stale ?? false };
-  }
-
-  private async waitForTimelineJob(
-    sessionId: number,
-    jobId: string,
-    pollIntervalSeconds: number,
-    loadGeneration: number,
-  ): Promise<InspectionTimelineJobStatusResponse | null> {
-    const deadline = Date.now() + 360_000;
-    const delayMs = Math.max(
-      250,
-      Math.round(
-        (Number.isFinite(pollIntervalSeconds) && pollIntervalSeconds > 0
-          ? pollIntervalSeconds
-          : 1) * 1000,
-      ),
-    );
-    let terminalStatus: InspectionTimelineJobStatusResponse | null = null;
-    await this.jobPolling.run({
-      intervalMs: delayMs,
-      isCancelled: () => (
-        this.destroyRef.destroyed
-        || Date.now() >= deadline
-        || loadGeneration !== this.routeLoadGeneration
-        || this.sessionId() !== sessionId
-      ),
-      pollStep: async () => {
-        const job = await fetchInspectionSessionTimelineJobStatus(sessionId, jobId);
-        if (job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled') {
-          terminalStatus = job;
-          return false;
-        }
-        return true;
-      },
-    });
-    if (terminalStatus) return terminalStatus;
-    if (
-      this.destroyRef.destroyed
-      || loadGeneration !== this.routeLoadGeneration
-      || this.sessionId() !== sessionId
-    ) return null;
-    throw new Error('Timeline generation timed out. Check the saved timeline history and retry if needed.');
   }
 
   private resolveNormalizedRange(event: InspectionTimelineEvent): NormalizedTimelineDate | null {
