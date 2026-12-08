@@ -123,6 +123,12 @@ class InspectionJobEndpointMixin(InspectionEndpointBase):
     def cancel_update_job(self, *, job_id: str, job_type: str) -> JobCancelResponse:
         success = self.service.cancel_job(job_id, expected_type=job_type)
         if not success:
+            job = self.service.get_job_status(job_id, expected_type=job_type)
+            if job is not None and job["status"] in ("pending", "running"):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="The result is being saved and can no longer be cancelled.",
+                )
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Job not found.",

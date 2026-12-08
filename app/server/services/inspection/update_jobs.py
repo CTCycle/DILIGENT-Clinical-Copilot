@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from common.paths import ARCHIVES_PATH
+from domain.inspection import InspectionJobPhase
 from repositories.dilirank_repository import DiliRankRepository
 from repositories.drug_catalog_repository import DrugCatalogRepository
 from repositories.knowledge_repository import KnowledgeRepository
@@ -123,6 +124,11 @@ class DataInspectionProgressReporter:
 
 
 ###############################################################################
+class RagUpdateStopped(RuntimeError):
+    """Raised inside the embedding loop once a stop has been requested."""
+
+
+###############################################################################
 class DataInspectionUpdateJobRunner:
 
     # -------------------------------------------------------------------------
@@ -134,7 +140,7 @@ class DataInspectionUpdateJobRunner:
         dilirank_repository: DiliRankRepository | None,
         terminology_repository: TerminologyRepository | None,
         jobs: JobManager,
-        report_phase_by_target: Callable[[str, str, int, str], None],
+        report_phase: Callable[[str, InspectionJobPhase, float, str], None],
         report_job_progress: Callable[
             [str, float, str, Mapping[str, object] | None], None
         ],
@@ -145,7 +151,7 @@ class DataInspectionUpdateJobRunner:
         self.dilirank_repository = dilirank_repository
         self.terminology_repository = terminology_repository
         self.jobs = jobs
-        self.report_phase_by_target = report_phase_by_target
+        self.report_phase = report_phase
         self.report_job_progress = report_job_progress
         self.write_rag_manifest = write_rag_manifest
 
@@ -156,30 +162,29 @@ class DataInspectionUpdateJobRunner:
         overrides: Mapping[str, object] | None = None,
         *,
         progress_callback: Callable[[float, str], None] | None = None,
-        report_phase: bool = True,
+        announce_phases: bool = True,
     ) -> dict[str, Any]:
         stop_check = partial(self.jobs.should_stop, job_id)
         progress_callback = progress_callback or DataInspectionProgressReporter(
             self.jobs, job_id, 20.0, 0.68
         )
-        phase_reporter: Callable[[str, str, int, str], None] = (
-            self.report_phase_by_target
-            if report_phase
-            else lambda *_args: None
+        phase_reporter: Callable[[str, InspectionJobPhase, float, str], None] = (
+            self.report_phase if announce_phases else lambda *_args: None
         )
         override_values = dict(overrides or {})
-        phase_reporter(job_id, "rxnav", 1, "Configuration accepted")
+        phase_reporter(job_id, "configuration_accepted", 1, "Configuration accepted")
         if stop_check():
             return {}
-        phase_reporter(job_id, "rxnav", 4, "RxNorm terminology update started")
+        phase_reporter(job_id, "update_started", 4, "RxNorm terminology update started")
         result = self._run_terminology_sources(
             build_rxnorm_sources(),
             override_values,
             progress_callback=progress_callback,
             should_stop=stop_check,
         )
-        phase_reporter(job_id, "rxnav", 100, "Completed")
-        return {"summary": result}
+        return self._finish_terminology_job(
+            job_id, phase_reporter, result, "RxNorm update completed"
+        )
 
     # -------------------------------------------------------------------------
     def run_terminology_update_job(
@@ -188,30 +193,45 @@ class DataInspectionUpdateJobRunner:
         overrides: Mapping[str, object] | None = None,
         *,
         progress_callback: Callable[[float, str], None] | None = None,
-        report_phase: bool = True,
+        announce_phases: bool = True,
     ) -> dict[str, Any]:
         stop_check = partial(self.jobs.should_stop, job_id)
         progress_callback = progress_callback or DataInspectionProgressReporter(
             self.jobs, job_id, 5.0, 0.90
         )
-        phase_reporter: Callable[[str, str, int, str], None] = (
-            self.report_phase_by_target
-            if report_phase
-            else lambda *_args: None
+        phase_reporter: Callable[[str, InspectionJobPhase, float, str], None] = (
+            self.report_phase if announce_phases else lambda *_args: None
         )
         override_values = dict(overrides or {})
-        phase_reporter(job_id, "terminology", 1, "Configuration accepted")
+        phase_reporter(job_id, "configuration_accepted", 1, "Configuration accepted")
         if stop_check():
             return {}
-        phase_reporter(job_id, "terminology", 4, "Terminology enrichment started")
+        phase_reporter(job_id, "update_started", 4, "Terminology enrichment started")
         result = self._run_terminology_sources(
             build_international_sources(override_values),
             override_values,
             progress_callback=progress_callback,
             should_stop=stop_check,
         )
-        phase_reporter(job_id, "terminology", 100, "Completed")
-        return {"summary": result}
+        return self._finish_terminology_job(
+            job_id, phase_reporter, result, "Terminology enrichment completed"
+        )
+
+    # -------------------------------------------------------------------------
+    @staticmethod
+    def _finish_terminology_job(
+        job_id: str,
+        phase_reporter: Callable[[str, InspectionJobPhase, float, str], None],
+        summary: dict[str, Any],
+        message: str,
+    ) -> dict[str, Any]:
+        """Complete the job, naming any source that failed while others worked."""
+        failed = summary.get("failed_sources") or []
+        warning = (
+            f"{message} with failed sources: {', '.join(failed)}." if failed else None
+        )
+        phase_reporter(job_id, "completed", 100, warning or message)
+        return {"summary": summary, **({"warning": warning} if warning else {})}
 
     # -------------------------------------------------------------------------
     def _run_terminology_sources(
@@ -246,22 +266,20 @@ class DataInspectionUpdateJobRunner:
         overrides: Mapping[str, object] | None = None,
         *,
         progress_callback: Callable[[float, str], None] | None = None,
-        report_phase: bool = True,
+        announce_phases: bool = True,
     ) -> dict[str, Any]:
         stop_check = partial(self.jobs.should_stop, job_id)
         progress_callback = progress_callback or DataInspectionProgressReporter(
             self.jobs, job_id, 20.0, 0.68
         )
-        phase_reporter: Callable[[str, str, int, str], None] = (
-            self.report_phase_by_target
-            if report_phase
-            else lambda *_args: None
+        phase_reporter: Callable[[str, InspectionJobPhase, float, str], None] = (
+            self.report_phase if announce_phases else lambda *_args: None
         )
         override_values = dict(overrides or {})
-        phase_reporter(job_id, "livertox", 1, "Configuration accepted")
+        phase_reporter(job_id, "configuration_accepted", 1, "Configuration accepted")
         if stop_check():
             return {}
-        phase_reporter(job_id, "livertox", 4, "LiverTox update started")
+        phase_reporter(job_id, "update_started", 4, "LiverTox update started")
         updater = LiverToxUpdater(
             str(ARCHIVES_PATH),
             redownload=bool(_override_bool(override_values, "redownload") or False),
@@ -271,19 +289,19 @@ class DataInspectionUpdateJobRunner:
                 override_values, "livertox_monograph_max_workers"
             ),
         )
-        phase_reporter(job_id, "livertox", 10, "Loading source archive")
+        phase_reporter(job_id, "source_data_loading", 10, "Loading source archive")
         result = updater.update_from_livertox(
             progress_callback=progress_callback, should_stop=stop_check
         )
-        phase_reporter(job_id, "livertox", 88, "Persisting extracted data")
+        phase_reporter(job_id, "persistence_indexing", 88, "Persisting extracted data")
         if self.terminology_repository is not None and not stop_check():
             result = {
                 **(result if isinstance(result, dict) else {"result": result}),
                 "livertox_links": self.terminology_repository.rebuild_livertox_links(),
             }
             get_terminology_index_cache().invalidate()
-        phase_reporter(job_id, "livertox", 96, "Finalizing update")
-        phase_reporter(job_id, "livertox", 100, "Completed")
+        phase_reporter(job_id, "finalization", 96, "Finalizing update")
+        phase_reporter(job_id, "completed", 100, "LiverTox update completed")
         return {"summary": result}
 
     # -------------------------------------------------------------------------
@@ -293,7 +311,7 @@ class DataInspectionUpdateJobRunner:
         overrides: Mapping[str, object] | None = None,
         *,
         progress_callback: Callable[[float, str], None] | None = None,
-        report_phase: bool = True,
+        announce_phases: bool = True,
     ) -> dict[str, Any]:
         if self.dilirank_repository is None:
             raise RuntimeError("DILIrank repository is unavailable.")
@@ -301,35 +319,33 @@ class DataInspectionUpdateJobRunner:
         progress_callback = progress_callback or DataInspectionProgressReporter(
             self.jobs, job_id, 10.0, 0.80
         )
-        phase_reporter: Callable[[str, str, int, str], None] = (
-            self.report_phase_by_target
-            if report_phase
-            else lambda *_args: None
+        phase_reporter: Callable[[str, InspectionJobPhase, float, str], None] = (
+            self.report_phase if announce_phases else lambda *_args: None
         )
         override_values = dict(overrides or {})
-        phase_reporter(job_id, "dilirank", 1, "Configuration accepted")
+        phase_reporter(job_id, "configuration_accepted", 1, "Configuration accepted")
         if stop_check():
             return {}
-        phase_reporter(job_id, "dilirank", 4, "DILIrank update started")
+        phase_reporter(job_id, "update_started", 4, "DILIrank update started")
         phase_reporter(
-            job_id, "dilirank", 10, "Loading FDA DILIrank 2.0 source"
+            job_id, "source_data_loading", 10, "Loading FDA DILIrank 2.0 source"
         )
         updater = DiliRankUpdater(
             repository=self.dilirank_repository,
             redownload=bool(_override_bool(override_values, "redownload") or False),
         )
         phase_reporter(
-            job_id, "dilirank", 20, "Validating and linking DILIrank records"
+            job_id, "processing_extraction", 20, "Validating and linking DILIrank records"
         )
         result = updater.update_from_fda(
             progress_callback=progress_callback,
             should_stop=stop_check,
         )
         phase_reporter(
-            job_id, "dilirank", 90, "Persisting DILIrank snapshot"
+            job_id, "persistence_indexing", 90, "Persisting DILIrank snapshot"
         )
-        phase_reporter(job_id, "dilirank", 96, "Finalizing update")
-        phase_reporter(job_id, "dilirank", 100, "Completed")
+        phase_reporter(job_id, "finalization", 96, "Finalizing update")
+        phase_reporter(job_id, "completed", 100, "DILIrank update completed")
         return {"summary": result}
 
     # -------------------------------------------------------------------------
@@ -383,6 +399,7 @@ class DataInspectionUpdateJobRunner:
                 "error": None,
             }
         summaries: dict[str, Any] = {}
+        warnings: list[str] = []
 
         patch_job = partial(
             self._patch_structured_job, job_id, source_state, summaries
@@ -424,28 +441,28 @@ class DataInspectionUpdateJobRunner:
                         job_id,
                         child_overrides(target),
                         progress_callback=report_child_progress,
-                        report_phase=False,
+                        announce_phases=False,
                     )
                 elif target == "livertox":
                     child_result = self.run_livertox_update_job(
                         job_id,
                         child_overrides(target),
                         progress_callback=report_child_progress,
-                        report_phase=False,
+                        announce_phases=False,
                     )
                 elif target == "terminology":
                     child_result = self.run_terminology_update_job(
                         job_id,
                         child_overrides(target),
                         progress_callback=report_child_progress,
-                        report_phase=False,
+                        announce_phases=False,
                     )
                 else:
                     child_result = self.run_dilirank_update_job(
                         job_id,
                         child_overrides(target),
                         progress_callback=report_child_progress,
-                        report_phase=False,
+                        announce_phases=False,
                     )
             except Exception:
                 if self.jobs.should_stop(job_id):
@@ -495,19 +512,22 @@ class DataInspectionUpdateJobRunner:
                 )
                 return {"sources": source_state, "summaries": summaries}
 
+            message = f"{target.capitalize()} update completed."
+            if child_result.get("warning"):
+                message = str(child_result["warning"])
+                warnings.append(message)
             source_state[target].update(
-                status="completed",
-                progress=100.0,
-                message=f"{target.capitalize()} update completed.",
+                status="completed", progress=100.0, message=message
             )
             if isinstance(child_result.get("summary"), Mapping):
                 summaries[target] = dict(child_result["summary"])
-            patch_job(
-                ((index + 1) / len(targets)) * 100.0,
-                f"{target.capitalize()} update completed.",
-            )
+            patch_job(((index + 1) / len(targets)) * 100.0, message)
 
-        return {"sources": source_state, "summaries": summaries}
+        return {
+            "sources": source_state,
+            "summaries": summaries,
+            **({"warning": " ".join(warnings)} if warnings else {}),
+        }
 
     # -------------------------------------------------------------------------
     def run_rag_update_job(
@@ -515,13 +535,18 @@ class DataInspectionUpdateJobRunner:
     ) -> dict[str, Any]:
         stop_check = partial(self.jobs.should_stop, job_id)
         override_values = dict(overrides or {})
-        progress_callback = DataInspectionProgressReporter(
-            self.jobs, job_id, 30.0, 0.60
-        )
-        self.report_phase_by_target(job_id, "rag", 1, "Configuration accepted")
+        reporter = DataInspectionProgressReporter(self.jobs, job_id, 30.0, 0.60)
+
+        def progress_callback(progress: float, message: str) -> None:
+            # Called after every embedding batch, so a stop takes effect there.
+            if stop_check():
+                raise RagUpdateStopped
+            reporter(progress, message)
+
+        self.report_phase(job_id, "configuration_accepted", 1, "Configuration accepted")
         if stop_check():
             return {}
-        self.report_phase_by_target(job_id, "rag", 4, "RAG update started")
+        self.report_phase(job_id, "update_started", 4, "RAG update started")
         updater = RagEmbeddingUpdater(
             documents_path=_override_str(override_values, "documents_path"),
             chunk_size=_override_int(override_values, "chunk_size"),
@@ -532,17 +557,22 @@ class DataInspectionUpdateJobRunner:
             ),
             progress_callback=progress_callback,
         )
-        self.report_phase_by_target(job_id, "rag", 12, "Loading source documents")
+        self.report_phase(job_id, "source_data_loading", 12, "Loading source documents")
         if stop_check():
             return {}
         updater.prepare_vector_database()
-        if stop_check():
-            # Preparation creates the temporary build collection; drop it so a
-            # cancelled update leaves no partial vector state behind.
+        try:
+            if stop_check():
+                raise RagUpdateStopped
+            self.report_phase(
+                job_id, "processing_extraction", 30, "Generating embeddings"
+            )
+            result = updater.refresh_embeddings()
+        except RagUpdateStopped:
+            # Drop the temporary build collection so a cancelled update leaves
+            # no partial vector state behind.
             updater.vector_database.clear_collection()
             return {}
-        self.report_phase_by_target(job_id, "rag", 30, "Generating embeddings")
-        result = updater.refresh_embeddings()
         documents_count = int(result.get("documents", 0) or 0)
         chunks_count = int(result.get("chunks", 0) or 0)
         supported_files = int(result.get("supported_files", 0) or 0)
@@ -561,14 +591,16 @@ class DataInspectionUpdateJobRunner:
             raise ValueError(
                 "RAG update found zero supported files in the selected folder."
             )
+        # Writing the manifest publishes the new index: the point of no return.
+        if not self.jobs.try_commit(job_id):
+            updater.vector_database.clear_collection()
+            return {}
+        self.report_phase(
+            job_id, "persistence_indexing", 90, "Persisting embeddings and index"
+        )
         self._write_rag_manifest(result, updater.documents_path)
-        self.report_phase_by_target(
-            job_id, "rag", 90, "Persisting embeddings and index"
-        )
-        self.report_phase_by_target(job_id, "rag", 96, "Finalizing update")
-        self.report_phase_by_target(
-            job_id, "rag", 100, "RAG embeddings update completed"
-        )
+        self.report_phase(job_id, "finalization", 96, "Finalizing update")
+        self.report_phase(job_id, "completed", 100, "RAG embeddings update completed")
         backend = "onnxruntime"
         model_spec = getattr(getattr(updater, "serializer", None), "model_spec", None)
         vector_model = None

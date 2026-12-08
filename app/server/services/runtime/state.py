@@ -19,6 +19,7 @@ class JobState:
     job_type: str
     status: str
     scope_key: str | None = None
+    session_id: int | None = None
     progress: float = 0.0
     result: dict[str, Any] | None = None
     error: str | None = None
@@ -27,6 +28,8 @@ class JobState:
     last_activity_at: float = field(default_factory=monotonic)
     version: int = 0
     stop_requested: bool = False
+    # Set once the worker starts its final durable write; cancel is then refused.
+    committed: bool = False
     lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
 
     # -------------------------------------------------------------------------
@@ -47,6 +50,7 @@ class JobState:
                 "job_id": self.job_id,
                 "job_type": self.job_type,
                 "scope_key": self.scope_key,
+                "session_id": self.session_id,
                 "status": self.status,
                 "progress": self.progress,
                 "result": self.result,
@@ -56,6 +60,7 @@ class JobState:
                 "last_activity_at": self.last_activity_at,
                 "version": self.version,
                 "stop_requested": self.stop_requested,
+                "committed": self.committed,
             }
 
     # -------------------------------------------------------------------------

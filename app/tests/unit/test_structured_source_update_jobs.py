@@ -20,7 +20,7 @@ def build_runner(jobs: JobManager) -> DataInspectionUpdateJobRunner:
         dilirank_repository=object(),  # type: ignore[arg-type]
         terminology_repository=object(),  # type: ignore[arg-type]
         jobs=jobs,
-        report_phase_by_target=lambda *_args: None,
+        report_phase=lambda *_args: None,
         report_job_progress=lambda *_args, **_kwargs: None,
         write_rag_manifest=lambda *_args: Path("rag_index_manifest.json"),
     )
@@ -53,9 +53,9 @@ def test_structured_sources_run_in_dependency_order() -> None:
             _overrides: dict[str, Any],
             *,
             progress_callback,
-            report_phase: bool,
+            announce_phases: bool,
         ) -> dict[str, Any]:
-            calls.append((target, report_phase))
+            calls.append((target, announce_phases))
             progress_callback(100, f"{target} complete")
             return {"summary": summary}
 
@@ -103,7 +103,7 @@ def test_structured_sources_can_exclude_terminology() -> None:
             _overrides: dict[str, Any],
             *,
             progress_callback,
-            report_phase: bool,
+            announce_phases: bool,
         ) -> dict[str, Any]:
             calls.append(target)
             progress_callback(100, f"{target} complete")
@@ -138,9 +138,9 @@ def test_structured_sources_cancellation_does_not_start_following_sources() -> N
         _overrides: dict[str, Any],
         *,
         progress_callback,
-        report_phase: bool,
+        announce_phases: bool,
     ) -> dict[str, Any]:
-        _ = report_phase
+        _ = announce_phases
         calls.append("rxnav")
         progress_callback(40, "RxNav interrupted")
         jobs.jobs[job_id].stop_requested = True
@@ -239,9 +239,9 @@ def test_structured_source_failure_stops_at_each_ordered_boundary(
             _overrides: dict[str, Any],
             *,
             progress_callback,
-            report_phase: bool,
+            announce_phases: bool,
         ) -> dict[str, Any]:
-            assert report_phase is False
+            assert announce_phases is False
             calls.append(target)
             if target == failing_target:
                 raise RuntimeError(f"{target} refresh failed")

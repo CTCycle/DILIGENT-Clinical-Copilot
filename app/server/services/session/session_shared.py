@@ -429,7 +429,9 @@ async def _persist_clinical_failure(
     session_id: int,
     section_extraction: ClinicalSectionExtractionResult | None,
     job_started_at: float,
+    commit: Callable[[], None],
 ) -> None:
+    commit()
     failed = build_failed_session_payload(
         payload=payload,
         patient_image_base64=patient_image_base64,
@@ -475,6 +477,9 @@ async def execute_clinical_job(
         record_stage=partial(service.session_repository.record_progress, session_id),
     )
 
+    commit = partial(
+        commit_clinical_job, job_manager=service.job_manager, job_id=job_id
+    )
     ensure_not_cancelled()
 
     report_progress(
@@ -491,6 +496,7 @@ async def execute_clinical_job(
         session_id=session_id,
         section_extraction=section_extraction,
         job_started_at=job_started_at,
+        commit=commit,
     )
 
     try:
@@ -502,6 +508,7 @@ async def execute_clinical_job(
             report_mode=report_mode,
             progress_callback=report_progress,
             stop_check=ensure_not_cancelled,
+            commit=commit,
             session_id=session_id,
         )
     except ClinicalJobCancelled:
@@ -555,6 +562,13 @@ async def execute_clinical_job(
 ###############################################################################
 def ensure_clinical_job_not_cancelled(*, job_manager: JobManager, job_id: str) -> None:
     if job_manager.should_stop(job_id):
+        raise ClinicalJobCancelled("Clinical job stop requested.")
+
+
+###############################################################################
+def commit_clinical_job(*, job_manager: JobManager, job_id: str) -> None:
+    """Refuse further cancellation right before the session outcome is saved."""
+    if not job_manager.try_commit(job_id):
         raise ClinicalJobCancelled("Clinical job stop requested.")
 
 

@@ -11,7 +11,7 @@ from functools import partial
 from pathlib import Path
 from string import ascii_uppercase
 from threading import Lock
-from typing import Any, Literal
+from typing import Any, get_args
 
 from common.exceptions import ServiceConflictError, ServiceValidationError
 from common.paths import VECTOR_DB_PATH
@@ -52,10 +52,10 @@ from services.inspection.update_jobs import DataInspectionUpdateJobRunner
 from services.inspection.update_config import InspectionUpdateConfigMixin
 from services.inspection.revision_scaffold import InspectionRevisionScaffoldMixin
 from services.inspection.revision_agent import RevisionAgentRunner
-from services.runtime.jobs import JobManager
+from services.runtime.jobs import JobManager, JobScopeBusyError
 
-PhaseStep = tuple[InspectionJobPhase, int, int, str]
-UpdateTarget = Literal["rxnav", "livertox", "terminology", "dilirank", "rag"]
+# The ordered working phases every knowledge update moves through.
+UPDATE_PHASE_ORDER: tuple[InspectionJobPhase, ...] = get_args(InspectionJobPhase)[:7]
 
 
 ###############################################################################
@@ -78,54 +78,6 @@ class DataInspectionService(
     REVISION_JOB_TYPE = "session_revision"
     SESSION_TIMELINE_JOB_TYPE = "session_timeline"
     RAG_MANIFEST_FILE_NAME = "rag_index_manifest.json"
-    UPDATE_PHASES: dict[UpdateTarget, list[PhaseStep]] = {
-        "rxnav": [
-            ("configuration_accepted", 1, 7, "Configuration accepted"),
-            ("update_started", 2, 7, "Update started"),
-            ("source_data_loading", 3, 7, "Downloading RxNorm Prescribable Content"),
-            ("processing_extraction", 4, 7, "Parsing RxNorm concepts and relations"),
-            ("persistence_indexing", 5, 7, "Reconciling and persisting terminology"),
-            ("finalization", 6, 7, "Finalizing RxNorm update"),
-            ("completed", 7, 7, "RxNorm update completed"),
-        ],
-        "terminology": [
-            ("configuration_accepted", 1, 7, "Configuration accepted"),
-            ("update_started", 2, 7, "Terminology enrichment started"),
-            ("source_data_loading", 3, 7, "Fetching DrugCentral, ChEMBL and Swissmedic"),
-            ("processing_extraction", 4, 7, "Staging concepts, aliases and products"),
-            ("persistence_indexing", 5, 7, "Reconciling and persisting terminology"),
-            ("finalization", 6, 7, "Rebuilding LiverTox links"),
-            ("completed", 7, 7, "Terminology enrichment completed"),
-        ],
-        "livertox": [
-            ("configuration_accepted", 1, 7, "Configuration accepted"),
-            ("update_started", 2, 7, "Update started"),
-            ("source_data_loading", 3, 7, "Loading archive and source metadata"),
-            ("processing_extraction", 4, 7, "Extracting and processing monographs"),
-            ("persistence_indexing", 5, 7, "Persisting extracted LiverTox data"),
-            ("finalization", 6, 7, "Finalizing LiverTox update"),
-            ("completed", 7, 7, "LiverTox update completed"),
-        ],
-        "dilirank": [
-            ("configuration_accepted", 1, 7, "Configuration accepted"),
-            ("update_started", 2, 7, "DILIrank update started"),
-            ("source_data_loading", 3, 7, "Loading FDA DILIrank 2.0 source"),
-            ("processing_extraction", 4, 7, "Validating and linking DILIrank records"),
-            ("persistence_indexing", 5, 7, "Persisting DILIrank snapshot"),
-            ("finalization", 6, 7, "Finalizing update"),
-            ("completed", 7, 7, "Completed"),
-        ],
-        "rag": [
-            ("configuration_accepted", 1, 7, "Configuration accepted"),
-            ("update_started", 2, 7, "Update started"),
-            ("source_data_loading", 3, 7, "Loading RAG source documents"),
-            ("processing_extraction", 4, 7, "Chunking and embedding documents"),
-            ("persistence_indexing", 5, 7, "Persisting embeddings and index state"),
-            ("finalization", 6, 7, "Finalizing vector store update"),
-            ("completed", 7, 7, "RAG embeddings update completed"),
-        ],
-    }
-
     # -------------------------------------------------------------------------
     def __init__(
         self,
@@ -170,7 +122,7 @@ class DataInspectionService(
                 TerminologyRepository(context) if isinstance(context, RepositoryContext) else None
             ),
             jobs=self.jobs,
-            report_phase_by_target=self._report_phase_by_target_for_runner,
+            report_phase=self.report_phase,
             report_job_progress=self._report_job_progress_for_runner,
             write_rag_manifest=self._write_rag_manifest_for_runner,
         )
@@ -386,19 +338,36 @@ class DataInspectionService(
             raise ServiceConflictError(
                 "Cancel this analysis before deleting its session."
             )
-        try:
-            with unit_of_work(
-                session_factory=self.clinical_session_repository.session_factory,
-                immediate=True,
-            ) as db_session:
-                self.session_revision_repository.delete_session_revisions(
-                    db_session, session_id
+        # The start lock keeps a new timeline or revision job from slipping in.
+        with self.job_start_lock:
+            if self._has_active_session_job(session_id):
+                raise ServiceConflictError(
+                    "Stop the timeline or revision job for this session before "
+                    "deleting it."
                 )
-                return self.clinical_session_repository.delete_session(
-                    session_id, db_session=db_session
-                )
-        except (SessionLineageConflictError, SessionStateConflictError) as exc:
-            raise ServiceConflictError(str(exc)) from exc
+            try:
+                with unit_of_work(
+                    session_factory=self.clinical_session_repository.session_factory,
+                    immediate=True,
+                ) as db_session:
+                    self.session_revision_repository.delete_session_revisions(
+                        db_session, session_id
+                    )
+                    return self.clinical_session_repository.delete_session(
+                        session_id, db_session=db_session
+                    )
+            except (SessionLineageConflictError, SessionStateConflictError) as exc:
+                raise ServiceConflictError(str(exc)) from exc
+
+    # -------------------------------------------------------------------------
+    def _has_active_session_job(self, session_id: int) -> bool:
+        session_job_types = {self.SESSION_TIMELINE_JOB_TYPE, self.REVISION_JOB_TYPE}
+        return any(
+            job["status"] in ("pending", "running")
+            and job["job_type"] in session_job_types
+            and job.get("session_id") == int(session_id)
+            for job in self.jobs.list_jobs()
+        )
 
     # -------------------------------------------------------------------------
     def list_rxnav_catalog(
@@ -711,8 +680,8 @@ class DataInspectionService(
                 embedding_count = vector_db.count_embeddings()
                 distinct_document_count = vector_db.count_distinct_documents()
                 embedding_dimension = vector_db.read_embedding_dimension()
-                if embedding_count > 0:
-                    vector_db.ensure_vector_index()
+                # A read never builds indexes; the embedding write path does.
+                vector_db.has_vector_index()
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Unable to load LanceDB inspection summary: %s", exc)
         return {
@@ -757,11 +726,8 @@ class DataInspectionService(
     # -------------------------------------------------------------------------
     def report_phase(
         self,
-        *,
         job_id: str,
         phase: InspectionJobPhase,
-        step_index: int,
-        step_count: int,
         progress: float,
         message: str,
     ) -> None:
@@ -770,55 +736,10 @@ class DataInspectionService(
             job_id=job_id,
             patch={
                 "phase": phase,
-                "step_index": step_index,
-                "step_count": step_count,
+                "step_index": UPDATE_PHASE_ORDER.index(phase) + 1,
+                "step_count": len(UPDATE_PHASE_ORDER),
                 "progress_message": message,
             },
-        )
-
-    # -------------------------------------------------------------------------
-    def report_phase_by_target(
-        self,
-        *,
-        job_id: str,
-        target: UpdateTarget,
-        phase: InspectionJobPhase,
-        progress: float,
-        fallback_message: str,
-    ) -> None:
-        step = next(
-            (entry for entry in self.UPDATE_PHASES[target] if entry[0] == phase),
-            None,
-        )
-        if step is None:
-            self.report_job_progress(
-                job_id=job_id, progress=progress, message=fallback_message
-            )
-            return
-        self.report_phase(
-            job_id=job_id,
-            phase=step[0],
-            step_index=step[1],
-            step_count=step[2],
-            progress=progress,
-            message=step[3] or fallback_message,
-        )
-
-    # -------------------------------------------------------------------------
-    def _report_phase_by_target_for_runner(
-        self, job_id: str, target: str, progress: int, message: str
-    ) -> None:
-        phase = "update_started"
-        for entry in self.UPDATE_PHASES[target]:  # type: ignore[index]
-            if entry[3] == message:
-                phase = entry[0]
-                break
-        self.report_phase_by_target(
-            job_id=job_id,
-            target=target,  # type: ignore[arg-type]
-            phase=phase,  # type: ignore[arg-type]
-            progress=float(progress),
-            fallback_message=message,
         )
 
     # -------------------------------------------------------------------------
@@ -890,18 +811,15 @@ class DataInspectionService(
             else f"catalog:{job_type}"
         )
         if job_type in self.STRUCTURED_SOURCE_JOB_TYPES or job_type == self.STRUCTURED_SOURCES_JOB_TYPE:
-            structured_scopes = [
+            # Structured sources share catalog tables, so only one may run.
+            exclusive_scopes = {
                 f"catalog:{candidate}"
                 for candidate in self.STRUCTURED_SOURCE_JOB_TYPES
-            ]
-            structured_scopes.append(self.STRUCTURED_SOURCES_SCOPE_KEY)
-            if any(
-                self.jobs.is_job_running(scope_key=candidate_scope)
-                for candidate_scope in structured_scopes
-            ):
-                raise ValueError("A structured catalog update is already running")
-        elif self.jobs.is_job_running(job_type, scope_key=scope_key):
-            raise ValueError(f"Job type '{job_type}' is already running")
+            } | {self.STRUCTURED_SOURCES_SCOPE_KEY}
+            busy_message = "A structured catalog update is already running"
+        else:
+            exclusive_scopes = {scope_key}
+            busy_message = f"Job type '{job_type}' is already running"
         override_values = dict(overrides or {})
         if job_type == self.RXNAV_JOB_TYPE:
             runner = partial(self.run_rxnav_update_job, overrides=override_values)
@@ -919,11 +837,15 @@ class DataInspectionService(
             runner = partial(self.run_rag_update_job, overrides=override_values)
         else:
             raise ValueError(f"Unsupported job type: {job_type}")
-        job_id = self.jobs.start_job(
-            job_type=job_type,
-            runner=runner,
-            scope_key=scope_key,
-        )
+        try:
+            job_id = self.jobs.start_job(
+                job_type=job_type,
+                runner=runner,
+                scope_key=scope_key,
+                exclusive_scopes=exclusive_scopes,
+            )
+        except JobScopeBusyError as exc:
+            raise ValueError(busy_message) from exc
         status_payload = self.jobs.get_job_status(job_id)
         if status_payload is None:
             raise RuntimeError(f"Failed to initialize {job_type} job")
@@ -960,6 +882,7 @@ class DataInspectionService(
             source=source,
             agent_context=agent_context,
             stop_check=lambda: self.jobs.should_stop(job_id),
+            commit=lambda: self.jobs.try_commit(job_id),
             progress_callback=lambda p, m: self._report_timeline_progress(
                 job_id, session_id, p, m
             ),
@@ -1022,6 +945,7 @@ class DataInspectionService(
                 job_type=self.SESSION_TIMELINE_JOB_TYPE,
                 runner=runner,
                 scope_key=scope_key,
+                session_id=safe_session_id,
             )
         payload = self.jobs.get_job_status(job_id)
         if payload is None:

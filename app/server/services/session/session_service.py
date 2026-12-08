@@ -477,6 +477,7 @@ class ClinicalSessionService(
         session_version: int = 1,
         progress_callback: Callable[[str, float, str | None], None] | None = None,
         stop_check: Callable[[], None] | None = None,
+        commit: Callable[[], None] | None = None,
         session_id: int,
     ) -> dict[str, Any]:
         return await process_single_patient_workflow(
@@ -489,6 +490,7 @@ class ClinicalSessionService(
             session_version=session_version,
             progress_callback=progress_callback,
             stop_check=stop_check,
+            commit=commit,
             session_id=session_id,
         )
 

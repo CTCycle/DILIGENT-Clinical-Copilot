@@ -278,13 +278,6 @@ class JobManagerStub:
         self.job_type: str | None = None
 
     # -------------------------------------------------------------------------
-    def is_job_running(
-        self, job_type: str | None = None, *, scope_key: str | None = None
-    ) -> bool:
-        _ = scope_key
-        return False
-
-    # -------------------------------------------------------------------------
     def start_job(
         self,
         job_type: str,
@@ -292,8 +285,9 @@ class JobManagerStub:
         args: tuple[Any, ...] = (),
         kwargs: dict[str, Any] | None = None,
         scope_key: str | None = None,
+        exclusive_types: tuple[str, ...] = (),
     ) -> str:
-        _ = scope_key
+        _ = scope_key, exclusive_types
         self.job_type = job_type
         return "job-1234"
 

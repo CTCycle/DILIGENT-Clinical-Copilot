@@ -7,7 +7,7 @@ import threading
 import time
 
 import pytest
-from services.runtime.jobs import JobManager
+from services.runtime.jobs import JobManager, JobScopeBusyError
 from services.runtime.state import JobState
 
 
@@ -232,3 +232,104 @@ def test_terminal_job_records_are_bounded() -> None:
         time.sleep(0.01)
     assert not manager.threads
     assert len(manager.jobs) <= 2
+
+
+###############################################################################
+def _start_held_job(
+    manager: JobManager, **kwargs: object
+) -> tuple[str, threading.Event]:
+    release = threading.Event()
+    started = threading.Event()
+
+    def runner() -> dict[str, int]:
+        started.set()
+        release.wait(timeout=5)
+        return {"ok": 1}
+
+    job_id = manager.start_job("runtime_test", runner, **kwargs)  # type: ignore[arg-type]
+    assert started.wait(timeout=1)
+    return job_id, release
+
+
+###############################################################################
+def _wait_until_idle(manager: JobManager) -> None:
+    deadline = time.monotonic() + 5
+    while manager.threads and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not manager.threads
+
+
+###############################################################################
+def test_committed_job_refuses_cancel_and_completes() -> None:
+    manager = JobManager()
+    job_id, release = _start_held_job(manager)
+
+    assert manager.try_commit(job_id) is True
+    assert manager.cancel_job(job_id) is None
+    assert manager.shutdown(timeout=0.01) is False
+    assert manager.should_stop(job_id) is False
+    release.set()
+    _wait_until_idle(manager)
+    assert manager.get_job_status(job_id)["status"] == "completed"
+
+
+###############################################################################
+def test_commit_is_refused_after_a_stop_request() -> None:
+    manager = JobManager()
+    job_id, release = _start_held_job(manager)
+
+    manager.cancel_job(job_id)
+    assert manager.try_commit(job_id) is False
+    release.set()
+    _wait_until_idle(manager)
+    assert manager.get_job_status(job_id)["status"] == "cancelled"
+    assert manager.try_commit(job_id) is False
+
+
+###############################################################################
+def test_exclusive_scopes_and_types_are_admitted_atomically() -> None:
+    manager = JobManager()
+    job_id, release = _start_held_job(manager, scope_key="scope:a")
+    try:
+        with pytest.raises(JobScopeBusyError):
+            manager.start_job("other", dict, exclusive_scopes=("scope:a",))
+        with pytest.raises(JobScopeBusyError):
+            manager.start_job("runtime_test", dict, exclusive_types=("runtime_test",))
+        assert list(manager.jobs) == [job_id]
+        manager.start_job("other", dict, exclusive_scopes=("scope:b",))
+    finally:
+        release.set()
+    _wait_until_idle(manager)
+
+
+###############################################################################
+def test_non_exception_worker_exit_does_not_leave_the_job_running() -> None:
+    manager = JobManager()
+    failures: list[type[BaseException]] = []
+    previous_hook = threading.excepthook
+    threading.excepthook = lambda args: failures.append(args.exc_type)
+
+    def runner() -> dict[str, int]:
+        raise KeyboardInterrupt
+
+    try:
+        job_id = manager.start_job("runtime_test", runner)
+        _wait_until_idle(manager)
+    finally:
+        threading.excepthook = previous_hook
+    assert manager.get_job_status(job_id)["status"] == "failed"
+    assert manager.is_job_running("runtime_test") is False
+
+
+###############################################################################
+def test_clearing_finished_jobs_keeps_active_ones() -> None:
+    manager = JobManager()
+    manager.start_job("runtime_test", dict)
+    _wait_until_idle(manager)
+    active_id, release = _start_held_job(manager)
+    try:
+        manager.clear_finished_jobs()
+        assert list(manager.jobs) == [active_id]
+    finally:
+        release.set()
+    _wait_until_idle(manager)

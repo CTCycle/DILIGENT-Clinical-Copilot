@@ -257,6 +257,7 @@ async def process_single_patient_workflow(
     session_version: int = 1,
     progress_callback=None,
     stop_check=None,
+    commit=None,
     session_id: int,
 ) -> dict[str, Any]:
     service.run_stop_check(stop_check)
@@ -913,6 +914,8 @@ async def process_single_patient_workflow(
     )
 
     persisted_session_id = None
+    if commit is not None:
+        commit()
     try:
         persisted_session_id = await asyncio.to_thread(
             service.session_repository.complete_clinical_session,
@@ -966,11 +969,18 @@ async def process_single_patient_workflow(
                 run_id=str(persisted_session_id),
                 session_id=persisted_session_id,
             ).model_dump()
-            await asyncio.to_thread(
-                service.session_repository.upsert_session_result_payload,
-                persisted_session_id,
-                result_payload,
-            )
+            try:
+                await asyncio.to_thread(
+                    service.session_repository.upsert_session_result_payload,
+                    persisted_session_id,
+                    result_payload,
+                )
+            except Exception as exc:  # noqa: BLE001
+                # The session is already saved as complete.
+                logger.warning(
+                    "Run bundle index was not saved: error_type=%s",
+                    type(exc).__name__,
+                )
     except Exception as exc:
         logger.warning(
             "Clinical assessment persistence failed: error_type=%s",

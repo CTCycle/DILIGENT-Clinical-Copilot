@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import threading
+from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException, Response
@@ -17,7 +19,16 @@ from services.runtime.jobs import JobManager
 def manager(monkeypatch: pytest.MonkeyPatch) -> JobManager:
     job_manager = JobManager()
     monkeypatch.setattr(jobs_api, "get_job_manager", lambda: job_manager)
+    _queue(monkeypatch, [])
     return job_manager
+
+
+###############################################################################
+def _queue(
+    monkeypatch: pytest.MonkeyPatch, queued: list[tuple[int, datetime | None]]
+) -> None:
+    scheduler = SimpleNamespace(list_queued=lambda: queued)
+    monkeypatch.setattr(jobs_api, "get_clinical_scheduler", lambda: scheduler)
 
 
 ###############################################################################
@@ -93,3 +104,56 @@ def test_cancel_is_limited_to_safe_job_types(manager: JobManager) -> None:
     finally:
         release_revision.set()
         release_rag.set()
+
+
+###############################################################################
+def test_summaries_identify_the_backend_resource_and_session(
+    manager: JobManager,
+) -> None:
+    release = threading.Event()
+    job_id = manager.start_job(
+        "session_timeline",
+        lambda: release.wait(5) and {},
+        scope_key="session_timeline:7",
+        session_id=7,
+    )
+    try:
+        listing = jobs_api.list_jobs(Response())
+        (job,) = listing.jobs
+        assert listing.instance_id == manager.instance_id
+        assert (job.resource_key, job.session_id) == ("session_timeline:7", 7)
+        assert jobs_api.get_job(job_id, Response()).job_id == job_id
+        with pytest.raises(HTTPException) as missing:
+            jobs_api.get_job("missing", Response())
+        assert missing.value.status_code == 404
+    finally:
+        release.set()
+
+
+###############################################################################
+def test_queued_analyses_are_listed_once_and_never_expose_clinical_results(
+    manager: JobManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = threading.Event()
+    reported = threading.Event()
+
+    def runner(job_id: str) -> dict[str, object]:
+        manager.update_result(job_id, {"validation_error": "patient text"})
+        reported.set()
+        release.wait(5)
+        return {}
+
+    manager.start_job("clinical", runner, scope_key="clinical:3", session_id=3)
+    assert reported.wait(5)
+    # Session 3 was claimed between the queue read and the job listing.
+    _queue(monkeypatch, [(3, None), (4, datetime(2026, 1, 1, tzinfo=UTC))])
+    try:
+        jobs = jobs_api.list_jobs(Response()).jobs
+        assert [(job.session_id, job.status) for job in jobs] == [
+            (3, "running"),
+            (4, "pending"),
+        ]
+        assert jobs[0].result is None
+        assert jobs[1].cancellable is True
+    finally:
+        release.set()

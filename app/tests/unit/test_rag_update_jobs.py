@@ -25,7 +25,7 @@ def build_runner(
         dilirank_repository=object(),  # type: ignore[arg-type]
         terminology_repository=object(),  # type: ignore[arg-type]
         jobs=jobs,
-        report_phase_by_target=lambda *_args: None,
+        report_phase=lambda *_args: None,
         report_job_progress=lambda *_args, **_kwargs: None,
         write_rag_manifest=lambda report, path: (
             manifest_calls.append((report, path))
@@ -170,3 +170,40 @@ def test_rag_updater_rejects_missing_or_non_directory_paths(
 
     with pytest.raises(ValueError, match="does not exist or is not a directory"):
         RagEmbeddingUpdater(documents_path=path)
+
+
+###############################################################################
+def test_rag_update_stops_between_batches_without_publishing(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    jobs = JobManager()
+    job_id = make_job(jobs)
+    manifest_calls: list[tuple[dict[str, Any], str]] = []
+    cleared: list[bool] = []
+
+    class _CancelledMidRun:
+        def __init__(self, progress_callback: Any, **_: object) -> None:
+            self.progress_callback = progress_callback
+            self.vector_database = self
+
+        def prepare_vector_database(self) -> None:
+            return None
+
+        def clear_collection(self) -> None:
+            cleared.append(True)
+
+        def refresh_embeddings(self) -> dict[str, Any]:
+            jobs.cancel_job(job_id)
+            self.progress_callback(50.0, "next batch")
+            raise AssertionError("Embedding continued after the stop request")
+
+    monkeypatch.setattr(update_jobs_module, "RagEmbeddingUpdater", _CancelledMidRun)
+
+    result = build_runner(jobs, manifest_calls).run_rag_update_job(
+        job_id, {"documents_path": str(tmp_path)}
+    )
+
+    assert result == {}
+    assert cleared == [True]
+    assert manifest_calls == []

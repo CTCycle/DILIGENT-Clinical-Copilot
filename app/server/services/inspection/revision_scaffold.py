@@ -70,6 +70,7 @@ class InspectionRevisionScaffoldMixin:
                     model=str(model),
                 )
         kwargs["stop_check"] = lambda: self.jobs.should_stop(job_id)
+        kwargs["commit"] = lambda: self.jobs.try_commit(job_id)
         kwargs["progress_update"] = lambda patch: self.jobs.update_result(
             job_id,
             patch,
@@ -282,30 +283,39 @@ class InspectionRevisionScaffoldMixin:
                 "The selected agent was deleted while the revision was starting. "
                 "Choose another agent and retry."
             ) from exc
-        job_id = self.jobs.start_job(
-            job_type=self.REVISION_JOB_TYPE,
-            runner=self._run_revision_agent,
-            kwargs={
-                "pipeline_run_id": pipeline_run_id,
-                "revision_version_id": revision_version_id,
-                "source_version_id": int(source_version["version_id"]),
-                "session": session,
-                "request": revision_request,
-                "model_configuration": model_configuration,
-            },
-            scope_key=scope_key,
-            job_id=job_id,
-        )
+        try:
+            job_id = self.jobs.start_job(
+                job_type=self.REVISION_JOB_TYPE,
+                runner=self._run_revision_agent,
+                kwargs={
+                    "pipeline_run_id": pipeline_run_id,
+                    "revision_version_id": revision_version_id,
+                    "source_version_id": int(source_version["version_id"]),
+                    "session": session,
+                    "request": revision_request,
+                    "model_configuration": model_configuration,
+                },
+                scope_key=scope_key,
+                job_id=job_id,
+                session_id=int(session_id),
+            )
+        except RuntimeError as exc:
+            # Shutdown or a database switch closed admission after the run row
+            # was written; without a worker it must not stay "running".
+            message = "The revision could not start. Retry shortly."
+            self.session_revision_repository.fail_revision_run(
+                pipeline_run_id=pipeline_run_id, error={"message": message}
+            )
+            raise SessionRevisionConflictError(message) from exc
+        identifiers = {
+            "pipeline_run_id": pipeline_run_id,
+            "revision_version_id": revision_version_id,
+        }
+        self.jobs.update_result(job_id, identifiers)
         status_payload = self.jobs.get_job_status(job_id)
         if status_payload is None:
             raise RuntimeError("Failed to initialize revision job.")
         status_payload["poll_interval"] = 1.0
-        status_payload["result"] = {
-            **(status_payload.get("result") or {}),
-            "pipeline_run_id": pipeline_run_id,
-            "revision_version_id": revision_version_id,
-        }
-        self.jobs.update_result(job_id, status_payload["result"])
         return status_payload
 
     # -------------------------------------------------------------------------
@@ -350,22 +360,35 @@ class InspectionRevisionScaffoldMixin:
         run = self.session_revision_repository.get_revision_run_by_job_id(job_id)
         if run is None:
             return None
-        self.session_revision_repository.fail_revision_run(
-            pipeline_run_id=str(run["pipeline_run_id"]),
-            error={"message": REVISION_JOB_MISSING_STATUS_MESSAGE},
-            mark_active_steps=True,
-        )
+        # The job record is gone; the persisted run says what really happened.
+        run_status = str(run.get("status") or "running")
+        error_message: str | None = None
+        if run_status == "running":
+            run_status = "failed"
+            error_message = REVISION_JOB_MISSING_STATUS_MESSAGE
+            self.session_revision_repository.fail_revision_run(
+                pipeline_run_id=str(run["pipeline_run_id"]),
+                error={"message": error_message},
+                mark_active_steps=True,
+            )
+        elif run_status == "failed":
+            persisted_error = run.get("error")
+            error_message = (
+                str(persisted_error.get("message") or "")
+                if isinstance(persisted_error, dict)
+                else ""
+            ) or "Revision processing failed."
         return {
             "job_id": job_id,
             "job_type": self.REVISION_JOB_TYPE,
-            "status": "failed",
+            "status": run_status,
             "progress": 100.0,
             "result": {
-                "recoverable": True,
+                "recoverable": run_status == "failed",
                 "pipeline_run_id": run["pipeline_run_id"],
                 "revision_version_id": run.get("target_revision_version_id"),
             },
-            "error": REVISION_JOB_MISSING_STATUS_MESSAGE,
+            "error": error_message,
             "created_at": None,
             "completed_at": None,
             "version": None,
@@ -375,6 +398,11 @@ class InspectionRevisionScaffoldMixin:
     def cancel_revision_job(self, job_id: str) -> bool:
         cancelled = self.cancel_job(job_id, expected_type=self.REVISION_JOB_TYPE)
         if not cancelled:
+            job = self.get_job_status(job_id, expected_type=self.REVISION_JOB_TYPE)
+            if job is not None and job["status"] in ("pending", "running"):
+                raise SessionRevisionConflictError(
+                    "The revision is being saved and can no longer be cancelled."
+                )
             return False
         run = self.session_revision_repository.get_revision_run_by_job_id(job_id)
         if run is not None:

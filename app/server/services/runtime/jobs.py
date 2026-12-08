@@ -7,7 +7,7 @@ import asyncio
 import inspect
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from functools import lru_cache
 from time import monotonic
 from typing import Any
@@ -15,6 +15,11 @@ from typing import Any
 from common.utils.error_filters import get_sensitive_error_tokens
 from common.utils.logger import logger
 from services.runtime.state import JobState
+
+
+###############################################################################
+class JobScopeBusyError(RuntimeError):
+    """Another active job already owns the requested scope or job type."""
 
 
 ###############################################################################
@@ -111,6 +116,8 @@ class JobManager:
         self.lock = threading.Lock()
         self.accepting_jobs = True
         self.max_terminal_jobs = 256
+        # Lets clients tell a restarted backend apart from an expired job record.
+        self.instance_id = uuid.uuid4().hex
 
     # -------------------------------------------------------------------------
     def begin_startup(self) -> None:
@@ -146,6 +153,9 @@ class JobManager:
         scope_key: str | None = None,
         job_id: str | None = None,
         on_cancelled_before_start: Callable[[], None] | None = None,
+        session_id: int | None = None,
+        exclusive_scopes: Collection[str] = (),
+        exclusive_types: Collection[str] = (),
     ) -> str:
         job_id = str(job_id or uuid.uuid4()).strip()[:8]
         if not job_id:
@@ -155,6 +165,7 @@ class JobManager:
             job_type=job_type,
             status="pending",
             scope_key=scope_key,
+            session_id=session_id,
         )
         runner_kwargs = kwargs.copy() if kwargs else {}
 
@@ -172,10 +183,24 @@ class JobManager:
                 raise RuntimeError("Job manager is shutting down")
             if job_id in self.jobs:
                 raise RuntimeError(f"Job id '{job_id}' is already in use")
+            if any(
+                other.status in ("pending", "running")
+                and (
+                    other.scope_key in exclusive_scopes
+                    or other.job_type in exclusive_types
+                )
+                for other in self.jobs.values()
+            ):
+                raise JobScopeBusyError(f"A conflicting {job_type} job is running")
             self.jobs[job_id] = state
             self.threads[job_id] = thread
             state.update(status="running")
-            thread.start()
+            try:
+                thread.start()
+            except BaseException:
+                self.jobs.pop(job_id, None)
+                self.threads.pop(job_id, None)
+                raise
 
         logger.info("Started job %s (type=%s scope=%s)", job_id, job_type, scope_key)
         return job_id
@@ -197,7 +222,7 @@ class JobManager:
         already_requested = False
         was_pending = False
         with state.lock:
-            if state.status not in ("pending", "running"):
+            if state.status not in ("pending", "running") or state.committed:
                 return None
             if state.stop_requested:
                 already_requested = True
@@ -217,6 +242,32 @@ class JobManager:
         else:
             logger.info("Cancellation requested for job %s", job_id)
         return state.snapshot()
+
+    # -------------------------------------------------------------------------
+    def try_commit(self, job_id: str) -> bool:
+        """Claim the point of no return before a job's final durable write.
+
+        Returns False when a stop was already requested. After True, cancel is
+        refused, so a job is never reported cancelled once its work is saved.
+        """
+        with self.lock:
+            state = self.jobs.get(job_id)
+        if state is None:
+            return False
+        with state.lock:
+            if state.status not in ("pending", "running") or state.stop_requested:
+                return False
+            state.committed = True
+            state.version += 1
+        return True
+
+    # -------------------------------------------------------------------------
+    def clear_finished_jobs(self) -> None:
+        """Forget finished jobs whose references belong to a replaced database."""
+        with self.lock:
+            for job_id, state in list(self.jobs.items()):
+                if state.status not in ("pending", "running"):
+                    self.jobs.pop(job_id, None)
 
     # -------------------------------------------------------------------------
     def is_job_running(
@@ -275,7 +326,7 @@ class JobManager:
 
         for state in states:
             with state.lock:
-                if state.status not in ("pending", "running"):
+                if state.status not in ("pending", "running") or state.committed:
                     continue
                 state.stop_requested = True
                 state.version += 1
@@ -379,6 +430,15 @@ class JobManager:
                     error_msg,
                 )
                 logger.debug("Job %s error details", job_id, exc_info=True)
+            except BaseException:
+                # CancelledError and friends must not leave the job "running".
+                self._finish_terminal_state(
+                    state,
+                    status="failed",
+                    error="Operation stopped unexpectedly. Please retry.",
+                    completed_at=monotonic(),
+                )
+                raise
         finally:
             with self.lock:
                 self.threads.pop(job_id, None)

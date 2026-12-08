@@ -702,6 +702,7 @@ class RevisionAgentRunner:
         model_configuration: dict[str, Any],
         stop_check: StopCheck | None = None,
         progress_update: ProgressUpdate | None = None,
+        commit: Callable[[], bool] | None = None,
     ) -> dict[str, Any]:
         runtime = resolve_revision_agent_runtime()
         self._raise_if_stopped(stop_check)
@@ -1070,6 +1071,9 @@ class RevisionAgentRunner:
             "repair_attempt_count": repair_attempt,
             "provider_max_retries": REVISION_PROVIDER_MAX_RETRIES,
         }
+        # Nothing durable is written for a revision stopped before this point.
+        if commit is not None and not commit():
+            raise RevisionAgentCancelled("Revision job cancelled.")
         revised_session_id: int | None = None
         has_validated_edit = applied_report != source_report and bool(draft.patches)
         version_status = (

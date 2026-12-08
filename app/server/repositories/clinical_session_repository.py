@@ -432,6 +432,17 @@ class ClinicalSessionRepository:
             return int(claimed) if claimed is not None else None
 
     # -------------------------------------------------------------------------
+    def list_queued_sessions(self) -> list[tuple[int, datetime | None]]:
+        """Return queued session ids with their queue times, oldest first."""
+        with self.session_factory() as db_session:
+            rows = db_session.execute(
+                select(ClinicalSession.id, ClinicalSession.queued_at)
+                .where(ClinicalSession.session_status == "queued")
+                .order_by(ClinicalSession.queued_at, ClinicalSession.id)
+            ).all()
+        return [(int(session_id), queued_at) for session_id, queued_at in rows]
+
+    # -------------------------------------------------------------------------
     def count_sessions_with_status(self, *statuses: str) -> int:
         with self.session_factory() as db_session:
             return int(

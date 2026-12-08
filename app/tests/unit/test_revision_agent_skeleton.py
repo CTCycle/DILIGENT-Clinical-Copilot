@@ -648,6 +648,12 @@ def test_revision_job_persists_issue_scan_step_and_artifact(tmp_path: Path) -> N
     assert result["revision_status"] == "requires_human_review"
     assert result["revised_session_id"] is None
     assert result["repair_attempt"] == 1
+    # Once the job record is gone, the persisted run still reports success.
+    jobs.clear_finished_jobs()
+    recovered = service.get_revision_job_status(started["job_id"])
+    assert recovered is not None
+    assert recovered["status"] == "completed"
+    assert recovered["error"] is None
     source_session = serializer.clinical_session_repository.get_session_detail(session_id)
     assert source_session is not None
     assert source_session["report"] == "Possible DILI from amoxicillin."

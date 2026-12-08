@@ -50,10 +50,14 @@ class JobSummary(BaseModel):
     stop_requested: bool = False
     session_id: int | None = None
     cancellable: bool = False
+    resource_key: str | None = None
+    version: int = 0
+    result: dict[str, Any] | None = None
 
 
 ###############################################################################
 class JobSummaryListResponse(BaseModel):
+    instance_id: str
     jobs: list[JobSummary]
 
 

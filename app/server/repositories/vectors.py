@@ -214,21 +214,29 @@ class LanceVectorDatabase:
             self.schema = self._schema_with_embedding_size(self.embedding_size)
 
     # -------------------------------------------------------------------------
+    def has_vector_index(self, table: Table | None = None) -> bool | None:
+        """Report whether the embedding index exists, without creating it."""
+        table = table or self.get_table()
+        try:
+            indices = cast(list[Any], table.list_indices())
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Unable to inspect LanceDB indices: %s", exc)
+            return None
+        if any(self._index_has_embedding_column(index) for index in indices):
+            self.index_ready = True
+            return True
+        return False
+
+    # -------------------------------------------------------------------------
     def ensure_vector_index(self, table: Table | None = None) -> None:
         if not self.metric or not self.index_type:
             return
         if self.index_ready:
             return
         table = table or self.get_table()
-        try:
-            indices = cast(list[Any], table.list_indices())
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Unable to inspect LanceDB indices: %s", exc)
+        # None means the indices could not be read: do not try to create one.
+        if self.has_vector_index(table) is not False:
             return
-        for index in indices:
-            if self._index_has_embedding_column(index):
-                self.index_ready = True
-                return
         if self.index_creation_attempted:
             return
         self.index_creation_attempted = True

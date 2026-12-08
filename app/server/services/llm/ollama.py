@@ -34,6 +34,7 @@ from services.llm.ollama_client import (
 )
 from services.runtime.jobs import (
     JobManager,
+    JobScopeBusyError,
 )
 
 SAFE_OLLAMA_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+\-]{0,199}$")
@@ -286,19 +287,21 @@ class OllamaService:
     # -------------------------------------------------------------------------
     def start_pull_job(self, *, name: str, stream: bool) -> JobStartResponse:
         model_name = sanitize_model_name(name)
-        if self.job_manager.is_job_running(self.JOB_TYPE):
-            raise ServiceConflictError("A model pull job is already in progress")
-
-        job_id = self.job_manager.start_job(
-            job_type=self.JOB_TYPE,
-            runner=run_model_pull_job,
-            kwargs={
-                "name": model_name,
-                "stream": stream,
-                "jobs": self.job_manager,
-                "client_factory": self.client_factory,
-            },
-        )
+        try:
+            job_id = self.job_manager.start_job(
+                job_type=self.JOB_TYPE,
+                runner=run_model_pull_job,
+                kwargs={
+                    "name": model_name,
+                    "stream": stream,
+                    "jobs": self.job_manager,
+                    "client_factory": self.client_factory,
+                },
+                scope_key=f"{self.JOB_TYPE}:{model_name}",
+                exclusive_types=(self.JOB_TYPE,),
+            )
+        except JobScopeBusyError as exc:
+            raise ServiceConflictError("A model pull job is already in progress") from exc
         job_status = self.job_manager.get_job_status(job_id)
         if job_status is None:
             raise ServiceError("Failed to initialize model pull job")
@@ -312,16 +315,18 @@ class OllamaService:
 
     # -------------------------------------------------------------------------
     def get_pull_job_status(self, *, job_id: str) -> JobStatusResponse:
+        return JobStatusResponse(**self._require_pull_job(job_id))
+
+    # -------------------------------------------------------------------------
+    def _require_pull_job(self, job_id: str) -> dict[str, Any]:
         job_status = self.job_manager.get_job_status(job_id)
-        if job_status is None:
+        if job_status is None or job_status["job_type"] != self.JOB_TYPE:
             raise ServiceNotFoundError("Job not found.")
-        return JobStatusResponse(**job_status)
+        return job_status
 
     # -------------------------------------------------------------------------
     def cancel_pull_job(self, *, job_id: str) -> JobCancelResponse:
-        job_status = self.job_manager.get_job_status(job_id)
-        if job_status is None:
-            raise ServiceNotFoundError("Job not found.")
+        self._require_pull_job(job_id)
         cancelled_snapshot = self.job_manager.cancel_job(job_id)
         success = cancelled_snapshot is not None
         if success:

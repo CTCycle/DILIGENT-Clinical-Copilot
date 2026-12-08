@@ -8,7 +8,9 @@ from services.llm import ollama_chat
 from services.llm.generation_policy import GenerationPurpose
 from services.llm.runtime_config import LLMRuntimeConfig
 import time
+from types import SimpleNamespace
 
+import httpx
 import pytest
 from unittest.mock import AsyncMock
 from services.llm.ollama_client import OllamaClient
@@ -489,3 +491,35 @@ def test_ollama_client_forwards_generation_purpose_to_structured_chat(
 
     assert result == '{"ok": true}'
     assert captured["purpose"] is GenerationPurpose.STRUCTURED_EXTRACTION
+
+
+###############################################################################
+@pytest.mark.parametrize(
+    ("stream", "expected_error"),
+    [
+        ('{"status": "pulling"}\n{"error": "no space left"}\n', "no space left"),
+        ('{"status": "pulling"}\n', "before Ollama reported success"),
+        ('{"status": "pulling"}\n{"status": "success"}\n', None),
+    ],
+)
+def test_pull_stream_succeeds_only_when_ollama_reports_success(
+    stream: str, expected_error: str | None
+) -> None:
+    async def pull() -> bool:
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, text=stream))
+        async with httpx.AsyncClient(transport=transport, base_url="http://x") as http:
+            client = SimpleNamespace(
+                client=http,
+                raise_for_status=ollama_chat.raise_for_status,
+                iter_json_stream_events=ollama_chat.iter_json_stream_events,
+                maybe_await=ollama_chat.maybe_await,
+            )
+            return await ollama_chat.pull_stream(
+                client, payload={"name": "m"}, progress_callback=None, poll_sleep_s=0
+            )
+
+    if expected_error is None:
+        assert asyncio.run(pull()) is True
+    else:
+        with pytest.raises(OllamaError, match=expected_error):
+            asyncio.run(pull())

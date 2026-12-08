@@ -425,12 +425,14 @@ async def pull_stream(
     async with self.client.stream("POST", "/api/pull", json=payload) as r:
         self.raise_for_status(r)
         async for evt in self.iter_json_stream_events(r):
+            if evt.get("error"):
+                raise OllamaError(f"Ollama could not pull the model: {evt['error']}")
             await self.maybe_await(progress_callback, evt)
             if str(evt.get("status", "")).lower() == "success":
                 return True
             if poll_sleep_s > 0:
                 await asyncio.sleep(poll_sleep_s)
-    return False
+    raise OllamaError("The model download ended before Ollama reported success.")
 
 
 ###############################################################################

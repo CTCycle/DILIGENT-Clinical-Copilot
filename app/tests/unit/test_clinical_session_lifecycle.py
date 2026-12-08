@@ -19,6 +19,7 @@ from repositories.context import RepositoryContext
 from repositories.drug_catalog_repository import DrugCatalogRepository
 from repositories.knowledge_repository import KnowledgeRepository
 from services.runtime.jobs import get_job_manager
+from services.runtime.state import JobState
 from services.session.scheduler import get_clinical_scheduler
 from services.session.session_service import ClinicalSessionService
 
@@ -367,6 +368,47 @@ def test_restart_fails_interrupted_runs_and_keeps_queue(client, analyses, monkey
     assert interrupted["error"]["code"] == "interrupted"
     assert status_of(client, waiting)["status"] == "queued"
     client.post(f"/api/clinical/sessions/{waiting}/cancel")
+
+
+###############################################################################
+def test_dispatch_releases_a_slot_held_by_a_vanished_worker(client, analyses) -> None:
+    repository = ClinicalSessionRepository(RepositoryContext.create())
+    orphan = create_draft(client, "V")["session_id"]
+    assert repository.launch_draft(
+        orphan,
+        patient_name=None,
+        visit_date=None,
+        clinical_input="text",
+        patient_image_base64=None,
+        metadata={},
+        run_request={},
+    )
+    assert repository.claim_next_queued("deadbeef") == orphan
+
+    get_clinical_scheduler().dispatch()
+
+    interrupted = status_of(client, orphan)
+    assert interrupted["status"] == "failed"
+    assert interrupted["error"]["code"] == "interrupted"
+
+
+###############################################################################
+def test_sessions_with_an_active_timeline_job_cannot_be_deleted(client) -> None:
+    session_id = create_draft(client, "T")["session_id"]
+    manager = get_job_manager()
+    manager.jobs["timeline-job"] = JobState(
+        job_id="timeline-job",
+        job_type="session_timeline",
+        status="running",
+        session_id=session_id,
+    )
+    try:
+        url = f"/api/inspection/sessions/{session_id}"
+        assert client.delete(url).status_code == 409
+        manager.jobs["timeline-job"].update(status="completed")
+        assert client.delete(url).status_code == 200
+    finally:
+        manager.jobs.pop("timeline-job", None)
 
 
 ###############################################################################

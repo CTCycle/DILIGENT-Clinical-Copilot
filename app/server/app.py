@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -143,7 +144,9 @@ async def _release_application_resources() -> None:
         except Exception:
             logger.exception("Could not mark interrupted revision runs during shutdown")
         try:
-            await asyncio.to_thread(get_clinical_scheduler().reconcile_interrupted)
+            await asyncio.to_thread(
+                partial(get_clinical_scheduler().reconcile_interrupted, include_live=True)
+            )
         except Exception:
             logger.exception("Could not mark interrupted clinical sessions during shutdown")
     try:

@@ -81,7 +81,12 @@ class InspectionRevisionEndpoint(InspectionJobEndpointMixin):
 
     # -------------------------------------------------------------------------
     def cancel_session_revision(self, job_id: str) -> JobCancelResponse:
-        success = self.service.cancel_revision_job(job_id)
+        try:
+            success = self.service.cancel_revision_job(job_id)
+        except SessionRevisionConflictError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+            ) from exc
         if not success:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

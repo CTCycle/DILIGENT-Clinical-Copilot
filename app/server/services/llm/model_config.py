@@ -527,14 +527,11 @@ class ModelConfigService:
                 state=await self.get_state(),
             )
         task = self._catalog_tasks.get(provider)
-        if task is None:
+        # A finished task whose callers all disconnected holds an old answer.
+        if task is None or task.done():
             task = asyncio.create_task(self._fetch_catalog(provider))
             self._catalog_tasks[provider] = task
-        try:
-            return await asyncio.shield(task)
-        finally:
-            if task.done() and self._catalog_tasks.get(provider) is task:
-                self._catalog_tasks.pop(provider, None)
+        return await asyncio.shield(task)
 
     # -------------------------------------------------------------------------
     async def _fetch_catalog(

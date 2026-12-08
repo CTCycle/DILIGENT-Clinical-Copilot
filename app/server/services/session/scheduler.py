@@ -7,6 +7,7 @@ import asyncio
 import threading
 import uuid
 from collections.abc import Callable
+from datetime import datetime
 from functools import lru_cache, partial
 from typing import Any
 
@@ -63,6 +64,8 @@ class ClinicalSessionScheduler:
             if not self.job_manager.accepting_jobs:
                 return started
             repository = self.repository_factory()
+            # A row left "running" without a worker would hold a capacity slot.
+            self.reconcile_interrupted()
             limit = max(1, int(self.limit_provider()))
             while repository.count_sessions_with_status("running") < limit:
                 job_id = uuid.uuid4().hex[:8]
@@ -76,6 +79,7 @@ class ClinicalSessionScheduler:
                         kwargs={"session_id": session_id},
                         scope_key=f"clinical:{session_id}",
                         job_id=job_id,
+                        session_id=session_id,
                         on_cancelled_before_start=partial(
                             self.release_unstarted_session, session_id, job_id
                         ),
@@ -153,7 +157,16 @@ class ClinicalSessionScheduler:
         artifacts["runtime_snapshot"] = runtime_snapshot
         artifacts["runtime_snapshot_hash"] = runtime_snapshot_hash
         result["runtime_settings"]["runtime_snapshot_hash"] = runtime_snapshot_hash
-        repository.upsert_session_result_payload(session_id, result)
+        try:
+            repository.upsert_session_result_payload(session_id, result)
+        except Exception as exc:  # noqa: BLE001
+            # The analysis is already saved; losing the runtime snapshot must not
+            # turn a completed session into a failed job.
+            logger.warning(
+                "Runtime snapshot was not saved for session %s: error_type=%s",
+                session_id,
+                type(exc).__name__,
+            )
         # The full payload lives on the session; the job keeps only its link.
         return {"session_id": session_id}
 
@@ -190,6 +203,12 @@ class ClinicalSessionScheduler:
     # -------------------------------------------------------------------------
     def cancel(self, session_id: int) -> str:
         """Cancel a queued or running session; returns the resulting status."""
+        # The dispatch lock keeps a cancel from landing between claim and start.
+        with self.lock:
+            return self._cancel_locked(session_id)
+
+    # -------------------------------------------------------------------------
+    def _cancel_locked(self, session_id: int) -> str:
         repository = self.repository_factory()
         state = repository.get_session_state(session_id)
         if state is None:
@@ -202,8 +221,11 @@ class ClinicalSessionScheduler:
         if state["status"] != "running":
             raise SessionNotCancellableError(state["status"])
         job_id = state.get("job_id")
-        if job_id and self.job_manager.get_job_status(job_id) is not None:
-            self.job_manager.cancel_job(job_id)
+        job = self.job_manager.get_job_status(job_id) if job_id else None
+        if job is not None and job["status"] in ("pending", "running"):
+            if self.job_manager.cancel_job(job_id) is None:
+                # The report is already being saved.
+                raise SessionNotCancellableError("finishing")
             return "running"
         # No live worker owns the row; nothing can still write to it.
         repository.transition_session(
@@ -212,13 +234,25 @@ class ClinicalSessionScheduler:
         return "cancelled"
 
     # -------------------------------------------------------------------------
-    def reconcile_interrupted(self) -> list[int]:
-        """Fail running rows whose worker no longer exists (restart recovery)."""
-        active_job_ids = {
-            str(job["job_id"])
-            for job in self.job_manager.list_jobs(job_type=CLINICAL_JOB_TYPE)
-            if job.get("status") in ("pending", "running")
-        }
+    def list_queued(self) -> list[tuple[int, datetime | None]]:
+        return self.repository_factory().list_queued_sessions()
+
+    # -------------------------------------------------------------------------
+    def reconcile_interrupted(self, *, include_live: bool = False) -> list[int]:
+        """Fail running rows whose worker no longer exists (restart recovery).
+
+        ``include_live`` is for shutdown, when workers that outlived the join
+        are about to die with the process.
+        """
+        active_job_ids = (
+            set()
+            if include_live
+            else {
+                str(job["job_id"])
+                for job in self.job_manager.list_jobs(job_type=CLINICAL_JOB_TYPE)
+                if job.get("status") in ("pending", "running")
+            }
+        )
         interrupted = self.repository_factory().fail_interrupted_sessions(
             active_job_ids=active_job_ids, error=INTERRUPTED_ERROR
         )

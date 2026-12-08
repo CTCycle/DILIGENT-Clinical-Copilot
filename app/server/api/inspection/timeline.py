@@ -93,9 +93,19 @@ class InspectionTimelineEndpoint(InspectionJobEndpointMixin):
         self, session_id: int, job_id: str
     ) -> JobCancelResponse:
         payload = self.service.get_session_timeline_job_status(session_id, job_id)
-        if payload is None or not self.service.cancel_job(
+        if payload is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Job not found."
+            )
+        if not self.service.cancel_job(
             job_id, expected_type=self.service.SESSION_TIMELINE_JOB_TYPE
         ):
+            current = self.service.get_session_timeline_job_status(session_id, job_id)
+            if current is not None and current["status"] in ("pending", "running"):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="The timeline is being saved and can no longer be cancelled.",
+                )
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Job not found."
             )

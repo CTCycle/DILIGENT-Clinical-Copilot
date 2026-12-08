@@ -189,6 +189,7 @@ class DatabaseRuntimeManager:
                 _invalidate_database_snapshots()
                 previous_repository.engine.dispose()
                 get_clinical_scheduler().reconcile_interrupted()
+                job_manager.clear_finished_jobs()
                 return DatabaseSwitchResponse(
                     active_backend=configuration.backend,
                     message=(

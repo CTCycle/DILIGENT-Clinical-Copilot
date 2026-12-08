@@ -532,6 +532,7 @@ class InspectionTimelineMixin:
         agent_context: AgentExecutionContext | None = None,
         progress_callback: Callable[[float, str], None] | None = None,
         stop_check: Callable[[], bool] | None = None,
+        commit: Callable[[], bool] | None = None,
     ) -> PatientTimeline | None:
         _raise_if_stopped(stop_check)
         safe_session_id = int(session_id)
@@ -573,8 +574,7 @@ class InspectionTimelineMixin:
                     return None
             source = with_input_sections(source)
             _raise_if_stopped(stop_check)
-            # Budget every extractor attempt so retryable failures can be retried;
-            # the cap stays below the client's 360 s job polling deadline.
+            # Budget every extractor attempt so retryable failures can be retried.
             extractor, owns_client = self._timeline_extractor_for_job()
             attempt_timeout_s = float(getattr(extractor, "timeout_s", 90.0))
             attempts = int(getattr(extractor, "extraction_retry_attempts", 1))
@@ -664,6 +664,8 @@ class InspectionTimelineMixin:
             else:
                 _report_progress(progress_callback, 82, "Timeline events extracted")
             _raise_if_stopped(stop_check)
+            if commit is not None and not commit():
+                raise TimelineGenerationCancelled("Timeline generation stopped.")
             _report_progress(progress_callback, 92, "Saving generated timeline")
             try:
                 persisted = (
