@@ -244,7 +244,8 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
 
   // Shared RAG index settings
   readonly ragSettings = computed(() => normalizeRagSettings(this.modelConfigState.data()?.rag_settings));
-  readonly draftRagSettings = signal<DraftRagSettings>({ ...DEFAULT_RAG_SETTINGS });
+  // Starts from the saved values: a draft of defaults would count as an edit and overwrite them on leaving.
+  readonly draftRagSettings = signal<DraftRagSettings>({ ...this.ragSettings() });
   readonly ragSettingsModalOpen = signal(false);
   readonly activeRagSettingsSection = signal<RagSettingsSectionKey>(DEFAULT_RAG_SECTION);
   readonly isRagSaving = signal(false);

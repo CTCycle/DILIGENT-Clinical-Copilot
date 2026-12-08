@@ -6,6 +6,7 @@ import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { ModelConfigStateResponse } from '../../../../core/models/types';
+import { ModelConfigStateService } from '../../../../core/state/model-config-state.service';
 import { JobMonitorService } from '../../../../core/services/job-monitor.service';
 import { ProviderCatalogPanelComponent } from './components/provider-catalog-panel.component';
 import { ProviderCredentialsPanelComponent } from './components/provider-credentials-panel.component';
@@ -121,6 +122,19 @@ describe('ProvidersResourcesComponent', () => {
 
     expect(calls('PUT')).toHaveLength(0);
     expect(component.ragSettingsStatus()).toBe('Chunk overlap must be smaller than chunk size.');
+  });
+
+  it('does not overwrite saved index settings when left before the reload finishes', () => {
+    // The shared state already holds values that differ from the defaults.
+    const saved = statePayload();
+    saved.rag_settings = { ...saved.rag_settings!, chunk_size: 2048 };
+    TestBed.inject(ModelConfigStateService).setFromApiState(saved);
+    const putsBefore = calls('PUT').length;
+    const revisited = TestBed.createComponent(ProvidersResourcesComponent);
+    revisited.detectChanges();
+    expect(revisited.componentInstance.isRagDirty()).toBe(false);
+    revisited.destroy();
+    expect(calls('PUT')).toHaveLength(putsBefore);
   });
 
   it('reloads the shared state when credentials change', async () => {
