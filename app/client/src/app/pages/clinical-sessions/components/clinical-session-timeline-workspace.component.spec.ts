@@ -7,7 +7,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ClinicalSessionDetail, InspectionSessionTimelinePreview } from '../../../core/models/inspection-types';
-import { JobPollingService } from '../../../core/services/job-polling.service';
+import { JobMonitorService } from '../../../core/services/job-monitor.service';
 import { AgentsStateService } from '../../../core/state/agents-state.service';
 import { makeAgent, makeAgentConfig } from '../../../core/testing/agent-fixtures';
 import { ClinicalSessionTimelineWorkspaceComponent } from './clinical-session-timeline-workspace.component';
@@ -84,42 +84,50 @@ const timelineAgent = makeAgent(
   }),
 );
 
-describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => {
+function timelineJob(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    job_id: 'job-1',
+    job_type: 'session_timeline',
+    session_id: 1,
+    resource_key: 'session_timeline:1',
+    status: 'running',
+    progress: 30,
+    phase: null,
+    message: null,
+    error: null,
+    started_at: 100,
+    finished_at: null,
+    stop_requested: false,
+    cancellable: true,
+    version: 1,
+    result: null,
+    ...overrides,
+  };
+}
+
+describe('ClinicalSessionTimelineWorkspaceComponent', () => {
   let fixture: ComponentFixture<ClinicalSessionTimelineWorkspaceComponent>;
   let component: ClinicalSessionTimelineWorkspaceComponent;
+  let store: JobMonitorService;
+  /** The jobs the fake backend lists. */
+  let listed: Record<string, unknown>[];
 
-  function attachActiveJob(): { pollStep: () => Promise<boolean> } {
-    component.ngOnInit = () => undefined;
-    fixture.componentRef.setInput('session', session(1));
+  /** Answers the job list; null for every other request. */
+  const jobList = (input: RequestInfo | URL): Response | null =>
+    String(input) === '/api/jobs' ? jsonResponse({ instance_id: 'backend-1', jobs: listed }) : null;
+  const settle = async (): Promise<void> => {
+    await store.refresh();
     fixture.detectChanges();
-    component.generationJobId.set('job-1');
-    component.generationRunning.set(true);
-    component.generationStatus.set('Generating timeline…');
-
-    let pollStep: (() => Promise<boolean>) | undefined;
-    vi.spyOn(TestBed.inject(JobPollingService), 'run').mockImplementation(async (options) => {
-      pollStep = options.pollStep;
-    });
-    const attachToTimelineJob = (component as unknown as {
-      attachToTimelineJob: (
-        jobId: string,
-        pollIntervalSeconds: number,
-        sessionId: number,
-        loadGeneration: number,
-      ) => void;
-    }).attachToTimelineJob.bind(component);
-    const loadGeneration = (component as unknown as { timelineLoadGeneration: number }).timelineLoadGeneration;
-    attachToTimelineJob('job-1', 1, 1, loadGeneration);
+  };
+  const stopButton = (): HTMLButtonElement | null =>
+    fixture.nativeElement.querySelector('button[aria-label="Stop timeline generation"]');
+  const openSession = (value: ClinicalSessionDetail): void => {
+    fixture.componentRef.setInput('session', value);
     fixture.detectChanges();
-    return {
-      get pollStep() {
-        if (!pollStep) throw new Error('Timeline job polling was not attached.');
-        return pollStep;
-      },
-    };
-  }
+  };
 
   beforeEach(async () => {
+    listed = [];
     await TestBed.configureTestingModule({
       imports: [ClinicalSessionTimelineWorkspaceComponent],
       providers: [
@@ -137,6 +145,7 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
         },
       ],
     }).compileComponents();
+    store = TestBed.inject(JobMonitorService);
     fixture = TestBed.createComponent(ClinicalSessionTimelineWorkspaceComponent);
     component = fixture.componentInstance;
   });
@@ -144,6 +153,7 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
   afterEach(() => {
     vi.restoreAllMocks();
     fixture.destroy();
+    sessionStorage.clear();
   });
 
   it('keeps the newest timeline history when session responses complete out of order', async () => {
@@ -177,88 +187,52 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
     expect(component.timelineListError()).toBeNull();
   });
 
-  it('ignores a late timeline polling result after the session generation changes', async () => {
-    const statusResponse = deferred<Response>();
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  it('shows a running timeline again when the workspace is opened after leaving it', async () => {
+    listed = [timelineJob({ progress: 45, result: { progress_message: 'Extracting events' } })];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/sessions/1/timeline-jobs/job-1')) return statusResponse.promise;
-      throw new Error(`Unexpected request: ${url}`);
+      return jobList(input) ?? (url.endsWith('/timelines') ? jsonResponse({ items: [] }) : jsonResponse({}));
     });
-    const pollingService = TestBed.inject(JobPollingService);
-    let pollRun: Promise<void> | undefined;
-    vi.spyOn(pollingService, 'run').mockImplementation(async (options) => {
-      pollRun = options.pollStep().then(() => undefined);
-      await pollRun;
-    });
+    store.start();
+    await store.refresh();
 
-    component.session = session(1);
-    (component as unknown as { timelineLoadGeneration: number }).timelineLoadGeneration = 1;
-    const attachToTimelineJob = (component as unknown as {
-      attachToTimelineJob: (
-        jobId: string,
-        pollIntervalSeconds: number,
-        sessionId: number,
-        loadGeneration: number,
-      ) => void;
-    }).attachToTimelineJob.bind(component);
-    attachToTimelineJob('job-1', 1, 1, 1);
-    expect(pollRun).toBeDefined();
+    openSession(session(1));
 
-    component.session = session(2);
-    (component as unknown as { timelineLoadGeneration: number }).timelineLoadGeneration = 2;
-    component.generationStatus.set('New session is active.');
-    component.generationRunning.set(false);
-    statusResponse.resolve(jsonResponse({
-      status: 'completed',
-      progress: 100,
-      result: { timeline_id: 11 },
-      error: null,
-    }));
-    await pollRun;
+    expect(component.generationRunning()).toBe(true);
+    expect(component.generationJobId()).toBe('job-1');
+    expect(component.generationProgress()).toBe(45);
+    expect(component.generationProgressMessage()).toBe('Extracting events');
+    expect(stopButton()).not.toBeNull();
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(component.generationStatus()).toBe('New session is active.');
+    // Another session's timeline is not shown here.
+    openSession(session(2));
     expect(component.generationRunning()).toBe(false);
   });
 
-  it('shows Stop, requests cancellation, and waits for the cancelled job state', async () => {
+  it('shows Stop, requests cancellation once, and waits for the cancelled job state', async () => {
+    listed = [timelineJob()];
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       if (init?.method === 'DELETE') {
+        listed = [timelineJob({ stop_requested: true })];
         return jsonResponse({ job_id: 'job-1', success: true, message: 'Cancellation requested' });
       }
-      if (String(input).includes('/sessions/1/timeline-jobs/job-1')) {
-        return jsonResponse({
-          job_id: 'job-1',
-          job_type: 'session_timeline',
-          status: 'cancelled',
-          progress: 30,
-          result: null,
-          error: null,
-        });
-      }
-      if (String(input).includes('/sessions/1/timelines')) return jsonResponse({ items: [] });
-      return jsonResponse({
-        items: [],
-      });
+      return jobList(input) ?? jsonResponse({ items: [] });
     });
-    const { pollStep } = attachActiveJob();
-    const stopButton = fixture.nativeElement.querySelector(
-      'button[aria-label="Stop timeline generation"]',
-    ) as HTMLButtonElement | null;
+    store.start();
+    await store.refresh();
+    openSession(session(1));
 
-    expect(stopButton).not.toBeNull();
-    stopButton?.click();
-    stopButton?.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    stopButton()?.click();
+    stopButton()?.click();
+    await vi.waitFor(() => expect(component.generationCancellationState()).toBe('requested'));
+    await settle();
 
     expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1);
-    expect(component.generationCancellationState()).toBe('requested');
     expect(fixture.nativeElement.textContent).toContain('Stopping…');
-    expect(fixture.nativeElement.querySelector('button[aria-label="Stop timeline generation"]')).toBeNull();
+    expect(stopButton()).toBeNull();
 
-    await pollStep();
-    fixture.detectChanges();
+    listed = [timelineJob({ status: 'cancelled', stop_requested: true, finished_at: 120 })];
+    await settle();
 
     expect(component.generationRunning()).toBe(false);
     expect(component.generationJobId()).toBeNull();
@@ -266,42 +240,32 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
     expect(component.generationError()).toBeNull();
   });
 
-  it('reconciles a cancellation race when the job completed before DELETE arrived', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+  it('reports completion when the job finished before the stop request arrived', async () => {
+    listed = [timelineJob()];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       if (init?.method === 'DELETE') {
+        listed = [timelineJob({ status: 'completed', progress: 100, finished_at: 120 })];
         return new Response(JSON.stringify({ detail: 'Job not found.' }), {
           status: 404,
           headers: { 'Content-Type': 'application/json' },
         });
       }
-      if (String(input).includes('/sessions/1/timelines')) {
-        return jsonResponse({ items: [preview(1, 11)] });
-      }
-      return jsonResponse({
-        job_id: 'job-1',
-        job_type: 'session_timeline',
-        status: 'completed',
-        progress: 100,
-        result: { progress_message: 'Timeline saved.' },
-        error: null,
-      });
+      return jobList(input) ?? jsonResponse({ items: [preview(1, 11)] });
     });
-    attachActiveJob();
-    const stopButton = fixture.nativeElement.querySelector(
-      'button[aria-label="Stop timeline generation"]',
-    ) as HTMLButtonElement | null;
+    store.start();
+    await store.refresh();
+    openSession(session(1));
 
-    stopButton?.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    stopButton()?.click();
+    await vi.waitFor(() => expect(component.generationJobId()).toBeNull());
+    await settle();
 
-    expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1);
-    expect(component.generationJobId()).toBeNull();
     expect(component.generationStatus()).toBe('Timeline generated and saved.');
     expect(component.generationError()).toBeNull();
   });
 
-  it('keeps polling and re-enables Stop after a cancellation request fails', async () => {
+  it('keeps tracking and re-enables Stop after a cancellation request fails', async () => {
+    listed = [timelineJob()];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       if (init?.method === 'DELETE') {
         return new Response(JSON.stringify({ detail: 'Service unavailable.' }), {
@@ -309,43 +273,20 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
           headers: { 'Content-Type': 'application/json' },
         });
       }
-      if (String(input).includes('/sessions/1/timeline-jobs/job-1')) {
-        return jsonResponse({
-          job_id: 'job-1',
-          job_type: 'session_timeline',
-          status: 'running',
-          progress: 30,
-          result: null,
-          error: null,
-        });
-      }
-      if (String(input).includes('/sessions/1/timelines')) return jsonResponse({ items: [] });
-      return jsonResponse({
-        job_id: 'job-1',
-        job_type: 'session_timeline',
-        status: 'running',
-        progress: 30,
-        result: null,
-        error: null,
-      });
+      return jobList(input) ?? jsonResponse({ items: [] });
     });
-    const { pollStep } = attachActiveJob();
-    const stopButton = fixture.nativeElement.querySelector(
-      'button[aria-label="Stop timeline generation"]',
-    ) as HTMLButtonElement | null;
+    store.start();
+    await store.refresh();
+    openSession(session(1));
 
-    stopButton?.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    stopButton()?.click();
+    await vi.waitFor(() => expect(component.generationError()).toBeTruthy());
+    await settle();
 
     expect(component.generationRunning()).toBe(true);
     expect(component.generationJobId()).toBe('job-1');
     expect(component.generationCancellationState()).toBe('idle');
-    expect(component.generationError()).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('button[aria-label="Stop timeline generation"]')).not.toBeNull();
-
-    await pollStep();
-    expect(component.generationRunning()).toBe(true);
+    expect(stopButton()).not.toBeNull();
   });
 
   it('allows retry after a fallback and after a persistence failure', async () => {
@@ -359,46 +300,31 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
       undated_event_count: 0,
     };
     let startCount = 0;
-    const pollRuns: Promise<void>[] = [];
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
+      const jobs = jobList(input);
+      if (jobs) return jobs;
       if (url.includes('/sessions/1/timelines')) {
-        const items = startCount >= 3
-          ? [fallbackPreview, preview(1, 13)]
-          : [fallbackPreview];
-        return jsonResponse({ items });
+        return jsonResponse({ items: startCount >= 3 ? [fallbackPreview, preview(1, 13)] : [fallbackPreview] });
       }
       if (url.includes('/sessions/1/timeline-jobs') && init?.method === 'POST') {
         startCount += 1;
-        return jsonResponse({ job_id: `job-${startCount}`, status: 'pending', poll_interval: 0 });
-      }
-      const jobId = url.match(/timeline-jobs\/(job-\d+)/)?.[1];
-      if (jobId) {
-        const failed = jobId === 'job-2';
-        return jsonResponse({
-          job_id: jobId,
-          job_type: 'session_timeline',
+        const failed = startCount === 2;
+        listed = [timelineJob({
+          job_id: `job-${startCount}`,
           status: failed ? 'failed' : 'completed',
           progress: failed ? 92 : 100,
-          result: failed ? null : { timeline_id: jobId === 'job-1' ? 11 : 13 },
           error: failed ? 'Controlled timeline persistence failure.' : null,
-        });
+          result: failed ? null : { generation_status: startCount === 1 ? 'fallback' : 'llm_generated' },
+          finished_at: 120 + startCount,
+        })];
+        return jsonResponse({ job_id: `job-${startCount}`, job_type: 'session_timeline', status: 'pending', poll_interval: 0 });
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.spyOn(TestBed.inject(JobPollingService), 'run').mockImplementation((options) => {
-      const run = (async () => {
-        while (await options.pollStep()) {
-          // Continue only while the controlled job remains active.
-        }
-      })();
-      pollRuns.push(run);
-      return run;
-    });
-
-    component.ngOnInit = () => undefined;
-    fixture.componentRef.setInput('session', session(1));
-    fixture.detectChanges();
+    store.start();
+    await store.refresh();
+    openSession(session(1));
 
     const generateButton = (): HTMLButtonElement => (
       fixture.nativeElement.querySelector('button.btn-primary') as HTMLButtonElement
@@ -407,14 +333,14 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
       expect(generateButton().disabled).toBe(false);
       generateButton().click();
       await vi.waitFor(() => expect(startCount).toBe(jobNumber));
-      await vi.waitFor(() => expect(pollRuns).toHaveLength(jobNumber));
-      await pollRuns[jobNumber - 1];
+      await settle();
+      await vi.waitFor(() => expect(component.generationRunning()).toBe(false));
       fixture.detectChanges();
     };
 
     await clickGenerate(1);
     await vi.waitFor(() => expect(component.timelinePreviews()).toHaveLength(1));
-    expect(fixture.nativeElement.textContent).toContain('Fallback chronology');
+    expect(component.generationStatus()).toContain('fallback chronology');
     expect(generateButton().disabled).toBe(false);
 
     await clickGenerate(2);
@@ -426,12 +352,14 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
     expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(3);
     expect(component.generationStatus()).toBe('Timeline generated and saved.');
   });
+
   it('flags a stale timeline and regenerates it for a draft session', async () => {
     const requests: string[] = [];
-    vi.spyOn(TestBed.inject(JobPollingService), 'run').mockResolvedValue();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       requests.push(`${init?.method ?? 'GET'} ${url} ${String(init?.body ?? '')}`);
+      const jobs = jobList(input);
+      if (jobs) return jobs;
       if (url.endsWith('/sessions/1/timelines')) {
         return jsonResponse({ items: [{ ...preview(1, 11), is_stale: true }, preview(1, 12)] });
       }
@@ -441,8 +369,7 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
       throw new Error(`Unexpected request: ${url}`);
     });
 
-    fixture.componentRef.setInput('session', { ...session(1), status: 'draft' });
-    fixture.detectChanges();
+    openSession({ ...session(1), status: 'draft' });
     await vi.waitFor(() => expect(component.timelinePreviews()).toHaveLength(2));
     fixture.detectChanges();
 
@@ -456,6 +383,31 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
     expect(requests.some((entry) => entry.includes('POST') && entry.includes('force_regenerate'))).toBe(true);
   });
 
+  it('attaches to the running timeline when starting is refused as a duplicate', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const jobs = jobList(input);
+      if (jobs) return jobs;
+      if (init?.method === 'POST') {
+        listed = [timelineJob({ job_id: 'other-tab', progress: 20 })];
+        return new Response(JSON.stringify({ detail: 'A timeline job is already running.' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return jsonResponse({ items: [] });
+    });
+    store.start();
+    await store.refresh();
+    openSession(session(1));
+
+    await component.generateTimeline();
+    fixture.detectChanges();
+
+    expect(component.generationRunning()).toBe(true);
+    expect(component.generationJobId()).toBe('other-tab');
+    expect(component.generationError()).toBeNull();
+  });
+
   it.each([
     [409, 'The selected agent changed after it was checked. Review it and retry.'],
     [422, 'Archived agents cannot run new operations.'],
@@ -464,6 +416,8 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
     const agents = TestBed.inject(AgentsStateService) as unknown as { load: ReturnType<typeof vi.fn> };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
+      const jobs = jobList(input);
+      if (jobs) return jobs;
       if (url.endsWith('/sessions/1/timelines')) return jsonResponse({ items: [] });
       if (url.endsWith('/sessions/1/timeline-jobs')) {
         return new Response(
@@ -473,8 +427,7 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    fixture.componentRef.setInput('session', session(1));
-    fixture.detectChanges();
+    openSession(session(1));
     agents.load.mockClear();
 
     await component.generateTimeline();
@@ -491,14 +444,12 @@ describe('ClinicalSessionTimelineWorkspaceComponent request generations', () => 
       if (url.endsWith('/sessions/2/timelines')) return second.promise;
       throw new Error(`Unexpected request: ${url}`);
     });
-    fixture.componentRef.setInput('session', session(1));
-    fixture.detectChanges();
+    openSession(session(1));
     await vi.waitFor(() => expect(component.timelinePreviews()).toHaveLength(1));
     component.generationStatus.set('Timeline generated and saved.');
     component.generationError.set('old error');
 
-    fixture.componentRef.setInput('session', session(2));
-    fixture.detectChanges();
+    openSession(session(2));
 
     expect(component.timelinePreviews()).toEqual([]);
     expect(component.generationStatus()).toBeNull();
