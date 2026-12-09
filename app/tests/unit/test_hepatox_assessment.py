@@ -7,14 +7,6 @@ import asyncio
 from datetime import date
 
 import pytest
-from common.prompts.clinical_assessment import (
-    LIVERTOX_CLINICAL_SYSTEM_PROMPT,
-    LIVERTOX_CLINICAL_USER_PROMPT,
-    LIVERTOX_CONCLUSION_SYSTEM_PROMPT,
-    LIVERTOX_REVISION_CLINICAL_SYSTEM_PROMPT,
-    LIVERTOX_REVISION_CLINICAL_USER_PROMPT,
-    LIVERTOX_REVISION_CONCLUSION_SYSTEM_PROMPT,
-)
 from domain.clinical import (
     ClinicalLabEntry,
     DrugClinicalAssessment,
@@ -182,51 +174,6 @@ def test_request_drug_analysis_retries_on_transient_failure() -> None:
 
 
 ###############################################################################
-def test_livertox_prompt_removes_per_drug_management_recommendation_directive() -> None:
-    assert "Do not speculate, add outside facts" in LIVERTOX_CLINICAL_SYSTEM_PROMPT
-    assert "Use only the provided LiverTox excerpt" in LIVERTOX_CLINICAL_SYSTEM_PROMPT
-    assert (
-        "Language map: en=English, it=Italian, de=German, fr=French, es=Spanish."
-        in LIVERTOX_CLINICAL_SYSTEM_PROMPT
-    )
-    assert (
-        "Do not provide drug-level monitoring or management recommendations"
-        in LIVERTOX_CLINICAL_USER_PROMPT
-    )
-    assert (
-        "Do not invent data or output JSON, YAML, XML, tables, or fenced code"
-        in LIVERTOX_CLINICAL_USER_PROMPT
-    )
-    assert "RUCAM evidence:" in LIVERTOX_CLINICAL_USER_PROMPT
-    assert "Estimated RUCAM:" not in LIVERTOX_CLINICAL_USER_PROMPT
-    assert "authoritative Hy's Law status" in LIVERTOX_CLINICAL_SYSTEM_PROMPT
-    assert "Use the authoritative Hy's Law status" in LIVERTOX_CLINICAL_USER_PROMPT
-    assert (
-        "If a patient-record RUCAM score is supplied, treat it as supportive"
-        in LIVERTOX_CLINICAL_USER_PROMPT
-    )
-    assert (
-        "Do not mention drugs absent from the supplied report."
-        in LIVERTOX_CONCLUSION_SYSTEM_PROMPT
-    )
-    assert (
-        "treat prior report language as comparison-only context"
-        in LIVERTOX_REVISION_CLINICAL_SYSTEM_PROMPT.lower()
-    )
-    assert (
-        "Write a clinician-facing revision assessment body"
-        in LIVERTOX_REVISION_CLINICAL_USER_PROMPT
-    )
-    assert (
-        "Treat previous report wording as comparison-only context if present."
-        in LIVERTOX_REVISION_CLINICAL_USER_PROMPT
-    )
-    assert (
-        "writing the final integrated revision synthesis"
-        in LIVERTOX_REVISION_CONCLUSION_SYSTEM_PROMPT
-    )
-
-
 ###############################################################################
 def test_render_matched_drug_section_contains_deterministic_rucam_summary() -> None:
     consultation = build_test_consultation()

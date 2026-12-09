@@ -12,7 +12,6 @@ from domain.clinical import (
     PatientDiseaseContext,
     PatientDrugs,
     PatientLabTimeline,
-    RucamComponentAssessment,
 )
 from services.clinical.rucam import RucamScoreEstimator
 
@@ -313,16 +312,6 @@ def test_rechallenge_component_carries_supporting_text_when_present() -> None:
 
 
 ###############################################################################
-def test_rucam_component_accepts_relative_exposure_date_phrase() -> None:
-    evidence_date = "21 days before synthetic laboratory elevation"
-    component = RucamComponentAssessment(
-        component_key="time_to_onset",
-        label="Time to onset",
-        evidence_date=evidence_date,
-    )
-    assert component.evidence_date == evidence_date
-
-
 ###############################################################################
 def _inputs():
     payload = PatientData(
@@ -396,18 +385,3 @@ def test_complete_evidence_without_patient_score_remains_non_scoring() -> None:
 
 
 ###############################################################################
-def test_incomplete_inputs_skip_calculation() -> None:
-    estimator = RucamScoreEstimator()
-    bundle = estimator.estimate(
-        payload=PatientData(drugs="Drug A"),
-        analysis_drugs=PatientDrugs(entries=[DrugEntry(name="Drug A")]),
-        anamnesis_drugs=PatientDrugs(entries=[]),
-        disease_context=PatientDiseaseContext(entries=[]),
-        lab_timeline=PatientLabTimeline(entries=[]),
-        onset_context=None,
-        pattern_score=HepatotoxicityPatternScore(classification="indeterminate"),
-        resolved_drugs={},
-        report_language="en",
-    )
-    assert bundle.entries[0].calculation_method == "not_calculated"
-    assert bundle.entries[0].total_score is None

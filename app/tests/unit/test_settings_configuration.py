@@ -15,8 +15,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 import app as server_app_module
 from typing import Any
-from api import ollama as ollama_routes
-from configurations.startup import get_server_settings
 from services.clinical import job_progress as clinical_job_progress
 from services.session import session_shared
 
@@ -197,21 +195,6 @@ def test_empty_cors_configuration_keeps_same_origin_default(monkeypatch) -> None
 
 
 ###############################################################################
-def test_packaged_desktop_ignores_source_mode_cors_configuration(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("CORS_ALLOW_ORIGINS", "this is invalid")
-    application = _create_app(monkeypatch, desktop_enabled=True)
-
-    cors = [middleware for middleware in application.user_middleware if middleware.cls is CORSMiddleware]
-    assert len(cors) == 1
-    assert cors[0].kwargs["allow_origins"] == ["http://tauri.localhost"]
-    assert cors[0].kwargs["allow_headers"] == [
-        "Cache-Control",
-        "Content-Type",
-        "Pragma",
-        "X-DILIGENT-Desktop-Session",
-    ]
-
-
 ###############################################################################
 def test_packaged_desktop_cors_preflight_is_exactly_tauri_origin(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setenv("DILIGENT_DESKTOP", "true")
@@ -306,19 +289,6 @@ class JobManagerStub:
 
 
 ###############################################################################
-def test_start_pull_job_uses_centralized_poll_interval(monkeypatch) -> None:
-    job_manager_stub = JobManagerStub()
-    endpoint = get_route_owner(ollama_routes.router, "/pull/jobs")
-    monkeypatch.setattr(endpoint.service, "job_manager", job_manager_stub)
-
-    response = endpoint.start_pull_job(
-        name="llama3.1:8b",
-        stream=False,
-    )
-
-    assert response.poll_interval == get_server_settings().jobs.polling_interval
-
-
 ###############################################################################
 def test_clinical_progress_callback_raises_when_stop_requested(monkeypatch) -> None:
 

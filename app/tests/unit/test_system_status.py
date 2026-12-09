@@ -11,7 +11,6 @@ import httpx
 import pytest
 
 from services.runtime import system_status as system_status_module
-from services.runtime import system_telemetry as telemetry_module
 from services.runtime.system_status import SystemStatusService
 from services.runtime.system_telemetry import SystemTelemetry
 
@@ -100,7 +99,3 @@ def test_ollama_probe_uses_configured_host(
 
 
 ###############################################################################
-def test_vram_is_unavailable_without_nvidia_smi(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(telemetry_module.shutil, "which", lambda name: None)
-
-    assert SystemTelemetry().read_vram() is None

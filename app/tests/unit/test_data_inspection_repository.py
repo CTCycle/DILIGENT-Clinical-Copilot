@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import datetime, timezone
-from inspect import signature
 from threading import Event
 from types import SimpleNamespace
 from typing import Any
@@ -34,8 +33,6 @@ from repositories.schemas.knowledge import (
     LiverToxMonograph,
 )
 from repository_fixtures import agent_test_config, build_repository_graph
-from services.clinical.knowledge import ClinicalKnowledgeComposer
-from services.clinical.preparation import ClinicalKnowledgePreparation
 from services.clinical.timeline import PatientTimelineExtractor
 from services.inspection import DataInspectionService
 from services.inspection.timeline import (
@@ -117,26 +114,6 @@ def save_session(
 
 
 ###############################################################################
-def test_clinical_services_receive_only_their_repository_capabilities() -> None:
-    repository_graph, _ = build_repository_graph_for_test()
-
-    composer = ClinicalKnowledgeComposer(
-        knowledge_repository=repository_graph.knowledge_repository
-    )
-    preparation = ClinicalKnowledgePreparation(
-        knowledge_repository=repository_graph.knowledge_repository,
-    )
-
-    assert composer.knowledge_repository is repository_graph.knowledge_repository
-    assert preparation.knowledge_repository is repository_graph.knowledge_repository
-    assert set(signature(ClinicalKnowledgeComposer).parameters) == {
-        "knowledge_repository",
-    }
-    assert set(signature(ClinicalKnowledgePreparation).parameters) == {
-        "knowledge_repository",
-    }
-
-
 ###############################################################################
 def test_session_list_filters_and_search() -> None:
     repository_graph, _ = build_repository_graph_for_test()

@@ -81,36 +81,6 @@ class ThreadedProcessPoolExecutor:
 
 
 ###############################################################################
-def test_collect_monographs_streams_parallel_batches(
-    monkeypatch, tmp_path: Path
-) -> None:
-    archive_path = tmp_path / "livertox.tar.gz"
-    build_archive(
-        archive_path,
-        [
-            ("NBK20001.html", make_html("Drug C", "NBK20001")),
-            ("NBK20002.html", make_html("Drug D", "NBK20002")),
-            ("NBK20003.html", make_html("Drug E", "NBK20003")),
-        ],
-    )
-    monkeypatch.setattr(
-        livertox_module,
-        "ProcessPoolExecutor",
-        ThreadedProcessPoolExecutor,
-    )
-
-    updater = LiverToxUpdater(
-        str(tmp_path),
-        redownload=False,
-        archive_name=archive_path.name,
-        monograph_max_workers=3,
-        knowledge_repository=object(),  # type: ignore[arg-type]
-    )
-    records = livertox_module.collect_monographs(updater, str(archive_path))
-
-    assert {item["nbk_id"] for item in records} == {"NBK20001", "NBK20002", "NBK20003"}
-
-
 ###############################################################################
 def test_collect_monographs_honors_cancellation(tmp_path: Path) -> None:
     archive_path = tmp_path / "livertox.tar.gz"

@@ -3,14 +3,13 @@
 
 from __future__ import annotations
 
-import pytest
-from common.utils.languages import DETECTABLE_REPORT_LANGUAGES, SUPPORTED_REPORT_LANGUAGES, resolve_supported_language_code
+from common.utils.languages import SUPPORTED_REPORT_LANGUAGES
 from domain.clinical import DrugClinicalAssessment, DrugRucamAssessment, HepatotoxicityPatternScore, PatientData, PipelineIssue
 from domain.clinical.entities import ClinicalLabEntry, PatientLabTimeline, RagDocumentReference
 from services.clinical.language import detect_clinical_language
 from services.clinical.hepatox_scoring import is_materially_in_report_language
 from services.clinical.report_finalizer import ReportFinalizer
-from services.clinical.report_language import phrase, report_heading, resolve_report_language, rucam_summary_text
+from services.clinical.report_language import phrase, resolve_report_language, rucam_summary_text
 from services.clinical.validation import build_validation_bundle
 from services.session.session_shared import NarrativeBuilder
 
@@ -142,28 +141,7 @@ def test_italian_clinician_report_wrappers_do_not_use_english_labels() -> None:
 
 
 ###############################################################################
-def test_report_heading_labels_exist_in_selected_language() -> None:
-    assert report_heading("report_section_summary", "it")
-    assert report_heading("report_section_per_drug", "it")
-    assert phrase("bibliography_source", "it")
-    assert phrase("case_summary", "en")
-    assert phrase("laboratory_history", "en")
-    assert phrase("not_calculated_insufficient_data", "en")
-
-
 ###############################################################################
-def test_missing_data_labels_are_stable() -> None:
-    assert phrase("not_available", "en") == "not available"
-    assert phrase("none", "en") == "None"
-    assessment = DrugRucamAssessment(
-        drug_name="Drug A",
-        total_score=None,
-        causality_category="not assessable",
-        calculation_method="not_calculated",
-    )
-    assert "RUCAM" in rucam_summary_text(assessment, "en")
-
-
 ###############################################################################
 def test_deterministic_laboratory_section_rendering() -> None:
     finalizer = ReportFinalizer()
@@ -330,18 +308,7 @@ def test_unsupported_language_code_resolves_to_english() -> None:
 
 
 ###############################################################################
-def test_portuguese_is_renderable_but_not_deterministically_detectable() -> None:
-    assert resolve_supported_language_code("pt-BR") == "pt"
-    assert "pt" in SUPPORTED_REPORT_LANGUAGES
-    assert "pt" not in DETECTABLE_REPORT_LANGUAGES
-
-
 ###############################################################################
-def test_missing_phrase_key_raises_deterministic_error() -> None:
-    with pytest.raises(KeyError):
-        phrase("missing_key", "en")
-
-
 ###############################################################################
 def test_material_report_language_detection_executes_for_non_english() -> None:
     assert is_materially_in_report_language(

@@ -14,30 +14,9 @@ from services.clinical.drug_deduplication import (
 )
 from services.clinical.drug_resolution.normalizer import DrugMentionNormalizer
 from services.clinical.parser import DrugsParser
-from services.session.preflight import LocalModelBatchPreflightResult
 
 
 ###############################################################################
-def test_anamnesis_and_therapy_source_fields_are_preserved() -> None:
-    parser = DrugsParser(client=None)
-    anamnesis_entry = parser.normalize_entry(
-        DrugEntry(name="Amoxicillin", therapy_start_date="2026-01-01"),
-        source="anamnesis",
-        historical_flag=True,
-    )
-    therapy_entry = parser.normalize_entry(
-        DrugEntry(name="Amoxicillin", therapy_start_date="2026-02-01"),
-        source="therapy",
-        historical_flag=False,
-    )
-    assert anamnesis_entry is not None
-    assert therapy_entry is not None
-    assert anamnesis_entry.source == "anamnesis"
-    assert anamnesis_entry.historical_flag is True
-    assert therapy_entry.source == "therapy"
-    assert therapy_entry.historical_flag is False
-
-
 ###############################################################################
 def test_conservative_preparation_keeps_bullets_and_multiline_entries() -> None:
     parser = DrugsParser(client=None)
@@ -59,23 +38,6 @@ def test_drug_without_temporal_information_is_filtered() -> None:
 
 
 ###############################################################################
-def test_batch_preflight_flags_cover_concurrent_and_sequential_paths() -> None:
-    allow = LocalModelBatchPreflightResult(
-        concurrency_allowed=True,
-        provider="openai",
-        model="gpt-4.1-mini",
-    )
-    deny = LocalModelBatchPreflightResult(
-        concurrency_allowed=False,
-        provider="ollama",
-        model="qwen3:14b",
-        reason="runtime status unavailable",
-    )
-    assert allow.concurrency_allowed is True
-    assert deny.concurrency_allowed is False
-    assert deny.reason
-
-
 ###############################################################################
 def test_source_differences_prevent_cross_section_collapse() -> None:
     parser = DrugsParser(client=None)

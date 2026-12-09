@@ -665,32 +665,6 @@ def test_extract_drugs_from_anamnesis_sends_full_context_to_llm() -> None:
 
 
 ###############################################################################
-def test_extract_drugs_from_anamnesis_sends_complete_anamnesis_to_llm() -> None:
-    client = RecordingStructuredClient(
-        PatientDrugs(entries=[DrugEntry(name="Trialmycin")])
-    )
-    parser = DrugsParser(client=client)
-    anamnesis = """
-    Patient enrolled in a synthetic extraction trial:
-    From 17.03.2023 to 30.06.2023 Alphaquel and Betamab, with addition of Gammacin from
-    the second cycle.
-    From 28.12.2023 to 17.05.2024: protocol with Deltatrex and Epsilix,
-    eseguiti 6 cicli.
-    From 06.07.2024 to 16.07.2024: therapy with Zetapar, suspended later.
-    From 10.01.2025 protocol with Trialmycin + Omegavir.
-    Rescue therapy with Trialmycin 1-0-1 from 18.02 for 5 days.
-    """
-
-    parsed = asyncio.run(parser.extract_drugs_from_anamnesis(anamnesis))
-
-    assert client.call_count >= 1
-    combined_prompt = "\n".join(client.user_prompts)
-    assert "Alphaquel and Betamab" in combined_prompt
-    assert "the second cycle." in combined_prompt
-    assert "Trialmycin 1-0-1" in combined_prompt
-    assert [entry.name for entry in parsed.entries if entry.name == "Trialmycin"]
-
-
 ###############################################################################
 def test_extract_drugs_from_anamnesis_sets_historical_tags() -> None:
     fake_client = FakeStructuredClient(

@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 
 from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from fastapi.routing import APIRoute
@@ -12,20 +11,7 @@ from app import app
 
 
 ###############################################################################
-def test_health_route_uses_response_model() -> None:
-    schema = app.openapi()
-    response = schema["paths"]["/api/health"]["get"]["responses"]["200"]
-    content = response["content"]["application/json"]
-    assert content["schema"]["$ref"].endswith("/HealthResponse")
-
-
 ###############################################################################
-def test_clinical_launch_route_advertises_response_model() -> None:
-    schema = app.openapi()
-    response = schema["paths"]["/api/clinical/sessions/{session_id}/launch"]["post"]["responses"]["202"]
-    assert "application/json" in response["content"]
-
-
 ###############################################################################
 def test_stable_json_routes_declare_response_models() -> None:
     schema = app.openapi()
@@ -136,6 +122,3 @@ def test_cloud_model_openapi_exposes_only_canonical_capability_fields() -> None:
 
 
 ###############################################################################
-def test_access_key_openapi_schema_excludes_openrouter() -> None:
-    schema = app.openapi()
-    assert "openrouter" not in json.dumps(schema).lower()

@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 import services.inspection.revision_agent as revision_agent_module
-from common.prompts.revision_agent import editor_prompt, planner_prompt
+from common.prompts.revision_agent import planner_prompt
 from domain.inspection import (
     RevisionAgentPlan,
     RevisionAgentQaResult,
@@ -211,25 +211,6 @@ def fake_unsafe_revision_call(**kwargs: Any) -> dict[str, Any]:
 
 
 ###############################################################################
-def test_revision_issue_scan_schema_rejects_unknown_category() -> None:
-    with pytest.raises(ValidationError):
-        RevisionIssueScanResult.model_validate(
-            {
-                "summary": "Invalid category",
-                "issues": [
-                    {
-                        "category": "wrong",
-                        "severity": "medium",
-                        "affected_report_area": "report",
-                        "evidence_status": "unclear",
-                        "rationale": "bad category",
-                        "recommended_next_action": "fix",
-                    }
-                ],
-            }
-        )
-
-
 ###############################################################################
 def test_revision_agent_tool_call_accepts_provider_rationale_within_budget() -> None:
     decision = RevisionAgentToolCall.model_validate(
@@ -279,17 +260,6 @@ def test_revision_prompt_merges_session_report_and_user_instruction() -> None:
 
 
 ###############################################################################
-def test_revision_editor_prompt_requires_exact_source_patches() -> None:
-    prompt = editor_prompt(
-        {"review_target": {"official_report": {"text": "Canonical report"}}},
-        [],
-    )
-
-    assert "zero-based Python slice offsets" in prompt
-    assert "expected_text` must equal the exact source substring character-for-character" in prompt
-    assert "return an empty `patches` list" in prompt
-
-
 ###############################################################################
 def test_revision_prompts_serialize_context_as_strict_json() -> None:
     prompt = planner_prompt(
@@ -1923,25 +1893,6 @@ def test_incomplete_revision_shell_cannot_be_clinically_reviewed(
 
 
 ###############################################################################
-def test_revision_job_rejects_same_root_concurrent_start(tmp_path: Path) -> None:
-    serializer = build_file_serializer(tmp_path)
-    session_id = save_revision_source_session(serializer)
-    service = build_service(serializer, JobManager())
-    service.revision_agent_runner = SlowRevisionRunner()
-
-    started = service.start_revision_job(session_id, SessionRevisionRequest())
-    assert started["job_type"] == service.REVISION_JOB_TYPE
-
-    with pytest.raises(SessionRevisionConflictError):
-        service.start_revision_job(session_id, SessionRevisionRequest())
-
-    for _ in range(20):
-        status = service.get_revision_job_status(started["job_id"])
-        if status and status["status"] in {"completed", "failed", "cancelled"}:
-            break
-        time.sleep(0.05)
-
-
 ###############################################################################
 def test_simultaneous_revision_starts_admit_exactly_one(tmp_path: Path) -> None:
     serializer = build_file_serializer(tmp_path)

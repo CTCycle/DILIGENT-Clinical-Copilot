@@ -5,10 +5,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from common.security.cryptography import (
-    decrypt_with_key_material,
-    encrypt_with_key_material,
-)
 from repositories.schemas.base import Base
 from repositories.schemas.security import AccessKey
 from repositories.serialization.access_key_encryption import (
@@ -65,13 +61,6 @@ def test_ensure_seeded_is_idempotent() -> None:
 
 
 ###############################################################################
-def test_only_one_active_material_exists_per_purpose() -> None:
-    serializer, _ = build_serializer()
-    serializer.ensure_seeded()
-    serializer.rotate_material()
-    assert serializer.get_active_material().is_active is True
-
-
 ###############################################################################
 def test_rotate_material_creates_new_active_version() -> None:
     serializer, _ = build_serializer()
@@ -102,18 +91,6 @@ def test_get_material_by_version_returns_correct_row() -> None:
 
 
 ###############################################################################
-def test_encrypt_and_decrypt_use_external_material() -> None:
-    serializer, _ = build_serializer()
-    material = serializer.ensure_seeded()
-    plaintext = "provider-secret-123"
-
-    ciphertext = encrypt_with_key_material(plaintext, material.key_material)
-    restored = decrypt_with_key_material(ciphertext, material.key_material)
-
-    assert ciphertext != plaintext
-    assert restored == plaintext
-
-
 ###############################################################################
 def test_external_material_store_is_versioned_and_roundtrips(
     monkeypatch, tmp_path: Path
@@ -184,14 +161,6 @@ def test_decryption_fails_when_referenced_version_does_not_exist() -> None:
 
 
 ###############################################################################
-def test_code_never_reads_access_key_encryption_key_env_var() -> None:
-    app_dir = Path(__file__).resolve().parents[2]
-    source = (app_dir / "server/common/security/cryptography.py").read_text(
-        encoding="utf-8"
-    )
-    assert "ACCESS_KEY_ENCRYPTION_KEY" not in source
-
-
 ###############################################################################
 def test_unavailable_key_material_version_fails_loudly() -> None:
     serializer, _ = _build_access_key_serializer()

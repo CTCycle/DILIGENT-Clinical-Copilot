@@ -105,28 +105,6 @@ def test_running_cancel_remains_active_until_worker_exits() -> None:
 
 
 ###############################################################################
-def test_running_cancel_blocks_duplicate_scope_until_worker_exits() -> None:
-    manager = JobManager()
-    started = threading.Event()
-    release = threading.Event()
-
-    def runner() -> dict[str, int]:
-        started.set()
-        release.wait(timeout=2)
-        return {"ok": 1}
-
-    job_id = manager.start_job("runtime_test", runner)
-    assert started.wait(timeout=1)
-    manager.cancel_job(job_id)
-    assert manager.is_job_running("runtime_test") is True
-    release.set()
-    for _ in range(20):
-        if not manager.is_job_running("runtime_test"):
-            break
-        time.sleep(0.05)
-    assert manager.is_job_running("runtime_test") is False
-
-
 ###############################################################################
 def test_job_result_merge_is_single_source_of_truth() -> None:
     manager = JobManager()

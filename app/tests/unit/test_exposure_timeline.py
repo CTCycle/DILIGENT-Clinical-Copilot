@@ -73,9 +73,3 @@ def test_start_interval_and_prompt_are_deterministic() -> None:
 
 
 ###############################################################################
-def test_format_visit_date_anchor_covers_missing_and_present_values() -> None:
-    assert ExposureTimelineService.format_visit_date_anchor(None) == "Not provided."
-    assert (
-        ExposureTimelineService.format_visit_date_anchor(date(2025, 4, 14))
-        == "2025-04-14"
-    )

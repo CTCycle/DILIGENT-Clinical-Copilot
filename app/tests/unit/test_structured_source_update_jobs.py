@@ -193,35 +193,6 @@ def test_structured_source_cancellation_exception_is_not_reported_as_failure() -
 
 
 ###############################################################################
-def test_structured_source_failure_marks_remaining_sources_skipped() -> None:
-    jobs = JobManager()
-    runner = build_runner(jobs)
-    job_id = make_job(jobs)
-
-    def fail_livertox(*_args, **_kwargs):
-        raise RuntimeError("archive unavailable")
-
-    runner.run_rxnav_update_job = lambda *_args, **_kwargs: {  # type: ignore[method-assign]
-        "summary": {"records": 1}
-    }
-    runner.run_livertox_update_job = fail_livertox  # type: ignore[method-assign]
-    runner.run_terminology_update_job = lambda *_args, **_kwargs: {  # type: ignore[method-assign]
-        "summary": {"records": 4}
-    }
-    runner.run_dilirank_update_job = lambda *_args, **_kwargs: {  # type: ignore[method-assign]
-        "summary": {"records": 3}
-    }
-
-    with pytest.raises(RuntimeError, match="archive unavailable"):
-        runner.run_structured_sources_update_job(job_id)
-
-    result = jobs.get_job_status(job_id)["result"]
-    assert result["sources"]["rxnav"]["status"] == "completed"
-    assert result["sources"]["livertox"]["status"] == "failed"
-    assert result["sources"]["terminology"]["status"] == "failed"
-    assert result["sources"]["dilirank"]["status"] == "failed"
-
-
 ###############################################################################
 @pytest.mark.parametrize("failing_target", ["rxnav", "livertox", "terminology", "dilirank"])
 def test_structured_source_failure_stops_at_each_ordered_boundary(

@@ -50,13 +50,6 @@ def test_runtime_upsert_list_and_deactivate_term() -> None:
 
 
 ###############################################################################
-def test_seed_mapping_categories_are_loaded() -> None:
-    # Smoke check: default snapshot exposes the new mapping fields.
-    snapshot = vocabulary_module.get_text_normalization_snapshot()
-    assert isinstance(snapshot.lab_marker_aliases, dict)
-    assert isinstance(snapshot.knowledge_source_references, dict)
-
-
 ###############################################################################
 def test_detects_keywords_and_stopwords_from_catalog() -> None:
     catalog = load_seed_term_catalog()

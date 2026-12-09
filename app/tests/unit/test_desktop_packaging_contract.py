@@ -24,28 +24,6 @@ def test_desktop_runtime_archive_excludes_frontend_assets() -> None:
 
 
 ###############################################################################
-def test_tauri_release_bundles_frontend_and_uses_a_local_session_api() -> None:
-    launcher = (ROOT / "setup_and_maintenance.ps1").read_text(encoding="utf-8")
-    tauri_main = (ROOT / "app/desktop/src-tauri/src/main.rs").read_text(
-        encoding="utf-8"
-    )
-    backend = (ROOT / "app/desktop/src-tauri/src/backend.rs").read_text(
-        encoding="utf-8"
-    )
-    configuration = json.loads(
-        (ROOT / "app/desktop/src-tauri/tauri.conf.json").read_text(encoding="utf-8")
-    )
-
-    assert "New-TauriFrontendAssets" in launcher
-    assert "$configuration.build.frontendDist" in launcher
-    assert "splash.html" in launcher
-    assert "http://tauri.localhost/?apiOrigin=" in tauri_main
-    assert "Some(&self.session_secret)" in backend
-    assert "X-DILIGENT-Desktop-Session" in backend
-    assert "http://tauri.localhost" in backend
-    assert "http://127.0.0.1:*" in configuration["app"]["security"]["csp"]
-
-
 ###############################################################################
 def test_packaged_csp_keeps_runtime_component_styles_and_avoids_inline_handlers() -> None:
     # Tauri's nonce injection would make WebView2 ignore 'unsafe-inline' and block

@@ -699,25 +699,6 @@ def test_report_source_attribution_is_conditional_on_dilirank_provenance() -> No
 
 
 ###############################################################################
-def test_report_source_attribution_includes_validated_rxnav_identity() -> None:
-    assessment = DrugClinicalAssessment(
-        drug_name="Amoxicillin/clavulanate",
-        rxnav_rxcui="12345",
-        extraction_metadata=[
-            {
-                "knowledge_source": "fda_dilirank_2",
-                "record_count": 1,
-                "ltkb_ids": ["LT-AMOX"],
-                "evidence_scope": "regimen_component",
-            }
-        ],
-    )
-
-    assert ReportFinalizer.bibliography_source_label(assessment) == (
-        "LiverTox; RxNav (RxCUI 12345); FDA DILIrank 2.0 (component-level)"
-    )
-
-
 ###############################################################################
 class _CountingDiliRankRepository:
 

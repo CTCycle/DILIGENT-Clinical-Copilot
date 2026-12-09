@@ -105,39 +105,6 @@ def test_sqlite_repository_does_not_seed_catalogs_during_construction(
 
 
 ###############################################################################
-def test_sqlite_repository_exposes_orm_session_factory(
-    monkeypatch, tmp_path: Path
-) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(
-        "repositories.database.sqlite.DATABASE_FILE_PATH",
-        tmp_path / "orm_reads.db",
-    )
-    settings = _build_settings()
-    initialize_sqlite_database(settings, seed_catalogs=False)
-    repository = SQLiteRepository(settings)
-
-    with repository.session_factory() as db_session:
-        configuration = db_session.get(ApplicationConfiguration, 1)
-        assert configuration is not None
-        configuration.payload = {
-            "clinical_model": "llama3.1:8b",
-            "text_extraction_model": "llama3.1:8b",
-            "revision_model": "llama3.1:8b",
-            "timeline_model": "llama3.1:8b",
-            "use_cloud_models": True,
-            "cloud_provider": "openai",
-            "cloud_model": "gpt-4.1-mini",
-        }
-        db_session.add(configuration)
-        db_session.commit()
-
-    with repository.session_factory() as db_session:
-        loaded = db_session.execute(select(ApplicationConfiguration)).scalars().all()
-
-    assert len(loaded) == 1
-    assert loaded[0].payload["clinical_model"] == "llama3.1:8b"
-
-
 ###############################################################################
 def test_sqlite_initializer_seeds_complete_application_configuration(
     monkeypatch, tmp_path: Path

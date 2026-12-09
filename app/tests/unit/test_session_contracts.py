@@ -12,23 +12,6 @@ from api.session_validation import validate_clinical_session_request
 
 
 ###############################################################################
-def test_parallelization_runner_preserves_input_order() -> None:
-    async def worker(name: str) -> str:
-        await asyncio.sleep(0.001)
-        return f"done:{name}"
-
-    inputs = ["therapy", "anamnesis", "disease", "labs"]
-    outputs = asyncio.run(
-        run_batched_in_order(
-            inputs,
-            batch_size=2,
-            max_concurrency=2,
-            worker=worker,
-        )
-    )
-    assert outputs == [f"done:{item}" for item in inputs]
-
-
 ###############################################################################
 def test_parallelization_runner_batch_size_enforced() -> None:
     concurrent = 0

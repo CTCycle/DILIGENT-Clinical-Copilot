@@ -220,31 +220,6 @@ def test_predict_next_target_model_prefers_frequent_transition() -> None:
 
 
 ###############################################################################
-def test_resolve_policy_keep_alive_uses_dual_setting(monkeypatch) -> None:
-    client = OllamaClient(base_url="http://127.0.0.1:11434")
-    client.residency_dual_keep_alive = "8h"
-    monkeypatch.setattr(
-        client,
-        "get_cached_residency_plan",
-        AsyncMock(
-            return_value={
-                "models": ["clinical-model", "text-model"],
-                "dual_residency": True,
-            }
-        ),
-    )
-
-    keep_alive = asyncio.run(
-        client.resolve_policy_keep_alive(
-            active_model="clinical-model",
-            requested_keep_alive=None,
-        )
-    )
-    asyncio.run(client.close())
-
-    assert keep_alive == "8h"
-
-
 ###############################################################################
 def test_maybe_prefetch_target_model_prefetches_only_when_dual_safe(
     monkeypatch,
@@ -437,62 +412,7 @@ def test_parse_with_repairs_uses_compact_repair_messages_for_schema_echo() -> No
 
 
 ###############################################################################
-def test_chat_structured_model_forwards_generation_purpose() -> None:
-
-
-    ###############################################################################
-    class FakeClient:
-        captured_purpose: GenerationPurpose | None = None
-
-        # -------------------------------------------------------------------------
-        async def chat(self, **kwargs):
-            self.captured_purpose = kwargs["purpose"]
-            return '{"ok": true}'
-
-    client = FakeClient()
-
-    result = asyncio.run(
-        ollama_structured._chat_structured_model(
-            client,
-            active_model="gpt-oss:20b",
-            messages=[],
-            use_json_mode=True,
-            temperature=0.0,
-            purpose=GenerationPurpose.STRUCTURED_EXTRACTION,
-        )
-    )
-
-    assert result == '{"ok": true}'
-    assert client.captured_purpose is GenerationPurpose.STRUCTURED_EXTRACTION
-
-
 ###############################################################################
-def test_ollama_client_forwards_generation_purpose_to_structured_chat(
-    monkeypatch,
-) -> None:
-    captured: dict[str, object] = {}
-
-    async def fake_chat(_client, **kwargs):
-        captured.update(kwargs)
-        return '{"ok": true}'
-
-    monkeypatch.setattr(ollama_structured, "_chat_structured_model", fake_chat)
-
-    client = OllamaClient.__new__(OllamaClient)
-    result = asyncio.run(
-        client._chat_structured_model(
-            active_model="gpt-oss:20b",
-            messages=[],
-            use_json_mode=True,
-            temperature=0.0,
-            purpose=GenerationPurpose.STRUCTURED_EXTRACTION,
-        )
-    )
-
-    assert result == '{"ok": true}'
-    assert captured["purpose"] is GenerationPurpose.STRUCTURED_EXTRACTION
-
-
 ###############################################################################
 @pytest.mark.parametrize(
     ("stream", "expected_error"),

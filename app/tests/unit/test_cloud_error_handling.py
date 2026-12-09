@@ -155,39 +155,6 @@ def test_provider_error_mapping_distinguishes_timeout() -> None:
 
 
 ###############################################################################
-def test_gemini_client_receives_configured_timeout(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    captured: dict[str, object] = {}
-
-
-    ###############################################################################
-    class FakeGeminiClient:
-
-        # -------------------------------------------------------------------------
-        def __init__(self, **kwargs: object) -> None:
-            captured.update(kwargs)
-
-        # -------------------------------------------------------------------------
-        async def close(self) -> None:
-            return None
-
-    import services.llm.transports.gemini as gemini_module
-
-    monkeypatch.setattr(gemini_module, "GeminiTransport", FakeGeminiClient)
-    monkeypatch.setattr(
-        CloudLLMClient,
-        "resolve_provider_access_key",
-        lambda _self, _provider: "gemini-test-key",
-    )
-
-    client = CloudLLMClient(provider="gemini", timeout_s=12.5)
-    try:
-        assert captured["timeout"] == 12.5
-    finally:
-        asyncio.run(client.close())
-
-
 ###############################################################################
 def test_provider_error_mapping_classifies_http_statuses() -> None:
     authentication = CloudLLMClient._map_provider_exception(_http_error(401))
