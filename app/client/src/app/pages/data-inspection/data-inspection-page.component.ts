@@ -414,6 +414,19 @@ export class DataInspectionPageComponent implements OnInit {
     }
   }
 
+  /** One decision or delete at a time: a second click must not repeat a request that is still running. */
+  private writePending = false;
+
+  private async exclusive(action: () => Promise<void>): Promise<void> {
+    if (this.writePending) return;
+    this.writePending = true;
+    try {
+      await action();
+    } finally {
+      this.writePending = false;
+    }
+  }
+
   async decideAlias(decision: TerminologyAliasDecision, drugId: number, drugName: string): Promise<void> {
     const result = this.resolveResult();
     if (!result) {
@@ -426,13 +439,15 @@ export class DataInspectionPageComponent implements OnInit {
     if (!confirmed) {
       return;
     }
-    try {
-      const response = await decideTerminologyAlias(decision, result.original, drugId);
-      await this.resolveName();
-      this.aliasDecisionMessage.set(`"${response.alias}" ${response.validation_status} for ${drugName}.`);
-    } catch (error) {
-      this.resolveError.set(error instanceof Error ? error.message : 'Failed to record the decision.');
-    }
+    await this.exclusive(async () => {
+      try {
+        const response = await decideTerminologyAlias(decision, result.original, drugId);
+        await this.resolveName();
+        this.aliasDecisionMessage.set(`"${response.alias}" ${response.validation_status} for ${drugName}.`);
+      } catch (error) {
+        this.resolveError.set(error instanceof Error ? error.message : 'Failed to record the decision.');
+      }
+    });
   }
 
   formatRunStats(run: TerminologyImportRunItem): string {
@@ -538,14 +553,16 @@ export class DataInspectionPageComponent implements OnInit {
     if (!confirmed) {
       return;
     }
-    try {
-      await deleteInspectionRxNavDrug(drugId);
-      await this.loadRxNav();
-    } catch (error) {
-      this.rxnavError.set(
-        error instanceof Error ? error.message : 'Failed to delete drug from RxNav catalog.',
-      );
-    }
+    await this.exclusive(async () => {
+      try {
+        await deleteInspectionRxNavDrug(drugId);
+        await this.loadRxNav();
+      } catch (error) {
+        this.rxnavError.set(
+          error instanceof Error ? error.message : 'Failed to delete drug from RxNav catalog.',
+        );
+      }
+    });
   }
 
   async openExcerpt(drugId: number): Promise<void> {
@@ -563,14 +580,16 @@ export class DataInspectionPageComponent implements OnInit {
     if (!confirmed) {
       return;
     }
-    try {
-      await deleteInspectionLiverToxDrug(drugId);
-      await this.loadLiverTox();
-    } catch (error) {
-      this.livertoxError.set(
-        error instanceof Error ? error.message : 'Failed to delete drug from LiverTox catalog.',
-      );
-    }
+    await this.exclusive(async () => {
+      try {
+        await deleteInspectionLiverToxDrug(drugId);
+        await this.loadLiverTox();
+      } catch (error) {
+        this.livertoxError.set(
+          error instanceof Error ? error.message : 'Failed to delete drug from LiverTox catalog.',
+        );
+      }
+    });
   }
 
   changeView(view: InspectionViewId): void {
