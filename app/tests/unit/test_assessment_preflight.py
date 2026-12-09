@@ -35,7 +35,31 @@ def _valid_input() -> str:
 
 
 ###############################################################################
-def test_missing_visit_date_blocks_job_start_before_preprocess(monkeypatch, tmp_path) -> None:
+@pytest.mark.parametrize(
+    ("clinical_input", "visit_date", "livertox_rows", "rxnav_rows", "message"),
+    [
+        (_valid_input(), None, 1, 1, "Visit date is required"),
+        (_valid_input(), date(2025, 1, 15), 0, 1, "LiverTox catalog is empty"),
+        (_valid_input(), date(2025, 1, 15), 1, 0, "RxNav catalog is empty"),
+        (
+            "ANAMNESIS\nonly anamnesis\n",
+            date(2025, 1, 15),
+            1,
+            1,
+            "Clinical input sections are invalid",
+        ),
+    ],
+    ids=["visit_date", "livertox_catalog", "rxnav_catalog", "malformed_sections"],
+)
+def test_invalid_launch_blocks_job_start_before_preprocess(
+    monkeypatch,
+    tmp_path,
+    clinical_input,
+    visit_date,
+    livertox_rows,
+    rxnav_rows,
+    message,
+) -> None:
     service = _build_service(tmp_path)
     monkeypatch.setattr(
         service,
@@ -49,86 +73,20 @@ def test_missing_visit_date_blocks_job_start_before_preprocess(monkeypatch, tmp_
             AssertionError("preprocess should not run")
         ),
     )
-    request = ClinicalSessionRequest(clinical_input=_valid_input(), visit_date=None)
-    with pytest.raises(ServiceValidationError, match="Visit date is required"):
-        validate_clinical_launch_workflow(service, request)
-
-
-###############################################################################
-def test_empty_livertox_catalog_blocks_job_start_before_preprocess(monkeypatch, tmp_path) -> None:
-    service = _build_service(tmp_path)
-    monkeypatch.setattr(
-        service,
-        "validate_clinical_input",
-        lambda req: type("P", (), {"ready": True, "blocking_issues": []})(),
-    )
-    monkeypatch.setattr(
-        service,
-        "preprocess_unified_input",
-        lambda request_payload: (_ for _ in ()).throw(
-            AssertionError("preprocess should not run")
-        ),
-    )
-    monkeypatch.setattr(
-        service.knowledge_repository, "list_livertox_catalog", lambda **kwargs: ([], 0)
-    )
-    request = ClinicalSessionRequest(
-        clinical_input=_valid_input(),
-        visit_date=date(2025, 1, 15),
-    )
-    with pytest.raises(ServiceValidationError, match="LiverTox catalog is empty"):
-        validate_clinical_launch_workflow(service, request)
-
-
-###############################################################################
-def test_empty_rxnav_catalog_blocks_job_start_before_preprocess(monkeypatch, tmp_path) -> None:
-    service = _build_service(tmp_path)
-    monkeypatch.setattr(
-        service,
-        "validate_clinical_input",
-        lambda req: type("P", (), {"ready": True, "blocking_issues": []})(),
-    )
     monkeypatch.setattr(
         service.knowledge_repository,
         "list_livertox_catalog",
-        lambda **kwargs: ([{"id": 1}], 1),
-    )
-    monkeypatch.setattr(
-        service.drug_catalog_repository, "list_rxnav_catalog", lambda **kwargs: ([], 0)
-    )
-    request = ClinicalSessionRequest(
-        clinical_input=_valid_input(),
-        visit_date=date(2025, 1, 15),
-    )
-    with pytest.raises(ServiceValidationError, match="RxNav catalog is empty"):
-        validate_clinical_launch_workflow(service, request)
-
-
-###############################################################################
-def test_malformed_sections_block_job_start(monkeypatch, tmp_path) -> None:
-    service = _build_service(tmp_path)
-    monkeypatch.setattr(
-        service,
-        "validate_clinical_input",
-        lambda req: type("P", (), {"ready": True, "blocking_issues": []})(),
-    )
-    monkeypatch.setattr(
-        service.knowledge_repository,
-        "list_livertox_catalog",
-        lambda **kwargs: ([{"id": 1}], 1),
+        lambda **kwargs: ([{"id": 1}] * livertox_rows, livertox_rows),
     )
     monkeypatch.setattr(
         service.drug_catalog_repository,
         "list_rxnav_catalog",
-        lambda **kwargs: ([{"id": 1}], 1),
+        lambda **kwargs: ([{"id": 1}] * rxnav_rows, rxnav_rows),
     )
     request = ClinicalSessionRequest(
-        clinical_input="ANAMNESIS\nonly anamnesis\n",
-        visit_date=date(2025, 1, 15),
+        clinical_input=clinical_input, visit_date=visit_date
     )
-    with pytest.raises(
-        ServiceValidationError, match="Clinical input sections are invalid"
-    ):
+    with pytest.raises(ServiceValidationError, match=message):
         validate_clinical_launch_workflow(service, request)
 
 
