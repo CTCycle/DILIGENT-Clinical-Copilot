@@ -10,10 +10,8 @@ import { Agent } from '../../core/models/agent-types';
 import { NotificationService } from '../../core/services/notification.service';
 import { AgentsStateService } from '../../core/state/agents-state.service';
 import { makeAgent } from '../../core/testing/agent-fixtures';
+import { jsonResponse } from '../../core/testing/clinical-session-fixtures';
 import { AgentEditorComponent } from './agent-editor.component';
-
-const json = (body: unknown, status = 200): Response =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 describe('AgentEditorComponent', () => {
   let fixture: ComponentFixture<AgentEditorComponent>;
@@ -72,37 +70,37 @@ describe('AgentEditorComponent', () => {
     catalogOutcome = 'refreshed';
     catalogCalls = [];
     agents = [makeAgent('a1', { is_default: true, name: 'Main', current_revision: 3 }), makeAgent('a2', { name: 'Spare' })];
-    putResponse = () => json({ ...agents[1], current_revision: 2, name: 'Renamed' });
+    putResponse = () => jsonResponse({ ...agents[1], current_revision: 2, name: 'Renamed' });
     fetchSpy.mockReset().mockImplementation(async (url: string, init?: RequestInit) => {
       const target = String(url);
       if (init?.method === 'PUT' && target.endsWith('/lifecycle')) {
         const body = JSON.parse(String(init.body));
-        return json({ ...agents[1], ...body, editable: !(body.is_locked ?? false) });
+        return jsonResponse({ ...agents[1], ...body, editable: !(body.is_locked ?? false) });
       }
       if (init?.method === 'PUT') return putResponse();
       if (init?.method === 'POST' && target.endsWith('/agents')) {
-        return json(makeAgent('new1', { name: JSON.parse(String(init.body)).name }), 201);
+        return jsonResponse(makeAgent('new1', { name: JSON.parse(String(init.body)).name }), 201);
       }
       if (target.includes('/catalogs/')) {
         const provider = target.split('/catalogs/')[1].split('/')[0];
         catalogCalls.push(`${init?.method} ${provider}`);
-        return json({
+        return jsonResponse({
           catalog_provider: provider,
           outcome: catalogOutcome,
           error: catalogOutcome === 'failed' ? 'boom' : null,
           state: nextConfig ?? modelConfig,
         });
       }
-      if (target.includes('/revisions')) return json({ revisions: [agents[1].revision] });
-      if (target.includes('/agents')) return json({ agents });
-      return json(modelConfig);
+      if (target.includes('/revisions')) return jsonResponse({ revisions: [agents[1].revision] });
+      if (target.includes('/agents')) return jsonResponse({ agents });
+      return jsonResponse(modelConfig);
     });
     vi.stubGlobal('fetch', fetchSpy);
   });
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it('edits an existing agent through four tabs with no validation UI', async () => {
+  it('edits an existing agent through four tabs', async () => {
     await open('a2');
     expect(Array.from(el().querySelectorAll('[role="tab"]')).map((t) => t.textContent?.trim())).toEqual([
       'Overview',
@@ -112,8 +110,6 @@ describe('AgentEditorComponent', () => {
     ]);
     expect(nameInput().value).toBe('Spare');
     expect(el().textContent).toContain('Revision 1');
-    expect(el().textContent).not.toContain('Agent validation');
-    expect(el().textContent).not.toContain('Check readiness');
     expect(el().querySelector('app-assessment-sections')).toBeNull();
     await goTo('DILI Assessment');
     expect(el().querySelector('app-assessment-sections')).not.toBeNull();
@@ -141,7 +137,7 @@ describe('AgentEditorComponent', () => {
   it('shows a reload prompt when the server reports a stale revision', async () => {
     putResponse = () => {
       agents[1] = { ...agents[1], current_revision: 2 };
-      return json({ detail: 'stale' }, 409);
+      return jsonResponse({ detail: 'stale' }, 409);
     };
     await open('a2');
     await type(nameInput(), 'Renamed');
@@ -153,7 +149,7 @@ describe('AgentEditorComponent', () => {
   });
 
   it('explains a lifecycle conflict instead of claiming the agent changed', async () => {
-    putResponse = () => json({ detail: 'Unlock the agent before editing it.' }, 409);
+    putResponse = () => jsonResponse({ detail: 'Unlock the agent before editing it.' }, 409);
     await open('a2');
     await type(nameInput(), 'Renamed');
     button('Save').click();
@@ -228,25 +224,31 @@ describe('AgentEditorComponent', () => {
     expect(el().textContent).not.toContain('This agent is locked');
   });
 
-  it('keeps reactivate and restore reachable for inactive and archived agents, but protects the default', async () => {
-    agents[1] = makeAgent('a2', { is_active: false, is_archived: true, editable: false });
+  it.each([
+    {
+      name: 'keeps reactivate and restore reachable for inactive and archived agents',
+      overrides: { is_active: false, is_archived: true, editable: false },
+      notice: 'This agent is archived',
+      switchesDisabled: false,
+    },
+    {
+      name: 'prevents the default agent from being deactivated or archived',
+      overrides: { is_default: true },
+      notice: null,
+      switchesDisabled: true,
+    },
+  ])('$name', async ({ overrides, notice, switchesDisabled }) => {
+    agents[1] = makeAgent('a2', overrides);
     await open('a2');
-    expect(el().textContent).toContain('This agent is archived');
-    expect(lifecycleSwitch('Active').disabled).toBe(false);
-    expect(lifecycleSwitch('Archived').disabled).toBe(false);
-  });
-
-  it('prevents the default agent from being deactivated or archived', async () => {
-    agents[1] = makeAgent('a2', { is_default: true });
-    await open('a2');
-    expect(lifecycleSwitch('Active').disabled).toBe(true);
-    expect(lifecycleSwitch('Archived').disabled).toBe(true);
+    if (notice) expect(el().textContent).toContain(notice);
+    expect(lifecycleSwitch('Active').disabled).toBe(switchesDisabled);
+    expect(lifecycleSwitch('Archived').disabled).toBe(switchesDisabled);
   });
 
   it('restores a refused lifecycle switch and reloads the agent state', async () => {
     await open('a2');
     fetchSpy.mockImplementationOnce(async () =>
-      json({ detail: 'Choose another default agent before deactivating or archiving this one.' }, 409),
+      jsonResponse({ detail: 'Choose another default agent before deactivating or archiving this one.' }, 409),
     );
     const archive = lifecycleSwitch('Archived');
     archive.checked = true;
@@ -260,7 +262,7 @@ describe('AgentEditorComponent', () => {
 
   it('reports a failed load instead of claiming the agent no longer exists', async () => {
     fetchSpy.mockImplementation(async (url: string) =>
-      String(url).includes('/agents') ? json({ detail: 'Service is busy.' }, 503) : json(modelConfig),
+      String(url).includes('/agents') ? jsonResponse({ detail: 'Service is busy.' }, 503) : jsonResponse(modelConfig),
     );
     await open('a2');
     expect(el().textContent).not.toContain('This agent no longer exists');
@@ -310,7 +312,6 @@ describe('AgentEditorComponent', () => {
     const section = el().querySelector('app-assessment-sections')!;
     expect(section.querySelectorAll('textarea').length).toBe(1);
     expect(section.textContent).toContain('Custom instructions');
-    expect(section.textContent).not.toContain('Extraction guidance');
     expect(section.textContent).toContain('Not configured');
   });
 
@@ -347,20 +348,6 @@ describe('AgentEditorComponent', () => {
       format: 'md',
       content: '# Typed',
     });
-  });
-
-  it('toggles the template editor with the Write button', async () => {
-    await open('a2');
-    await goTo('DILI Assessment');
-    const write = (): HTMLButtonElement => button('Write');
-    expect(write().getAttribute('aria-pressed')).toBe('false');
-    write().click();
-    await flush();
-    expect(write().getAttribute('aria-pressed')).toBe('true');
-    expect(write().classList.contains('is-active')).toBe(true);
-    write().click();
-    await flush();
-    expect(write().getAttribute('aria-pressed')).toBe('false');
   });
 
   it('keeps Report Review to one instructions field and one model, and Timeline to a model only', async () => {

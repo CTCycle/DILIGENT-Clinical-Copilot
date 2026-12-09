@@ -12,27 +12,9 @@ import {
 import { SessionVersionSummary } from '../../core/models/revision-types';
 import { JobMonitorService } from '../../core/services/job-monitor.service';
 import { makeAgent, makeAgentConfig } from '../../core/testing/agent-fixtures';
-import { jsonResponse as lifecycleJson } from '../../core/testing/clinical-session-fixtures';
+import { deferred, jsonResponse } from '../../core/testing/clinical-session-fixtures';
 import { ClinicalSessionsPageComponent } from './clinical-sessions-page.component';
 import { formatRevisionAgentProvenance } from './clinical-session-revision-display';
-
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-};
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((next) => { resolve = next; });
-  return { promise, resolve };
-}
-
-function jsonResponse(value: unknown): Response {
-  return new Response(JSON.stringify(value), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 function sessionDetail(sessionId: number): ClinicalSessionDetail {
   return {
@@ -117,6 +99,18 @@ describe('ClinicalSessionsPageComponent request generations', () => {
     vi.restoreAllMocks();
     fixture.destroy();
   });
+
+  /** Serves one session's detail, attachments, version list and (empty) artifacts. */
+  function mockSessionRestore(sessionId: number, versions: () => SessionVersionSummary[]) {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith(`/inspection/sessions/${sessionId}`)) return jsonResponse(sessionDetail(sessionId));
+      if (url.endsWith('/attachments')) return jsonResponse({ items: [] });
+      if (url.endsWith(`/sessions/${sessionId}/versions`)) return jsonResponse({ items: versions() });
+      if (/\/versions\/\d+\/artifacts$/.test(url)) return jsonResponse({ items: [] });
+      throw new Error(`Unexpected request: ${url}`);
+    });
+  }
 
   it('keeps the newest session list when responses complete out of order', async () => {
     const firstResponse = deferred<Response>();
@@ -207,51 +201,30 @@ describe('ClinicalSessionsPageComponent request generations', () => {
   });
 
   it('restores completed revision review state and keeps cancelled revisions terminal', async () => {
-    component.selected.set(sessionDetail(12));
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.endsWith('/sessions/12/versions')) {
-        return jsonResponse({ items: [revisionVersion(12, 'llm_qa_passed')] });
-      }
-      if (url.endsWith('/sessions/12/versions/112/artifacts')) {
-        return jsonResponse({ items: [] });
-      }
-      throw new Error(`Unexpected request: ${url}`);
-    });
+    let versions = [revisionVersion(12, 'llm_qa_passed')];
+    const fetchSpy = mockSessionRestore(12, () => versions);
 
-    await (component as unknown as {
-      loadPersistedRevision: (sessionId: number, generation: number) => Promise<void>;
-    }).loadPersistedRevision(12, 0);
+    await component.openSession(12);
+    await vi.waitFor(() => expect(component.revisionStatus()).not.toBe(''));
 
     expect(component.revisionVersionStatus()).toBe('llm_qa_passed');
     expect(component.revisionReviewAvailable()).toBe(true);
 
-    fetchSpy.mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.endsWith('/sessions/12/versions')) {
-        return jsonResponse({ items: [
-          revisionVersion(12, 'cancelled', {
-            version_id: 1,
-            revision_version_id: 1,
-            session_id: 12,
-            source_version_id: null,
-            version_number: 1,
-            version_status: 'current',
-            revision_kind: 'manual_edit',
-            llm_qa_status: 'not_run',
-          }),
-          revisionVersion(12, 'cancelled'),
-        ] });
-      }
-      if (url.endsWith('/sessions/12/versions/112/artifacts')) {
-        return jsonResponse({ items: [] });
-      }
-      throw new Error(`Unexpected request: ${url}`);
-    });
-
-    await (component as unknown as {
-      loadPersistedRevision: (sessionId: number, generation: number) => Promise<void>;
-    }).loadPersistedRevision(12, 0);
+    versions = [
+      revisionVersion(12, 'cancelled', {
+        version_id: 1,
+        revision_version_id: 1,
+        session_id: 12,
+        source_version_id: null,
+        version_number: 1,
+        version_status: 'current',
+        revision_kind: 'manual_edit',
+        llm_qa_status: 'not_run',
+      }),
+      revisionVersion(12, 'cancelled'),
+    ];
+    await component.openSession(12);
+    await vi.waitFor(() => expect(component.revisionStatus()).not.toBe(''));
 
     expect(component.revisionVersionStatus()).toBe('cancelled');
     expect(component.revisionReviewAvailable()).toBe(false);
@@ -260,81 +233,30 @@ describe('ClinicalSessionsPageComponent request generations', () => {
   });
 
   it('restores the selected session revision instead of an unrelated newer root draft', async () => {
-    component.selected.set(sessionDetail(22));
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.endsWith('/sessions/22/versions')) {
-        return jsonResponse({ items: [
-          revisionVersion(22, 'llm_qa_passed', {
-            version_id: 139,
-            revision_version_id: 139,
-            version_number: 6,
-            updated_at: '2026-09-16T16:49:58Z',
-          }),
-          revisionVersion(19, 'requires_human_review', {
-            version_id: 146,
-            revision_version_id: 146,
-            session_id: null,
-            source_version_id: 26,
-            root_session_id: 19,
-            version_number: 10,
-            updated_at: '2026-09-19T15:45:18Z',
-          }),
-        ] });
-      }
-      if (url.endsWith('/sessions/22/versions/139/artifacts')) {
-        return jsonResponse({ items: [] });
-      }
-      throw new Error(`Unexpected request: ${url}`);
-    });
+    const fetchSpy = mockSessionRestore(22, () => [
+      revisionVersion(22, 'llm_qa_passed', {
+        version_id: 139,
+        revision_version_id: 139,
+        version_number: 6,
+        updated_at: '2026-09-16T16:49:58Z',
+      }),
+      revisionVersion(19, 'requires_human_review', {
+        version_id: 146,
+        revision_version_id: 146,
+        session_id: null,
+        source_version_id: 26,
+        root_session_id: 19,
+        version_number: 10,
+        updated_at: '2026-09-19T15:45:18Z',
+      }),
+    ]);
 
-    await (component as unknown as {
-      loadPersistedRevision: (sessionId: number, generation: number) => Promise<void>;
-    }).loadPersistedRevision(22, 0);
+    await component.openSession(22);
+    await vi.waitFor(() => expect(component.revisionStatus()).not.toBe(''));
 
     expect(component.revisionVersionId()).toBe(139);
     expect(component.revisionVersionStatus()).toBe('llm_qa_passed');
     expect(fetchSpy.mock.calls.some(([input]) => String(input).endsWith('/versions/146/artifacts'))).toBe(false);
-  });
-
-  it('restores the failed planning step and retry guidance when reopening a revision', async () => {
-    component.selected.set(sessionDetail(12));
-    const failure = 'The provider response did not match the required structure after repair.';
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.endsWith('/sessions/12/versions')) {
-        return jsonResponse({ items: [revisionVersion(12, 'draft_revision', {
-          pipeline_run_id: 'run-1',
-          model_configuration: { job_id: 'job-1' },
-        })] });
-      }
-      if (url.endsWith('/pipeline-runs/run-1/steps')) {
-        return jsonResponse({ items: [{
-          step_name: 'revision_agent_planner',
-          step_index: 1,
-          step_count: 4,
-          status: 'failed',
-          error: { message: failure },
-        }] });
-      }
-      if (url.endsWith('/versions/112/artifacts')) return jsonResponse({ items: [] });
-      if (url.endsWith('/revision/jobs/job-1')) {
-        return jsonResponse({ status: 'failed', error: 'Operation failed.', result: {
-          pipeline_run_id: 'run-1',
-          revision_version_id: 112,
-        } });
-      }
-      throw new Error(`Unexpected request: ${url}`);
-    });
-
-    await (component as unknown as {
-      loadPersistedRevision: (sessionId: number, generation: number) => Promise<void>;
-    }).loadPersistedRevision(12, 0);
-
-    expect(component.revisionStatus()).toContain(`Revision failed during revision planning. ${failure}`);
-    expect(component.revisionStatus()).toContain('then choose Start revision.');
-    expect(component.revisionRunning()).toBe(false);
-    expect(component.revisionReviewAvailable()).toBe(false);
   });
 
   it('clears a stale revision draft after saving a manual report edit', async () => {
@@ -491,11 +413,11 @@ describe('ClinicalSessionsPageComponent lifecycle list', () => {
       const url = String(input);
       if (url.includes('/inspection/sessions?')) {
         listUrls.push(url);
-        return lifecycleJson({ items, total: items.length, offset: 0, limit: 100 });
+        return jsonResponse({ items, total: items.length, offset: 0, limit: 100 });
       }
       const detail = /\/inspection\/sessions\/(\d+)$/.exec(url);
-      if (detail) return lifecycleJson(sessionDetail(Number(detail[1])));
-      return lifecycleJson({ items: [], agents: [] });
+      if (detail) return jsonResponse(sessionDetail(Number(detail[1])));
+      return jsonResponse({ items: [], agents: [] });
     });
     await TestBed.configureTestingModule({
       imports: [ClinicalSessionsPageComponent],

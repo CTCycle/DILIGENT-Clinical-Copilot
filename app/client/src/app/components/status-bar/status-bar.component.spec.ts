@@ -53,31 +53,44 @@ describe('StatusBarComponent local Ollama popover', () => {
     TestBed.resetTestingModule();
   });
 
-  it('offers Start when stopped', async () => {
-    const root = await open(control({}));
-    expect(action(root)?.textContent?.trim()).toBe('Start');
-    expect(action(root)?.disabled).toBe(false);
-  });
-
-  it('disables the action while the backend reports starting', async () => {
-    const root = await open(control({ state: 'starting', can_start: false }));
-    expect(action(root)?.disabled).toBe(true);
-    expect(action(root)?.textContent).toContain('Starting');
-  });
-
-  it('shows the error and a Retry action after a failed launch', async () => {
-    const root = await open(control({ state: 'error', error: 'Ollama exited unexpectedly.' }));
-    expect(root.querySelector('.local-detail')?.textContent).toContain('Ollama exited unexpectedly.');
-    expect(action(root)?.textContent?.trim()).toBe('Retry');
-  });
-
-  it('offers Stop only for a DILIGENT-managed running instance', async () => {
-    const root = await open(control({ state: 'running', managed: true, can_start: false, can_stop: true }));
-    expect(action(root)?.textContent?.trim()).toBe('Stop');
-  });
-
-  it('offers no action for an externally managed running instance', async () => {
-    const root = await open(control({ state: 'running', can_start: false }));
-    expect(action(root)).toBeNull();
+  it.each<{
+    name: string;
+    ollama: Partial<OllamaControl>;
+    label: RegExp | null;
+    disabled?: boolean;
+    detail?: string;
+  }>([
+    { name: 'offers Start when stopped', ollama: {}, label: /^Start$/, disabled: false },
+    {
+      name: 'disables the action while the backend reports starting',
+      ollama: { state: 'starting', can_start: false },
+      label: /Starting/,
+      disabled: true,
+    },
+    {
+      name: 'shows the error and a Retry action after a failed launch',
+      ollama: { state: 'error', error: 'Ollama exited unexpectedly.' },
+      label: /^Retry$/,
+      detail: 'Ollama exited unexpectedly.',
+    },
+    {
+      name: 'offers Stop only for a DILIGENT-managed running instance',
+      ollama: { state: 'running', managed: true, can_start: false, can_stop: true },
+      label: /^Stop$/,
+    },
+    {
+      name: 'offers no action for an externally managed running instance',
+      ollama: { state: 'running', can_start: false },
+      label: null,
+    },
+  ])('$name', async ({ ollama, label, disabled, detail }) => {
+    const root = await open(control(ollama));
+    if (label === null) {
+      expect(action(root)).toBeNull();
+      return;
+    }
+    expect(action(root)?.textContent?.trim()).toMatch(label);
+    if (disabled !== undefined) expect(action(root)?.disabled).toBe(disabled);
+    if (detail) expect(root.querySelector('.local-detail')?.textContent).toContain(detail);
   });
 });

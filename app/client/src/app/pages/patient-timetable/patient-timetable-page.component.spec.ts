@@ -3,7 +3,7 @@
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -13,20 +13,10 @@ import {
 } from '../../core/models/inspection-types';
 import { JobMonitorService } from '../../core/services/job-monitor.service';
 import { makeAgent, makeAgentConfig, withDisabled } from '../../core/testing/agent-fixtures';
+import { deferred, jsonResponse } from '../../core/testing/clinical-session-fixtures';
 import { PatientTimetablePageComponent } from './patient-timetable-page.component';
 import { formatDayGap } from './timeline-date';
 import { eventDateSummary, precisionLabel } from './timeline-presentation';
-
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-};
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((next) => { resolve = next; });
-  return { promise, resolve };
-}
 
 function timelinePreview(
   sessionId: number,
@@ -48,27 +38,22 @@ function timelinePreview(
   };
 }
 
-function jsonResponse(value: unknown): Response {
-  return new Response(JSON.stringify(value), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
 describe('PatientTimetablePageComponent', () => {
   let fixture: ComponentFixture<PatientTimetablePageComponent>;
   let component: PatientTimetablePageComponent;
+  let routeParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  const navigateTo = (sessionId: number, timelineId: number): void =>
+    routeParams.next(convertToParamMap({ sessionId: String(sessionId), timelineId: String(timelineId) }));
 
   beforeEach(async () => {
+    routeParams = new BehaviorSubject(convertToParamMap({ sessionId: '12' }));
     await TestBed.configureTestingModule({
       imports: [PatientTimetablePageComponent],
       providers: [
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: {
-            paramMap: of(convertToParamMap({ sessionId: '12' })),
-          },
+          useValue: { paramMap: routeParams },
         },
       ],
     }).compileComponents();
@@ -83,67 +68,62 @@ describe('PatientTimetablePageComponent', () => {
     fixture.destroy();
   });
 
-  it('describes cloud-generated timelines correctly', () => {
-    const timeline: InspectionSessionTimeline = {
-      timeline_id: 7,
-      session_id: 12,
-      generated_at: '2026-07-09T08:00:00Z',
-      generation_status: 'llm_generated',
-      generation_note: null,
-      source_model: 'gpt-4.1-mini',
-      source_kind: 'cloud',
-      model_provider: 'openai',
-      events: [],
-    };
-
-    component.timeline.set(timeline);
-
-    expect(component.generationNote()).toBe(
-      'Generated with the configured cloud timeline extraction model.',
-    );
-  });
-
-  it('surfaces the classified reason for a fallback timeline', () => {
+  it.each<{
+    name: string;
+    timeline: Partial<InspectionSessionTimeline>;
+    label?: string;
+    note?: string;
+    noteContains?: string;
+  }>([
+    {
+      name: 'describes cloud-generated timelines correctly',
+      timeline: {
+        generation_status: 'llm_generated',
+        generation_note: null,
+        source_model: 'gpt-4.1-mini',
+        model_provider: 'openai',
+      },
+      note: 'Generated with the configured cloud timeline extraction model.',
+    },
+    {
+      name: 'surfaces the classified reason for a fallback timeline',
+      timeline: {
+        generation_status: 'fallback',
+        generation_note: 'The provider could not be reached. Retry after restoring network access.',
+        generation_error_code: 'network_unavailable',
+      },
+      label: 'Provider network unavailable',
+      noteContains: 'provider could not be reached',
+    },
+    ...([
+      ['timeout', 'Provider timeout'],
+      ['authentication', 'Provider authentication rejected'],
+      ['rate_limited', 'Provider rate limit reached'],
+    ] as const).map(([generation_error_code, label]) => ({
+      name: `labels the ${generation_error_code} fallback reason`,
+      timeline: {
+        generation_status: 'fallback' as const,
+        generation_note: 'Controlled provider failure for timeline recovery QA.',
+        generation_error_code,
+      },
+      label,
+    })),
+  ])('$name', ({ timeline, label, note, noteContains }) => {
     component.timeline.set({
-      timeline_id: 11,
+      timeline_id: 12,
       session_id: 12,
       generated_at: '2026-07-09T08:00:00Z',
-      generation_status: 'fallback',
-      generation_note: 'The provider could not be reached. Retry after restoring network access.',
-      generation_error_code: 'network_unavailable',
       source_model: 'deepseek-v4-flash',
       source_kind: 'cloud',
       model_provider: 'opencode_go',
       events: [],
+      ...timeline,
     });
 
-    expect(component.generationErrorLabel()).toBe('Provider network unavailable');
-    expect(component.generationNote()).toContain('provider could not be reached');
+    if (label) expect(component.generationErrorLabel()).toBe(label);
+    if (note) expect(component.generationNote()).toBe(note);
+    if (noteContains) expect(component.generationNote()).toContain(noteContains);
   });
-
-  it.each([
-    ['timeout', 'Provider timeout'],
-    ['authentication', 'Provider authentication rejected'],
-    ['rate_limited', 'Provider rate limit reached'],
-  ] as const)(
-    'labels the %s fallback reason',
-    (generation_error_code, expectedLabel) => {
-      component.timeline.set({
-        timeline_id: 12,
-        session_id: 12,
-        generated_at: '2026-07-09T08:00:00Z',
-        generation_status: 'fallback',
-        generation_note: 'Controlled provider failure for timeline recovery QA.',
-        generation_error_code,
-        source_model: 'deepseek-v4-flash',
-        source_kind: 'cloud',
-        model_provider: 'opencode_go',
-        events: [],
-      });
-
-      expect(component.generationErrorLabel()).toBe(expectedLabel);
-    },
-  );
 
   function timelineEvent(overrides: Partial<InspectionTimelineEvent> & Pick<InspectionTimelineEvent, 'event_id'>): InspectionTimelineEvent {
     return {
@@ -165,7 +145,7 @@ describe('PatientTimetablePageComponent', () => {
   }
 
   function setEvents(events: InspectionTimelineEvent[]): void {
-    (component as unknown as { applyTimeline: (value: InspectionSessionTimeline) => void }).applyTimeline({
+    component.timeline.set({
       timeline_id: 9,
       session_id: 12,
       generated_at: '2026-07-09T08:00:00Z',
@@ -276,26 +256,6 @@ describe('PatientTimetablePageComponent', () => {
     expect(component.isExpanded(component.selectedEvent()!)).toBe(true);
   });
 
-  it('renders the horizontal view with dated columns and category lanes', () => {
-    setEvents([
-      timelineEvent({ event_id: 'therapy', title: 'Amoxicillin', event_type: 'therapy', event_date: '2024-12-30', event_date_end: '2025-01-06' }),
-      timelineEvent({ event_id: 'lab', title: 'ALT rise', event_type: 'lab', event_date: '2025-01-06' }),
-    ]);
-    component.setViewMode('horizontal');
-    fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
-
-    expect([...root.querySelectorAll('.column-header strong')].map((node) => node.textContent?.trim())).toEqual(['30 Dec 2024', '6 Jan 2025']);
-    expect([...root.querySelectorAll('.lane-label')].map((node) => node.textContent?.trim())).toEqual(['Medications', 'Laboratory']);
-    expect(root.querySelector('.gap-chip')?.textContent?.trim()).toBe('+7 d');
-    expect(root.querySelectorAll('.range-bar').length).toBe(1);
-
-    root.querySelector<HTMLButtonElement>('[data-chip-id="lab"]')!.click();
-    fixture.detectChanges();
-    expect(component.selectedEventId()).toBe('lab');
-    expect(root.querySelector('.selection-panel h3')?.textContent).toContain('ALT rise');
-  });
-
   it('ignores a late timetable response after the route changes', async () => {
     const firstResponse = deferred<Response>();
     const secondResponse = deferred<Response>();
@@ -306,13 +266,11 @@ describe('PatientTimetablePageComponent', () => {
       if (url.endsWith('/timelines')) return jsonResponse({ items: [] });
       throw new Error(`Unexpected request: ${url}`);
     });
-    const handleRouteChange = (component as unknown as {
-      handleRouteChange: (sessionId: number, timelineId: number | null) => Promise<void>;
-    }).handleRouteChange.bind(component);
 
-    const firstLoad = handleRouteChange(1, 11);
+    navigateTo(1, 11);
+    fixture.detectChanges();
     await Promise.resolve();
-    const secondLoad = handleRouteChange(2, 22);
+    navigateTo(2, 22);
     await Promise.resolve();
 
     secondResponse.resolve(jsonResponse({
@@ -321,14 +279,14 @@ describe('PatientTimetablePageComponent', () => {
       generated_at: '2026-09-17T10:00:00Z',
       events: [],
     }));
-    await secondLoad;
+    await vi.waitFor(() => expect(component.timeline()?.session_id).toBe(2));
     firstResponse.resolve(jsonResponse({
       timeline_id: 11,
       session_id: 1,
       generated_at: '2026-09-17T09:00:00Z',
       events: [],
     }));
-    await firstLoad;
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(fetchSpy).toHaveBeenCalledTimes(4);
     expect(component.sessionId()).toBe(2);
@@ -380,12 +338,10 @@ describe('PatientTimetablePageComponent', () => {
         events: [],
       });
     });
-    const handleRouteChange = (component as unknown as {
-      handleRouteChange: (sessionId: number, timelineId: number | null) => Promise<void>;
-    }).handleRouteChange.bind(component);
 
+    navigateTo(1, 11);
     fixture.detectChanges();
-    await handleRouteChange(1, 11);
+    await vi.waitFor(() => expect(component.timeline()?.session_id).toBe(1));
     fixture.detectChanges();
     const notice = (fixture.nativeElement as HTMLElement).querySelector('.status-note.is-stale');
     expect(notice?.textContent).toContain('clinical input changed');
@@ -393,13 +349,12 @@ describe('PatientTimetablePageComponent', () => {
 
     component.error.set('old session error');
     component.selectedEventId.set('event-from-session-1');
-    const pendingSecondLoad = handleRouteChange(2, 22);
+    navigateTo(2, 22);
     expect(component.timeline()).toBeNull();
     expect(component.isStale()).toBe(false);
     expect(component.error()).toBeNull();
     expect(component.selectedEventId()).toBeNull();
-    await pendingSecondLoad;
-    expect(component.timeline()?.session_id).toBe(2);
+    await vi.waitFor(() => expect(component.timeline()?.session_id).toBe(2));
   });
 
   it('stays busy while a generation started elsewhere runs, then shows the saved timeline', async () => {

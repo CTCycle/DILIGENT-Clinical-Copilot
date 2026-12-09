@@ -10,25 +10,8 @@ import { ClinicalSessionDetail, InspectionSessionTimelinePreview } from '../../.
 import { JobMonitorService } from '../../../core/services/job-monitor.service';
 import { AgentsStateService } from '../../../core/state/agents-state.service';
 import { makeAgent, makeAgentConfig } from '../../../core/testing/agent-fixtures';
+import { deferred, jsonResponse } from '../../../core/testing/clinical-session-fixtures';
 import { ClinicalSessionTimelineWorkspaceComponent } from './clinical-session-timeline-workspace.component';
-
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-};
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((next) => { resolve = next; });
-  return { promise, resolve };
-}
-
-function jsonResponse(value: unknown): Response {
-  return new Response(JSON.stringify(value), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 function session(sessionId: number): ClinicalSessionDetail {
   return {
@@ -166,20 +149,15 @@ describe('ClinicalSessionTimelineWorkspaceComponent', () => {
       throw new Error(`Unexpected request: ${url}`);
     });
 
-    component.session = session(1);
-    (component as unknown as { timelineLoadGeneration: number }).timelineLoadGeneration = 1;
-    const firstLoad = component.loadTimelineHistory(1, 1);
+    openSession(session(1));
     await Promise.resolve();
-
-    component.session = session(2);
-    (component as unknown as { timelineLoadGeneration: number }).timelineLoadGeneration = 2;
-    const secondLoad = component.loadTimelineHistory(2, 2);
+    openSession(session(2));
     await Promise.resolve();
 
     secondResponse.resolve(jsonResponse({ items: [preview(2, 22)] }));
-    await secondLoad;
+    await vi.waitFor(() => expect(component.timelinePreviews().map((item) => item.timeline_id)).toEqual([22]));
     firstResponse.resolve(jsonResponse({ items: [preview(1, 11)] }));
-    await firstLoad;
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(fetchSpy).toHaveBeenCalledTimes(2);
     expect(component.timelinePreviews().map((item) => item.timeline_id)).toEqual([22]);

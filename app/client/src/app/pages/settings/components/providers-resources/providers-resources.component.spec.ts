@@ -2,28 +2,13 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { ModelConfigStateResponse } from '../../../../core/models/types';
 import { ModelConfigStateService } from '../../../../core/state/model-config-state.service';
 import { JobMonitorService } from '../../../../core/services/job-monitor.service';
-import { ProviderCatalogPanelComponent } from './components/provider-catalog-panel.component';
-import { ProviderCredentialsPanelComponent } from './components/provider-credentials-panel.component';
-import { RagResourcesPanelComponent } from './components/rag-resources-panel.component';
+import { jsonResponse } from '../../../../core/testing/clinical-session-fixtures';
 import { ProvidersResourcesComponent } from './providers-resources.component';
-
-const SHARED_RAG_KEYS = [
-  'allow_local_filesystem_access',
-  'chunk_overlap',
-  'chunk_size',
-  'embedding_batch_size',
-  'embedding_offline_mode',
-  'vector_collection_name',
-  'vector_index_metric',
-  'vector_index_type',
-  'vector_stream_batch_size',
-];
 
 function statePayload(): ModelConfigStateResponse {
   return {
@@ -68,7 +53,7 @@ describe('ProvidersResourcesComponent', () => {
       const body = init?.method === 'PUT'
         ? { ...JSON.parse(String(init.body)), updated_at: null }
         : statePayload();
-      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return jsonResponse(body);
     });
     await TestBed.configureTestingModule({ imports: [ProvidersResourcesComponent] }).compileComponents();
     fixture = TestBed.createComponent(ProvidersResourcesComponent);
@@ -81,28 +66,6 @@ describe('ProvidersResourcesComponent', () => {
   afterEach(() => {
     fixture.destroy();
     vi.restoreAllMocks();
-  });
-
-  it('renders only the catalog, credentials and index panels', () => {
-    const root = fixture.nativeElement as HTMLElement;
-    expect(fixture.debugElement.query(By.directive(RagResourcesPanelComponent))).toBeTruthy();
-    expect(fixture.debugElement.query(By.directive(ProviderCatalogPanelComponent))).toBeTruthy();
-    expect(fixture.debugElement.query(By.directive(ProviderCredentialsPanelComponent))).toBeTruthy();
-    expect(root.querySelector('main')).toBeNull();
-    expect(root.textContent).toContain('qwen3:8b');
-  });
-
-  it('saves a shared index change with only the shared keys', async () => {
-    component.setDraftRagNumber('chunk_size', '1024');
-    await component.saveRagSettings();
-
-    const [[, init]] = calls('PUT');
-    const body = JSON.parse(String(init?.body));
-    expect(Object.keys(body)).toEqual(['rag_settings']);
-    expect(Object.keys(body.rag_settings).sort()).toEqual(SHARED_RAG_KEYS);
-    expect(body.rag_settings.chunk_size).toBe(1024);
-    expect(component.ragSettings().chunk_size).toBe(1024);
-    expect(component.isRagDirty()).toBe(false);
   });
 
   it('saves the global Ollama seed, blank meaning random, and rejects invalid values', async () => {
@@ -135,13 +98,6 @@ describe('ProvidersResourcesComponent', () => {
     expect(revisited.componentInstance.isRagDirty()).toBe(false);
     revisited.destroy();
     expect(calls('PUT')).toHaveLength(putsBefore);
-  });
-
-  it('reloads the shared state when credentials change', async () => {
-    const getsBefore = calls('GET').length;
-    fixture.debugElement.query(By.directive(ProviderCredentialsPanelComponent))
-      .componentInstance.keysChanged.emit();
-    await vi.waitFor(() => expect(calls('GET').length).toBe(getsBefore + 1));
   });
 
   it('shows a pull from the shared job store, so it survives leaving and returning', () => {

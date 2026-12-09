@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppStateService, resolvePageIdFromPath, resolvePathFromPage } from './app-state.service';
 import { ModelConfigStateResponse } from '../models/types';
+import { jsonResponse } from '../testing/clinical-session-fixtures';
 import { ModelConfigStateService } from './model-config-state.service';
 
 describe('AppStateService', () => {
@@ -84,13 +85,6 @@ function modelConfigPayload(): ModelConfigStateResponse {
     },
     updated_at: null,
   };
-}
-
-function jsonResponse(payload: unknown, status = 200): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
 }
 
 describe('ModelConfigStateService', () => {

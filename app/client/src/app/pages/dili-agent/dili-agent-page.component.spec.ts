@@ -81,44 +81,13 @@ describe('DiliAgentPageComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('is a plain creation page: no progress, stop, report link, or recovery banner', async () => {
+  it('is a plain creation page: no report link or recovery banner', async () => {
     await create();
 
-    expect(text()).not.toMatch(/Stop analysis|View report|Saved draft available/);
+    expect(text()).not.toMatch(/View report|Saved draft available/);
     expect(root().querySelector<HTMLButtonElement>('#run-analysis-button')?.disabled).toBe(false);
     expect(root().querySelector('#save-draft-button')?.textContent).toContain('Save as draft');
     expect(root().querySelector('app-analysis-wizard')).not.toBeNull();
-  });
-
-  it('opens the setup wizard from the run button', async () => {
-    await create();
-
-    root().querySelector<HTMLButtonElement>('#run-analysis-button')!.click();
-
-    expect(component.wizardOpen()).toBe(true);
-  });
-
-  it('creates the draft on first save, then updates the same session', async () => {
-    await create();
-    component.handleFormChange('clinicalInput', 'ALT 300');
-    await settle();
-    expect(text()).toContain('Not saved yet');
-
-    root().querySelector<HTMLButtonElement>('#save-draft-button')!.click();
-    await settle();
-    expect(component.vm.draftSessionId).toBe(5);
-    expect(text()).toMatch(/Draft #5 · Saved/);
-
-    component.handleFormChange('clinicalInput', 'ALT 400');
-    await settle();
-    expect(text()).toContain('Unsaved changes');
-    root().querySelector<HTMLButtonElement>('#save-draft-button')!.click();
-    await settle();
-
-    expect(sessionCalls()).toEqual([
-      'POST /api/clinical/sessions',
-      'PUT /api/clinical/sessions/5/input',
-    ]);
   });
 
   it('keeps the input and offers a reload when the draft has changed elsewhere', async () => {

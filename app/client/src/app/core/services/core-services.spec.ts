@@ -94,34 +94,25 @@ describe('DesktopDialogService', () => {
     expect(tauriInvoke).not.toHaveBeenCalled();
   });
 
-  it('returns a selected directory and forwards the picker title', async () => {
+  it.each([
+    {
+      name: 'returns a selected directory and forwards the picker title',
+      picked: 'C:\\Clinical Documents\\RAG',
+      expected: 'C:\\Clinical Documents\\RAG',
+      title: 'Select RAG documents folder',
+    },
+    { name: 'normalizes a single-item selection array', picked: ['C:\\RAG Docs'], expected: 'C:\\RAG Docs' },
+    { name: 'preserves cancellation as null', picked: null, expected: null },
+  ])('$name', async ({ picked, expected, title }) => {
     vi.spyOn(service, 'isTauriSurface').mockReturnValue(true);
-    tauriInvoke.mockResolvedValue('C:\\Clinical Documents\\RAG');
+    tauriInvoke.mockResolvedValue(picked);
 
-    await expect(service.openDirectory('Select RAG documents folder')).resolves.toBe(
-      'C:\\Clinical Documents\\RAG',
-    );
-    expect(tauriInvoke).toHaveBeenCalledWith('plugin:dialog|open', {
-      options: {
-        directory: true,
-        multiple: false,
-        title: 'Select RAG documents folder',
-      },
-    }, undefined);
-  });
-
-  it('normalizes a single-item selection array', async () => {
-    vi.spyOn(service, 'isTauriSurface').mockReturnValue(true);
-    tauriInvoke.mockResolvedValue(['C:\\RAG Docs']);
-
-    await expect(service.openDirectory()).resolves.toBe('C:\\RAG Docs');
-  });
-
-  it('preserves cancellation as null', async () => {
-    vi.spyOn(service, 'isTauriSurface').mockReturnValue(true);
-    tauriInvoke.mockResolvedValue(null);
-
-    await expect(service.openDirectory()).resolves.toBeNull();
+    await expect(service.openDirectory(title)).resolves.toBe(expected);
+    if (title) {
+      expect(tauriInvoke).toHaveBeenCalledWith('plugin:dialog|open', {
+        options: { directory: true, multiple: false, title },
+      }, undefined);
+    }
   });
 });
 

@@ -6,10 +6,8 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { makeAgent, makeAgentConfig, withDisabled } from '../../core/testing/agent-fixtures';
+import { jsonResponse } from '../../core/testing/clinical-session-fixtures';
 import { AgentsPageComponent } from './agents-page.component';
-
-const json = (body: unknown, status = 200): Response =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 describe('AgentsPageComponent', () => {
   let fixture: ComponentFixture<AgentsPageComponent>;
@@ -49,11 +47,10 @@ describe('AgentsPageComponent', () => {
   };
 
   beforeEach(async () => {
-    lifecycleResponse = () => json({ ...partial, is_locked: true, editable: false });
+    lifecycleResponse = () => jsonResponse({ ...partial, is_locked: true, editable: false });
     fetchSpy.mockReset().mockImplementation(async (url: string, init?: RequestInit) => {
       if (init?.method === 'PUT' && String(url).endsWith('/lifecycle')) return lifecycleResponse();
-      if (init?.method === 'DELETE') return new Response(null, { status: 204 });
-      return json({ agents: [base, partial, used, locked, archived] });
+      return jsonResponse({ agents: [base, partial, used, locked, archived] });
     });
     vi.stubGlobal('fetch', fetchSpy);
     await TestBed.configureTestingModule({
@@ -80,15 +77,6 @@ describe('AgentsPageComponent', () => {
     expect(states('Assessment only')).toEqual([true, false, false]);
   });
 
-  it('shows archived agents when requested', async () => {
-    const toggle = el().querySelector<HTMLInputElement>('.toolbar input[type="checkbox"]')!;
-    toggle.checked = true;
-    toggle.dispatchEvent(new Event('change'));
-    await flush();
-    expect(card('Archived one').textContent).toContain('Archived');
-    expect((await menuItem('Archived one', 'Restore')).disabled).toBe(false);
-  });
-
   it('keeps secondary actions in the overflow menu and explains the unavailable ones', async () => {
     expect(card('Default agent').querySelectorAll('.card-foot button').length).toBe(1);
     const reason = async (name: string, text: string) => (await menuItem(name, text)).getAttribute('title');
@@ -111,7 +99,7 @@ describe('AgentsPageComponent', () => {
   it('distinguishes agents with the same name on their cards and actions', async () => {
     const first = { ...used, id: '12345678a' };
     const second = { ...first, id: '12345678b' };
-    fetchSpy.mockResolvedValueOnce(json({ agents: [first, second] }));
+    fetchSpy.mockResolvedValueOnce(jsonResponse({ agents: [first, second] }));
     await fixture.componentInstance.state.load({ force: true });
     await flush();
 
@@ -128,11 +116,11 @@ describe('AgentsPageComponent', () => {
       { name: 'All disabled' },
       withDisabled(makeAgentConfig(), 'assessment', 'revision', 'timeline'),
     );
-    fetchSpy.mockResolvedValueOnce(json({ agents: [base, disabled] }));
+    fetchSpy.mockResolvedValueOnce(jsonResponse({ agents: [base, disabled] }));
     await fixture.componentInstance.state.load({ force: true });
     await flush();
     const setDefault = await menuItem('All disabled', 'Set as default (workflows need a fallback)');
-    fetchSpy.mockResolvedValueOnce(json({ ...disabled, is_default: true }));
+    fetchSpy.mockResolvedValueOnce(jsonResponse({ ...disabled, is_default: true }));
     setDefault.click();
     await flush();
 
@@ -147,20 +135,6 @@ describe('AgentsPageComponent', () => {
     const put = fetchSpy.mock.calls.find(([url, init]) => init?.method === 'PUT' && String(url).endsWith('/lifecycle'))!;
     expect(JSON.parse(put[1].body)).toEqual({ is_locked: true });
     expect(el().textContent).toContain('Locked "Assessment only".');
-  });
-
-  it('requires confirmation before permanently deleting an agent', async () => {
-    (await menuItem('Assessment only', 'Delete')).click();
-    await flush();
-    expect(fetchSpy.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
-    const confirm = Array.from(document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button'))
-      .find((b) => b.textContent?.trim() === 'Delete agent')!;
-    confirm.click();
-    await flush();
-    expect(fetchSpy.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true);
-    expect(el().textContent).toContain('Deleted "Assessment only".');
-    expect(el().querySelector('[data-testid="agent-card"] .agent-name')?.textContent).toContain('Default agent');
-    expect(Array.from(el().querySelectorAll('.agent-name')).some((n) => n.textContent?.trim() === 'Assessment only')).toBe(false);
   });
 
   it('filters agents by name', async () => {

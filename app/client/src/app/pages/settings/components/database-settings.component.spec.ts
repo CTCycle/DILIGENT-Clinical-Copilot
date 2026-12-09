@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DatabaseConfigurationState } from '../../../core/models/database-settings';
 import { UnsavedChangesService } from '../../../core/services/unsaved-changes.service';
+import { jsonResponse } from '../../../core/testing/clinical-session-fixtures';
 import { DatabaseSettingsComponent } from './database-settings.component';
 
 const STATE: DatabaseConfigurationState = {
@@ -29,10 +30,6 @@ const STATE: DatabaseConfigurationState = {
   runtime_switching: true,
 };
 
-function json(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
-}
-
 describe('DatabaseSettingsComponent', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -41,7 +38,7 @@ describe('DatabaseSettingsComponent', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => (
       String(url).endsWith('/test')
         ? new Promise<Response>((resolve) => { testResponse.resolve = resolve; })
-        : json(STATE)
+        : jsonResponse(STATE)
     ));
     await TestBed.configureTestingModule({ imports: [DatabaseSettingsComponent] }).compileComponents();
     const fixture = TestBed.createComponent(DatabaseSettingsComponent);
@@ -65,7 +62,7 @@ describe('DatabaseSettingsComponent', () => {
     await Promise.resolve();
 
     component.patchConfiguration({ sqlite_path: 'b.db' });
-    testResponse.resolve!(json({ reachable: true, schema_ready: true, message: 'ok' }));
+    testResponse.resolve!(jsonResponse({ reachable: true, schema_ready: true, message: 'ok' }));
     await testing;
 
     expect(component.testResult()).toBeNull();

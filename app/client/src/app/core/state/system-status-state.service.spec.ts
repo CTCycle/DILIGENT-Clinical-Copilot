@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SystemStatusResponse } from '../services/system-status-api';
+import { jsonResponse } from '../testing/clinical-session-fixtures';
 import { SYSTEM_STATUS_POLL_INTERVAL_MS, SystemStatusStateService } from './system-status-state.service';
 
 const STATUS: SystemStatusResponse = {
@@ -28,12 +29,7 @@ describe('SystemStatusStateService', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     setHidden(false);
-    fetchSpy.mockReset().mockImplementation(async () =>
-      new Response(JSON.stringify(STATUS), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
+    fetchSpy.mockReset().mockImplementation(async () => jsonResponse(STATUS));
     vi.stubGlobal('fetch', fetchSpy);
     service = TestBed.inject(SystemStatusStateService);
   });

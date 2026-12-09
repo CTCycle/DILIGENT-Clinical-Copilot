@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InspectionSessionItem } from '../../core/models/inspection-types';
+import { jsonResponse } from '../../core/testing/clinical-session-fixtures';
 import { ClinicalSessionsStore } from './clinical-sessions-store';
 
 function item(id: number, overrides: Partial<InspectionSessionItem> = {}): InspectionSessionItem {
@@ -29,10 +30,7 @@ function item(id: number, overrides: Partial<InspectionSessionItem> = {}): Inspe
 }
 
 function page(items: InspectionSessionItem[], total: number): Response {
-  return new Response(JSON.stringify({ items, total, offset: 0, limit: 100 }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  return jsonResponse({ items, total, offset: 0, limit: 100 });
 }
 
 describe('ClinicalSessionsStore', () => {

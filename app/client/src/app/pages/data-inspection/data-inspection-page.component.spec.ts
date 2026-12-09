@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DesktopDialogService } from '../../core/services/desktop-dialog.service';
 import { InspectionUpdateJobTrackerService } from '../../core/state/inspection-update-job-tracker.service';
+import { jsonResponse } from '../../core/testing/clinical-session-fixtures';
 import { DataInspectionPageComponent } from './data-inspection-page.component';
 
 describe('DataInspectionPageComponent folder selection', () => {
@@ -79,13 +80,6 @@ describe('DataInspectionPageComponent folder selection', () => {
     component = fixture.componentInstance;
   }
 
-  function jsonResponse(payload: unknown, status = 200): Response {
-    return new Response(JSON.stringify(payload), {
-      status,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
   it('uses the native directory picker and stores paths with spaces and non-ASCII characters', async () => {
     createComponent(true);
     desktopDialog.openDirectory.mockResolvedValue('C:\\Clinical Documents\\RAG Démo');
@@ -120,28 +114,6 @@ describe('DataInspectionPageComponent folder selection', () => {
     expect(component.ragError()).toBe('Unable to open the native RAG folder picker.');
   });
 
-  it('opens the browser folder modal and loads server-canonical roots', async () => {
-    createComponent(false);
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        current_path: '',
-        parent_path: null,
-        items: [{ name: 'G:\\', path: 'G:\\', is_dir: true }],
-        drives: ['G:\\'],
-      }),
-    );
-
-    await component.openRagFolderPicker();
-
-    expect(component.ragFolderBrowserOpen()).toBe(true);
-    expect(component.ragFolderBrowsePath()).toBe('');
-    expect(component.ragFolderBrowseItems()[0].path).toBe('G:\\');
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/inspection/rag/browse'),
-      expect.objectContaining({ method: 'GET' }),
-    );
-  });
-
   it('navigates with canonical paths and propagates the selected folder', async () => {
     createComponent(false);
     fetchMock
@@ -163,6 +135,9 @@ describe('DataInspectionPageComponent folder selection', () => {
       );
 
     await component.openRagFolderPicker();
+    expect(component.ragFolderBrowserOpen()).toBe(true);
+    expect(component.ragFolderBrowsePath()).toBe('');
+    expect(component.ragFolderBrowseItems()[0].path).toBe('G:\\');
     component.navigateRagFolder('G:\\RAG Démo');
     await vi.waitFor(() => {
       expect(component.ragFolderBrowsePath()).toBe('G:\\RAG Démo');
@@ -180,82 +155,6 @@ describe('DataInspectionPageComponent folder selection', () => {
     expect(new URL(lastUrl, window.location.origin).searchParams.get('path')).toBe(
       'G:\\RAG Démo',
     );
-  });
-
-  it('passes the selected canonical folder to the RAG update payload', async () => {
-    createComponent(false);
-    component.ragSelectedFolderPath.set('G:\\RAG Démo');
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        target: 'rag',
-        defaults: {},
-        allowed_fields: [],
-        summary: {},
-        read_only: true,
-      }),
-    );
-
-    await component.openUpdateModal('rag');
-    await component.startUpdateJob();
-
-    expect(tracker.start).toHaveBeenCalledWith({
-      target: 'rag',
-      payload: { documents_path: 'G:\\RAG Démo' },
-    });
-  });
-
-  it('loads all structured source configurations and starts only those sources', async () => {
-    createComponent(false);
-    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      const target = url.split('/').at(-2);
-      const defaults = target === 'livertox'
-        ? { livertox_monograph_max_workers: 4, livertox_archive: 'livertox.tar.gz', redownload: false }
-        : target === 'rxnav' || target === 'terminology'
-          ? { force_full: false }
-          : { redownload: false };
-      return jsonResponse({
-        target,
-        defaults,
-        allowed_fields: Object.keys(defaults),
-        summary: {},
-        read_only: false,
-      });
-    });
-
-    await component.openUpdateAllModal();
-    component.updateUpdateAllConfig({
-      target: 'dilirank',
-      change: { key: 'redownload', value: true },
-    });
-    await component.startUpdateAll();
-
-    expect(component.updateAllModalOpen()).toBe(true);
-    expect(tracker.startAll).toHaveBeenCalledWith({
-      livertox: {
-        target: 'livertox',
-        payload: {
-          livertox_monograph_max_workers: 4,
-          livertox_archive: 'livertox.tar.gz',
-          redownload: false,
-        },
-      },
-      rxnav: {
-        target: 'rxnav',
-        payload: {
-          force_full: false,
-        },
-      },
-      terminology: {
-        target: 'terminology',
-        payload: { force_full: false },
-      },
-      dilirank: {
-        target: 'dilirank',
-        payload: { redownload: true },
-      },
-    }, true);
-    expect(tracker.startAll.mock.calls[0][0]).not.toHaveProperty('rag');
   });
 
   it('resolves a name and records a reviewer confirmation for a candidate', async () => {

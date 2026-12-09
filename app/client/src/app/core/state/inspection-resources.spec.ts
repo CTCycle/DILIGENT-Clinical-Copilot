@@ -3,14 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { deferred } from '../testing/clinical-session-fixtures';
 import { InspectionDetailResource } from './inspection-detail-resource';
 import { InspectionPagedResource, InspectionPagedResponse } from './inspection-paged-resource';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((next) => { resolve = next; });
-  return { promise, resolve };
-}
 
 describe('InspectionDetailResource', () => {
   it('does not reopen after it was closed while the request was still running', async () => {

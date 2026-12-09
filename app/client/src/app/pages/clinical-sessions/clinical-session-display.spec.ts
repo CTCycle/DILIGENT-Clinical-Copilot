@@ -152,164 +152,129 @@ describe('clinical-session-preview', () => {
 });
 
 describe('clinical-session-revision-display', () => {
-  it('turns issue-scan and task records into readable workflow metadata', () => {
-    const step: RevisionPipelineStep = {
-      step_name: 'revision_agent_task_4',
-      step_index: 2,
-      step_count: 4,
-      attempt_number: 2,
-      status: 'completed',
-      retry_count: 1,
-      output_summary: { tool_call_count: 3 },
-      pipeline_run_id: 'run-1',
-      input_hash: null,
-      output_hash: null,
-      input_summary: null,
-      output_payload: null,
-      schema_name: null,
-      schema_version: null,
-      prompt_version: null,
-      parser_version: null,
-      model_provider: null,
-      model_name: null,
-      token_usage: null,
-      latency_ms: null,
-      error: null,
-      started_at: null,
-      completed_at: null,
-      superseded_at: null,
-      created_at: '2026-09-01T08:00:00Z',
-      updated_at: '2026-09-01T08:00:00Z',
-    };
-
-    expect(formatRevisionStepLabel(step)).toBe('Revision task 4');
-    expect(formatRevisionStepMeta(step)).toBe('Step 2 of 4 · Attempt 2 · 1 retry');
-    expect(formatRevisionStepSummary(step)).toBe('3 tool calls');
-    expect(formatRevisionStatusLabel(step.status)).toBe('Completed');
-    expect(revisionStatusTone(step.status)).toBe('success');
+  const step = (overrides: Partial<RevisionPipelineStep>): RevisionPipelineStep => ({
+    step_name: 'custom_revision_checkpoint',
+    step_index: 1,
+    step_count: 1,
+    attempt_number: 1,
+    status: 'recorded',
+    retry_count: 0,
+    output_summary: null,
+    pipeline_run_id: 'run-1',
+    input_hash: null,
+    output_hash: null,
+    input_summary: null,
+    output_payload: null,
+    schema_name: null,
+    schema_version: null,
+    prompt_version: null,
+    parser_version: null,
+    model_provider: null,
+    model_name: null,
+    token_usage: null,
+    latency_ms: null,
+    error: null,
+    started_at: null,
+    completed_at: null,
+    superseded_at: null,
+    created_at: '2026-09-01T08:00:00Z',
+    updated_at: '2026-09-01T08:00:00Z',
+    ...overrides,
+  });
+  const artifact = (overrides: Partial<RevisionArtifact>): RevisionArtifact => ({
+    artifact_key: null,
+    artifact_kind: null,
+    status: null,
+    entity_type: null,
+    entity_name: null,
+    schema_version: null,
+    payload: null,
+    revision_version_id: 1,
+    pipeline_run_id: 'run-1',
+    created_at: '2026-09-01T08:00:00Z',
+    updated_at: '2026-09-01T08:00:00Z',
+    ...overrides,
   });
 
-  it('gives persisted artifacts a useful label, purpose, and compact metadata', () => {
-    const artifact: RevisionArtifact = {
-      artifact_key: 'revision_agent_draft_report',
-      artifact_kind: 'pipeline_artifact',
-      status: 'requires_human_review',
-      schema_version: '1',
-      entity_type: null,
-      entity_name: null,
-      payload: null,
-      revision_version_id: 1,
-      pipeline_run_id: 'run-1',
-      created_at: '2026-09-01T08:00:00Z',
-      updated_at: '2026-09-01T08:00:00Z',
-    };
-
-    expect(formatRevisionArtifactLabel(artifact)).toBe('Generated draft');
-    expect(formatRevisionArtifactPurpose(artifact)).toBe('Proposed report retained for human review.');
-    expect(formatRevisionArtifactMeta(artifact)).toBe('Pipeline Artifact · Schema 1');
-    expect(formatRevisionStatusLabel(artifact.status)).toBe('Human review required');
-    expect(revisionStatusTone(artifact.status)).toBe('warning');
+  it.each([
+    {
+      name: 'turns task records into readable workflow metadata',
+      record: step({
+        step_name: 'revision_agent_task_4',
+        step_index: 2,
+        step_count: 4,
+        attempt_number: 2,
+        status: 'completed',
+        retry_count: 1,
+        output_summary: { tool_call_count: 3 },
+      }),
+      label: 'Revision task 4',
+      meta: 'Step 2 of 4 · Attempt 2 · 1 retry',
+      summary: '3 tool calls',
+      statusLabel: 'Completed',
+      tone: 'success',
+    },
+    {
+      name: 'labels bounded repair stages explicitly',
+      record: step({ step_name: 'revision_agent_editor', step_index: 4, step_count: 6, attempt_number: 2, status: 'completed' }),
+      label: 'Report editor',
+    },
+    {
+      name: 'preserves a safe fallback label for unknown steps',
+      record: step({}),
+      label: 'Custom Revision Checkpoint',
+      summary: null,
+    },
+  ])('step: $name', ({ record, label, meta, summary, statusLabel, tone }) => {
+    expect(formatRevisionStepLabel(record)).toBe(label);
+    if (meta) expect(formatRevisionStepMeta(record)).toBe(meta);
+    if (summary !== undefined) expect(formatRevisionStepSummary(record)).toBe(summary);
+    if (statusLabel) expect(formatRevisionStatusLabel(record.status)).toBe(statusLabel);
+    if (tone) expect(revisionStatusTone(record.status)).toBe(tone);
   });
 
-  it('labels bounded repair stages and artifacts explicitly', () => {
-    const editorStep: RevisionPipelineStep = {
-      step_name: 'revision_agent_editor',
-      step_index: 4,
-      step_count: 6,
-      attempt_number: 2,
-      status: 'completed',
-      retry_count: 0,
-      output_summary: null,
-      pipeline_run_id: 'run-1',
-      input_hash: null,
-      output_hash: null,
-      input_summary: null,
-      output_payload: null,
-      schema_name: null,
-      schema_version: null,
-      prompt_version: null,
-      parser_version: null,
-      model_provider: null,
-      model_name: null,
-      token_usage: null,
-      latency_ms: null,
-      error: null,
-      started_at: null,
-      completed_at: null,
-      superseded_at: null,
-      created_at: '2026-09-01T08:00:00Z',
-      updated_at: '2026-09-01T08:00:00Z',
-    };
-    const repairArtifact: RevisionArtifact = {
-      artifact_key: 'revision_agent_draft_report_repair',
-      artifact_kind: 'pipeline_artifact',
-      status: 'pending_qa',
-      entity_type: null,
-      entity_name: null,
-      schema_version: null,
-      payload: null,
-      revision_version_id: 1,
-      pipeline_run_id: 'run-1',
-      created_at: '2026-09-01T08:00:00Z',
-      updated_at: '2026-09-01T08:00:00Z',
-    };
-
-    expect(formatRevisionStepLabel(editorStep)).toBe('Report editor');
-    expect(formatRevisionArtifactLabel(repairArtifact)).toBe('Repair draft');
-    expect(formatRevisionArtifactPurpose(repairArtifact)).toContain('repair candidate');
-    expect(formatRevisionStatusLabel(repairArtifact.status)).toBe('Pending QA');
-    expect(revisionStatusTone(repairArtifact.status)).toBe('warning');
-  });
-
-  it('preserves safe fallbacks when records have unknown or missing labels', () => {
-    const step: RevisionPipelineStep = {
-      step_name: 'custom_revision_checkpoint',
-      step_index: 1,
-      step_count: 1,
-      attempt_number: 1,
-      status: 'recorded',
-      retry_count: 0,
-      output_summary: null,
-      pipeline_run_id: 'run-1',
-      input_hash: null,
-      output_hash: null,
-      input_summary: null,
-      output_payload: null,
-      schema_name: null,
-      schema_version: null,
-      prompt_version: null,
-      parser_version: null,
-      model_provider: null,
-      model_name: null,
-      token_usage: null,
-      latency_ms: null,
-      error: null,
-      started_at: null,
-      completed_at: null,
-      superseded_at: null,
-      created_at: '2026-09-01T08:00:00Z',
-      updated_at: '2026-09-01T08:00:00Z',
-    };
-    const artifact: RevisionArtifact = {
-      artifact_key: null,
-      artifact_kind: null,
-      status: null,
-      entity_type: null,
-      entity_name: null,
-      schema_version: null,
-      payload: null,
-      revision_version_id: 1,
-      pipeline_run_id: 'run-1',
-      created_at: '2026-09-01T08:00:00Z',
-      updated_at: '2026-09-01T08:00:00Z',
-    };
-
-    expect(formatRevisionStepLabel(step)).toBe('Custom Revision Checkpoint');
-    expect(formatRevisionStepSummary(step)).toBeNull();
-    expect(formatRevisionArtifactLabel(artifact)).toBe('Artifact');
-    expect(formatRevisionArtifactPurpose(artifact)).toBe('Persisted output retained from the revision run.');
-    expect(formatRevisionStatusLabel(artifact.status)).toBe('Recorded');
-    expect(revisionStatusTone(artifact.status)).toBe('neutral');
+  it.each([
+    {
+      name: 'gives persisted artifacts a useful label, purpose, and compact metadata',
+      record: artifact({
+        artifact_key: 'revision_agent_draft_report',
+        artifact_kind: 'pipeline_artifact',
+        status: 'requires_human_review',
+        schema_version: '1',
+      }),
+      label: 'Generated draft',
+      purpose: 'Proposed report retained for human review.',
+      meta: 'Pipeline Artifact · Schema 1',
+      statusLabel: 'Human review required',
+      tone: 'warning',
+    },
+    {
+      name: 'labels repair artifacts explicitly',
+      record: artifact({
+        artifact_key: 'revision_agent_draft_report_repair',
+        artifact_kind: 'pipeline_artifact',
+        status: 'pending_qa',
+      }),
+      label: 'Repair draft',
+      purposeContains: 'repair candidate',
+      statusLabel: 'Pending QA',
+      tone: 'warning',
+    },
+    {
+      name: 'preserves safe fallbacks for unknown or missing labels',
+      record: artifact({}),
+      label: 'Artifact',
+      purpose: 'Persisted output retained from the revision run.',
+      statusLabel: 'Recorded',
+      tone: 'neutral',
+    },
+  ])('artifact: $name', ({ record, label, purpose, purposeContains, meta, statusLabel, tone }) => {
+    expect(formatRevisionArtifactLabel(record)).toBe(label);
+    if (purpose) expect(formatRevisionArtifactPurpose(record)).toBe(purpose);
+    if (purposeContains) expect(formatRevisionArtifactPurpose(record)).toContain(purposeContains);
+    if (meta) expect(formatRevisionArtifactMeta(record)).toBe(meta);
+    expect(formatRevisionStatusLabel(record.status)).toBe(statusLabel);
+    expect(revisionStatusTone(record.status)).toBe(tone);
   });
 });
 

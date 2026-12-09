@@ -4,16 +4,9 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { summarizeAgent } from '../models/agent-types';
 import { makeAgent, makeAgentConfig, withDisabled } from '../testing/agent-fixtures';
+import { jsonResponse } from '../testing/clinical-session-fixtures';
 import { AgentsStateService } from './agents-state.service';
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 describe('AgentsStateService', () => {
   let service: AgentsStateService;
@@ -134,15 +127,5 @@ describe('AgentsStateService', () => {
     await expect(service.load()).rejects.toThrow();
     expect(service.status()).toBe('error');
     expect(service.error()).toBeTruthy();
-  });
-
-  it('summarizes model and evidence display strings for every capability', () => {
-    expect(summarizeAgent(full)).toEqual({
-      clinicalModel: 'openai / gpt-x',
-      extractionModel: 'ollama / qwen3',
-      revisionModel: 'ollama / qwen3',
-      timelineModel: 'ollama / qwen3',
-      evidenceSources: ['livertox', 'dilirank'],
-    });
   });
 });

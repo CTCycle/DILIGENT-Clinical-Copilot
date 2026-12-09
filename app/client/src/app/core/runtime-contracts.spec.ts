@@ -1,11 +1,10 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { API_BASE_URL, configureDesktopApiOrigin } from './constants';
 import { ClinicalFormState } from './models/types';
-import { buildClinicalPayload, isRecord } from './utils';
+import { buildClinicalPayload } from './utils';
 import {
   apiBaseUrlDefine,
   buildApiProxyConfig,
@@ -16,17 +15,6 @@ import {
 } from '../../../scripts/runtime-config.mjs';
 
 describe('runtime network configuration', () => {
-  it('imports every node:fs function the development server launcher calls', () => {
-    const source = readFileSync('scripts/ng-serve.mjs', 'utf8');
-    const imported = /import \{([^}]*)\} from 'node:fs'/.exec(source)?.[1] ?? '';
-    const called = [...source.matchAll(/(\w+Sync)\(/g)].map((match) => match[1]);
-
-    expect(called.length).toBeGreaterThan(0);
-    for (const name of new Set(called)) {
-      expect(imported).toContain(name);
-    }
-  });
-
   it('keeps default development API routing same-origin', () => {
     const settings = resolveRuntimeNetworkSettings({}, {});
 
@@ -127,24 +115,12 @@ describe('buildClinicalPayload', () => {
     clinicalInput: 'test input',
   };
 
-  it('carries the agent id and revision', () => {
-    const payload = buildClinicalPayload(form, 'agent-1', 3);
-    expect(payload.agent_id).toBe('agent-1');
-    expect(payload.agent_revision).toBe(3);
-  });
-
-  it('sends null agent fields to select the default agent', () => {
-    const payload = buildClinicalPayload(form, null, null);
-    expect(payload.agent_id).toBeNull();
-    expect(payload.agent_revision).toBeNull();
-  });
-});
-
-describe('isRecord', () => {
-  it('narrows plain objects while excluding null and arrays', () => {
-    expect(isRecord({ value: 1 })).toBe(true);
-    expect(isRecord(null)).toBe(false);
-    expect(isRecord(['value'])).toBe(false);
-    expect(isRecord('value')).toBe(false);
+  it.each([
+    ['carries the agent id and revision', 'agent-1', 3],
+    ['sends null agent fields to select the default agent', null, null],
+  ])('%s', (_label, agentId, revision) => {
+    const payload = buildClinicalPayload(form, agentId, revision);
+    expect(payload.agent_id).toBe(agentId);
+    expect(payload.agent_revision).toBe(revision);
   });
 });

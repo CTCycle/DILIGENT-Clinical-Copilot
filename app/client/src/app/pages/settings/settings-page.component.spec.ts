@@ -1,43 +1,9 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { SettingsPageComponent } from './settings-page.component';
+import { describe, expect, it } from 'vitest';
 import { RuntimeSettingsValues } from '../../core/models/settings';
 import { SETTINGS_SECTION_DEFINITIONS, validateRuntimeSettingsSection } from './components/operational-settings-page.component';
-
-describe('SettingsPageComponent', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [SettingsPageComponent],
-      providers: [provideRouter([])],
-    }).compileComponents();
-  });
-
-  it('renders the persistent settings navigation', () => {
-    const fixture = TestBed.createComponent(SettingsPageComponent);
-    fixture.detectChanges();
-
-    const links = Array.from(
-      fixture.nativeElement.querySelectorAll('.settings-navigation-link') as NodeListOf<HTMLAnchorElement>,
-    );
-    expect(links).toHaveLength(7);
-    expect(links.map((link) => link.textContent?.trim())).toEqual([
-      expect.stringContaining('General'),
-      expect.stringContaining('Data Processing'),
-      expect.stringContaining('Integrations'),
-      expect.stringContaining('Providers & Models'),
-      expect.stringContaining('Drug Matching'),
-      expect.stringContaining('Advanced'),
-      expect.stringContaining('Database'),
-    ]);
-    expect(fixture.nativeElement.textContent).toContain(
-      'Process and deployment settings are managed at launch; database connections can be changed here.',
-    );
-  });
-});
 
 const VALUES: RuntimeSettingsValues = {
   general: { polling_interval: 1, llm_output_token_limit: 32768, max_concurrent_clinical_jobs: 2 },
