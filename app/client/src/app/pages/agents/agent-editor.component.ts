@@ -1,7 +1,7 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { LucideArrowLeft } from '@lucide/angular';
@@ -15,6 +15,7 @@ import {
   Capability,
 } from '../../core/models/agent-types';
 import { ApiHttpError } from '../../core/services/http-api';
+import { NotificationService } from '../../core/services/notification.service';
 import { UnsavedChangesService } from '../../core/services/unsaved-changes.service';
 import { AgentsStateService } from '../../core/state/agents-state.service';
 import { ModelConfigStateService } from '../../core/state/model-config-state.service';
@@ -161,6 +162,9 @@ export class AgentEditorComponent implements OnInit {
   private lastResetKey = '';
   private resetAgentId = '';
 
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly notifications = inject(NotificationService);
+
   constructor() {
     // Closing or reloading the tab with unsaved edits asks first.
     inject(UnsavedChangesService).track(() => this.dirty() && !this.saving());
@@ -264,6 +268,11 @@ export class AgentEditorComponent implements OnInit {
     try {
       if (this.creating()) {
         const created = await this.agents.create(this.name().trim(), this.description(), config);
+        // The user may have left while the request ran: tell them, but do not pull them back here.
+        if (this.destroyRef.destroyed) {
+          this.notifications.notify(`Agent "${created.name}" was created.`, 'success');
+          return;
+        }
         this.reset(created);
         await this.router.navigate(['/agents', created.id], { replaceUrl: true });
         this.savedNotice.set('Agent created.');
@@ -276,9 +285,17 @@ export class AgentEditorComponent implements OnInit {
         this.description(),
         config,
       );
+      if (this.destroyRef.destroyed) {
+        this.notifications.notify(`Agent "${saved.name}" was saved as revision ${saved.current_revision}.`, 'success');
+        return;
+      }
       this.reset(saved);
       this.savedNotice.set(`Saved as revision ${saved.current_revision}.`);
     } catch (error) {
+      if (this.destroyRef.destroyed) {
+        this.notifications.notify(`The agent was not saved: ${stripPrefix(error instanceof Error ? error.message : String(error))}`, 'error');
+        return;
+      }
       if (error instanceof ApiHttpError && error.statusCode === 409 && !this.creating()) {
         // 409 means either a newer revision or a lifecycle block (locked, archived, inactive).
         await this.agents.load({ force: true }).catch(() => undefined);

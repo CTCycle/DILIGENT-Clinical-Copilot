@@ -2,11 +2,12 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Agent } from '../../core/models/agent-types';
+import { NotificationService } from '../../core/services/notification.service';
 import { AgentsStateService } from '../../core/state/agents-state.service';
 import { makeAgent } from '../../core/testing/agent-fixtures';
 import { AgentEditorComponent } from './agent-editor.component';
@@ -280,6 +281,20 @@ describe('AgentEditorComponent', () => {
     expect(body.configuration.assessment.enabled).toBe(true);
     expect(body.configuration.revision.enabled).toBe(true);
     expect(body.configuration.timeline.enabled).toBe(true);
+  });
+
+  it('does not pull the user back after leaving while a create was running', async () => {
+    await open('new');
+    await type(nameInput(), 'Fresh');
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate');
+    button('Create agent').click();
+    fixture.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(fetchSpy.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(TestBed.inject(NotificationService).history()[0]?.message).toContain('was created');
   });
 
   it('blocks create with validation errors from the shared form rules', async () => {

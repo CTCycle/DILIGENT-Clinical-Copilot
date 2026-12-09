@@ -1,7 +1,7 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -15,6 +15,7 @@ import {
 } from '@lucide/angular';
 
 import { Agent, CAPABILITIES, CAPABILITY_LABELS, Capability } from '../../core/models/agent-types';
+import { NotificationService } from '../../core/services/notification.service';
 import { AgentsStateService } from '../../core/state/agents-state.service';
 import { formatAppDateTime } from '../../core/utils/date-formatting';
 import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-dialog.component';
@@ -41,6 +42,8 @@ import { OverflowMenuComponent, OverflowMenuItem } from '../../components/overfl
 export class AgentsPageComponent implements OnInit {
   readonly state = inject(AgentsStateService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly notifications = inject(NotificationService);
 
   readonly capabilities = CAPABILITIES;
   readonly capabilityLabels = CAPABILITY_LABELS;
@@ -167,12 +170,21 @@ export class AgentsPageComponent implements OnInit {
     this.message.set('');
     try {
       const result = await action();
+      if (this.destroyRef.destroyed) {
+        this.notifications.notify(success, 'success');
+        return result;
+      }
       this.messageIsError.set(false);
       this.message.set(success);
       return result;
     } catch (error) {
+      const message = (error instanceof Error ? error.message : String(error)).replace(/^\[ERROR\]\s*/, '');
+      if (this.destroyRef.destroyed) {
+        this.notifications.notify(message, 'error');
+        return null;
+      }
       this.messageIsError.set(true);
-      this.message.set((error instanceof Error ? error.message : String(error)).replace(/^\[ERROR\]\s*/, ''));
+      this.message.set(message);
       return null;
     } finally {
       this.busy.set(false);
