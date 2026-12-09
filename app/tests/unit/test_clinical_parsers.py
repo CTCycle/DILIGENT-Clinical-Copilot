@@ -12,35 +12,31 @@ from services.session.preflight import LocalModelBatchPreflightResult, check_par
 
 
 ###############################################################################
-def test_parse_json_object_strict_valid_object() -> None:
-    parsed = parse_json_object_strict('{"a": 1, "b": "x"}')
-    assert parsed == {"a": 1, "b": "x"}
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ('{"a": 1, "b": "x"}', {"a": 1, "b": "x"}),
+        ('```json\n{"a": 1}\n```', {"a": 1}),
+    ],
+    ids=["plain_object", "fenced_json"],
+)
+def test_parse_json_object_strict_accepts_single_object(raw, expected) -> None:
+    assert parse_json_object_strict(raw) == expected
 
 
 ###############################################################################
-def test_parse_json_object_strict_fenced_json() -> None:
-    parsed = parse_json_object_strict('```json\n{"a": 1}\n```')
-    assert parsed == {"a": 1}
-
-
-###############################################################################
-def test_parse_json_object_strict_rejects_leading_prose() -> None:
-    with pytest.raises(
-        ValueError, match="invalid_json_object|leading_prose_not_allowed"
-    ):
-        parse_json_object_strict('hello {"a":1}')
-
-
-###############################################################################
-def test_parse_json_object_strict_rejects_trailing_prose() -> None:
-    with pytest.raises(ValueError, match="trailing_prose_not_allowed"):
-        parse_json_object_strict('{"a":1} trailing')
-
-
-###############################################################################
-def test_parse_json_object_strict_rejects_multiple_objects() -> None:
-    with pytest.raises(ValueError, match="trailing_prose_not_allowed"):
-        parse_json_object_strict('{"a":1}{"b":2}')
+@pytest.mark.parametrize(
+    ("raw", "error"),
+    [
+        ('hello {"a":1}', "invalid_json_object|leading_prose_not_allowed"),
+        ('{"a":1} trailing', "trailing_prose_not_allowed"),
+        ('{"a":1}{"b":2}', "trailing_prose_not_allowed"),
+    ],
+    ids=["leading_prose", "trailing_prose", "multiple_objects"],
+)
+def test_parse_json_object_strict_rejects_extra_content(raw, error) -> None:
+    with pytest.raises(ValueError, match=error):
+        parse_json_object_strict(raw)
 
 
 ###############################################################################

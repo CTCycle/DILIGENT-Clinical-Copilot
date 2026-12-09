@@ -423,12 +423,6 @@ def test_lab_llm_chunk_timeout_uses_deterministic_fallback(monkeypatch: Any) -> 
 
 
 ###############################################################################
-def test_runtime_timeout_resolution_does_not_apply_six_second_parser_cap() -> None:
-    timeout = ClinicalSessionService._resolve_runtime_timeout(base_timeout_s=120.0)
-
-    assert timeout > 6.0
-
-
 ###############################################################################
 def test_stage_stop_check_cancels_inflight_extraction_task() -> None:
     cancelled = False

@@ -109,24 +109,11 @@ def _run_lifespan(database_backend: str, monkeypatch) -> list[str]:  # type: ign
 
 
 ###############################################################################
-def test_application_startup_synchronizes_sqlite_before_validation(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    assert _run_lifespan("sqlite", monkeypatch) == [
-        "database",
-        "configuration",
-        "jobs",
-        "revision-recovery",
-        "provider",
-        "validation",
-        "running",
-        "close",
-    ]
-
-
-###############################################################################
-def test_application_startup_synchronizes_postgresql_before_validation(
-    monkeypatch,
+@pytest.mark.parametrize("backend", ["sqlite", "postgresql"])
+def test_application_startup_synchronizes_database_before_validation(
+    monkeypatch, backend
 ) -> None:  # type: ignore[no-untyped-def]
-    assert _run_lifespan("postgresql", monkeypatch) == [
+    assert _run_lifespan(backend, monkeypatch) == [
         "database",
         "configuration",
         "jobs",

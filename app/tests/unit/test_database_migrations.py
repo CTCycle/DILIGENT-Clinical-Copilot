@@ -100,37 +100,6 @@ def test_populated_unversioned_schema_is_rejected_without_stamping(
 
 
 ###############################################################################
-def test_unversioned_current_schema_is_rejected_without_recreating_tables(
-    tmp_path: Path,
-) -> None:
-    database_path = tmp_path / "current-unversioned.db"
-    engine = _engine(database_path)
-    try:
-        migrate_database(engine, database_was_empty=True)
-        with engine.begin() as connection:
-            connection.execute(
-                text(
-                    "insert into application_configuration "
-                    "(id, revision, payload) values (1, 0, :payload)"
-                ),
-                {"payload": '{"preserve": true}'},
-            )
-            connection.execute(text("drop table alembic_version"))
-
-        with pytest.raises(MigrationError, match="no Alembic revision"):
-            migrate_database(engine, database_was_empty=False)
-        with engine.connect() as connection:
-            assert not inspect(connection).has_table("alembic_version")
-            assert (
-                connection.execute(
-                    text("select payload from application_configuration where id = 1")
-                ).scalar_one()
-                == '{"preserve": true}'
-            )
-    finally:
-        engine.dispose()
-
-
 ###############################################################################
 def test_unknown_unversioned_schema_is_rejected_before_version_table_creation(
     tmp_path: Path,

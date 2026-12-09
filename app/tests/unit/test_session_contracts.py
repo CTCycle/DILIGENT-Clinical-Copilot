@@ -107,23 +107,18 @@ def _request(**overrides: object) -> ClinicalSessionRequest:
 
 
 ###############################################################################
-def test_missing_visit_date_fails() -> None:
+@pytest.mark.parametrize(
+    "overrides",
+    [{"visit_date": None}, {"clinical_input": ""}, {"clinical_input": _words(59)}],
+    ids=["missing_visit_date", "empty_input", "below_sixty_words"],
+)
+def test_invalid_session_request_fails(overrides) -> None:
     with pytest.raises(HTTPException):
-        validate_clinical_session_request(_request(visit_date=None))
+        validate_clinical_session_request(_request(**overrides))
 
 
 ###############################################################################
-def test_empty_clinical_input_fails() -> None:
-    with pytest.raises(HTTPException):
-        validate_clinical_session_request(_request(clinical_input=""))
-
-
 ###############################################################################
-def test_fifty_nine_words_fails() -> None:
-    with pytest.raises(HTTPException):
-        validate_clinical_session_request(_request(clinical_input=_words(59)))
-
-
 ###############################################################################
 def test_sixty_words_pass() -> None:
     validate_clinical_session_request(_request(clinical_input=_words(60)))

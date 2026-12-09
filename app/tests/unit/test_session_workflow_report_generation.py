@@ -503,23 +503,13 @@ def test_failed_session_payload_omits_raw_clinical_text_and_base64_image() -> No
 
 
 ###############################################################################
-def test_runtime_timeout_respects_provider_cap(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "services.session.session_service.LLMRuntimeConfig.is_cloud_purpose",
-        lambda purpose, **_: True,
-    )
-
-    timeout = ClinicalSessionService._resolve_runtime_timeout(
-        base_timeout_s=180.0,
-        cloud_cap_s=30.0,
-    )
-
-    assert timeout == 30.0
-
-
-###############################################################################
-def test_runtime_timeout_allows_thirty_minute_cloud_clinical_budget(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("base_timeout_s", "cloud_cap_s"),
+    [(180.0, 30.0), (3600.0, 1800.0)],
+    ids=["short_cap", "thirty_minute_clinical_budget"],
+)
+def test_runtime_timeout_respects_provider_cap(
+    monkeypatch, base_timeout_s, cloud_cap_s
 ) -> None:
     monkeypatch.setattr(
         "services.session.session_service.LLMRuntimeConfig.is_cloud_purpose",
@@ -527,13 +517,14 @@ def test_runtime_timeout_allows_thirty_minute_cloud_clinical_budget(
     )
 
     timeout = ClinicalSessionService._resolve_runtime_timeout(
-        base_timeout_s=3600.0,
-        cloud_cap_s=1800.0,
+        base_timeout_s=base_timeout_s,
+        cloud_cap_s=cloud_cap_s,
     )
 
-    assert timeout == 1800.0
+    assert timeout == cloud_cap_s
 
 
+###############################################################################
 ###############################################################################
 def test_workflow_marks_blocking_faithfulness_result_as_failed(
     monkeypatch: pytest.MonkeyPatch,
