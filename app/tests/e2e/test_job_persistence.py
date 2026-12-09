@@ -1,0 +1,165 @@
+# Copyright © 2023–2025 Thomas Virdis
+# Licensed under the GNU General Public License, version 3 or later.
+
+"""Background work must outlive page navigation, refresh and short outages.
+
+Model downloads are driven through the real backend and the fake Ollama server, whose
+pull stream can be held open and failed on demand.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import urllib.request
+from collections.abc import Iterator
+
+import pytest
+from playwright.sync_api import APIRequestContext, Page, expect
+
+FAKE_OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11435")
+MODEL = "ci-pulled:1b"
+
+
+###############################################################################
+def _configure_pull(*, hold: bool, fail: bool = False) -> None:
+    request = urllib.request.Request(
+        f"{FAKE_OLLAMA_URL}/__control/pull",
+        data=json.dumps({"hold": hold, "fail": fail}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:
+        assert response.status == 200
+
+
+###############################################################################
+def _start_pull(api_context: APIRequestContext) -> str:
+    response = api_context.post(
+        "/api/models/pull/jobs", params={"name": MODEL, "stream": "true"}
+    )
+    assert response.status == 202, response.text()
+    return response.json()["job_id"]
+
+
+###############################################################################
+def _pull_jobs(api_context: APIRequestContext) -> list[dict]:
+    response = api_context.get("/api/jobs")
+    assert response.status == 200, response.text()
+    return [job for job in response.json()["jobs"] if job["job_type"] == "ollama_pull"]
+
+
+###############################################################################
+def _open_jobs_panel(page: Page) -> None:
+    page.get_by_role("button", name="Background jobs").click()
+    expect(page.get_by_role("dialog", name="Background jobs")).to_be_visible()
+
+
+###############################################################################
+def _go_to(page: Page, name: str) -> None:
+    page.get_by_role("tab", name=name).click()
+
+
+###############################################################################
+@pytest.fixture
+def held_pull(api_context: APIRequestContext) -> Iterator[None]:
+    # Every test starts from a finished pull queue and leaves one behind.
+    _configure_pull(hold=False)
+    for job in _pull_jobs(api_context):
+        if job["status"] in {"pending", "running"}:
+            api_context.delete(f"/api/models/jobs/{job['job_id']}")
+    _configure_pull(hold=True)
+    yield
+    _configure_pull(hold=False)
+
+
+###############################################################################
+def test_model_download_survives_leaving_returning_and_refreshing(
+    page: Page, base_url: str, api_context: APIRequestContext, held_pull: None
+) -> None:
+    job_id = _start_pull(api_context)
+    page.goto(base_url)
+
+    # Running while the user is on an unrelated page.
+    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+    _open_jobs_panel(page)
+    running = page.locator(".jobs-monitor-item[data-status='running']")
+    expect(running).to_contain_text("Model download")
+
+    # Navigating away and back keeps it, without a second job.
+    page.get_by_role("tab", name="Agents").click()
+    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+    page.go_back()
+    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+
+    # So does a refresh.
+    page.reload()
+    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+    assert [job["job_id"] for job in _pull_jobs(api_context)] == [job_id]
+
+    # Finishing is announced wherever the user is, once.
+    _configure_pull(hold=False)
+    expect(page.get_by_role("status").filter(has_text="Model download completed.")).to_be_visible(
+        timeout=30_000
+    )
+    expect(page.get_by_role("button", name="Background jobs", exact=True)).to_be_visible()
+    assert _pull_jobs(api_context)[0]["status"] == "completed"
+
+
+###############################################################################
+def test_failed_model_download_is_reported_away_from_its_page(
+    page: Page, base_url: str, api_context: APIRequestContext, held_pull: None
+) -> None:
+    _start_pull(api_context)
+    page.goto(base_url)
+    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+
+    page.get_by_role("tab", name="Agents").click()
+    _configure_pull(hold=False, fail=True)
+
+    alert = page.get_by_role("alert").filter(has_text="Model download failed")
+    expect(alert).to_be_visible(timeout=30_000)
+    expect(alert).to_contain_text("simulated registry outage")
+    _open_jobs_panel(page)
+    expect(page.locator(".jobs-monitor-item[data-status='failed']")).to_be_visible()
+
+
+###############################################################################
+def test_job_tracking_resumes_after_a_connection_loss(
+    page: Page, base_url: str, api_context: APIRequestContext, held_pull: None
+) -> None:
+    _start_pull(api_context)
+    page.goto(base_url)
+    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+    _open_jobs_panel(page)
+
+    page.context.set_offline(True)
+    expect(page.get_by_text("Connection lost")).to_be_visible(timeout=15_000)
+    # The job keeps running on the server while the page cannot see it.
+    _configure_pull(hold=False)
+    page.context.set_offline(False)
+
+    expect(page.get_by_text("Connection lost")).to_be_hidden(timeout=30_000)
+    expect(page.get_by_role("status").filter(has_text="Model download completed.")).to_be_visible(
+        timeout=30_000
+    )
+
+
+###############################################################################
+def test_closing_or_refreshing_with_unsaved_case_input_asks_first(
+    page: Page, base_url: str
+) -> None:
+    page.goto(base_url)
+
+    def asks_before_unload() -> bool:
+        return page.evaluate(
+            """() => {
+                const event = new Event('beforeunload', { cancelable: true });
+                window.dispatchEvent(event);
+                return event.defaultPrevented;
+            }"""
+        )
+
+    assert asks_before_unload() is False
+    page.get_by_label("Patient Name").fill("Unsaved Person")
+    assert asks_before_unload() is True

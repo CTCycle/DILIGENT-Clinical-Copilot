@@ -415,6 +415,8 @@ def test_dili_form_state_resets_after_refresh(page: Page, base_url: str):
     page.get_by_label("Clinical Input").fill(
         " ".join(["Persistent form content for reload validation."] * 16)
     )
+    # Unsaved input makes a refresh ask first; the user confirms here.
+    page.once("dialog", lambda dialog: dialog.accept())
     page.reload()
 
     expect(page.get_by_label("Patient Name")).to_have_value("")

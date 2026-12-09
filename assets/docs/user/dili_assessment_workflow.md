@@ -1,5 +1,5 @@
 # DILI Assessment Workflow
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 
 ## Open The DILI Agent
 Open **DILI Agent** from the sidebar.
@@ -116,8 +116,10 @@ same session into the analysis, so no duplicate is created. A draft can also
 generate a Patient Timeline without running the analysis.
 
 Drafts, like all sessions, are stored in the configured SQLite or PostgreSQL
-database, not in browser storage. An input that was never saved is lost on
-refresh.
+database, not in browser storage. The case you are typing stays when you move
+to another page and back, but an input that was never saved is lost on refresh:
+the browser asks you to confirm before it refreshes or closes with unsaved
+input, and opening another draft asks before it replaces what you typed.
 
 Expected result:
 - the application submits structured clinical input and the session

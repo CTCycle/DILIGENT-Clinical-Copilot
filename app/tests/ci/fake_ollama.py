@@ -9,7 +9,7 @@ import argparse
 import json
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Lock
+from threading import Event, Lock
 from typing import Any
 
 DEFAULT_MODEL = "qwen3.5:2b"
@@ -23,6 +23,22 @@ class FakeOllamaState:
         self.lock = Lock()
         self.chat_delay = chat_delay
         self.models: set[str] = {model}
+        # Pull controls for lifecycle tests: hold keeps a pull open until released,
+        # fail makes it end with a stream error instead of success.
+        self.pull_hold = False
+        self.pull_fail = False
+        self.pull_gate = Event()
+        self.pull_gate.set()
+
+    # -------------------------------------------------------------------------
+    def configure_pull(self, *, hold: bool, fail: bool) -> None:
+        with self.lock:
+            self.pull_hold = hold
+            self.pull_fail = fail
+        if hold:
+            self.pull_gate.clear()
+        else:
+            self.pull_gate.set()
 
     # -------------------------------------------------------------------------
     def list_models(self) -> list[str]:
@@ -71,20 +87,20 @@ class FakeOllamaHandler(BaseHTTPRequestHandler):
 
     # -------------------------------------------------------------------------
     def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
+        if self.path == "/__control/pull":
+            payload = self._read_json()
+            self.server.state.configure_pull(
+                hold=bool(payload.get("hold")), fail=bool(payload.get("fail"))
+            )
+            self._send_json({"status": "ok"})
+            return
         if self.path == "/api/pull":
             payload = self._read_json()
             model = str(payload.get("name", "")).strip() or DEFAULT_MODEL
-            self.server.state.add_model(model)
             if bool(payload.get("stream")):
-                body = (
-                    json.dumps({"status": "success", "model": model}) + "\n"
-                ).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "application/x-ndjson")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
+                self._stream_pull(model)
             else:
+                self.server.state.add_model(model)
                 self._send_json({"status": "success", "model": model})
             return
         if self.path == "/api/show":
@@ -115,6 +131,30 @@ class FakeOllamaHandler(BaseHTTPRequestHandler):
             self._send_json({"embeddings": [[0.0, 1.0] for _ in inputs]})
             return
         self._send_json({"error": "not found"}, status=404)
+
+    # -------------------------------------------------------------------------
+    def _write_line(self, payload: dict[str, Any]) -> None:
+        self.wfile.write((json.dumps(payload) + "\n").encode("utf-8"))
+        self.wfile.flush()
+
+    # -------------------------------------------------------------------------
+    def _stream_pull(self, model: str) -> None:
+        # No Content-Length: the stream ends when the connection closes.
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.end_headers()
+        state = self.server.state
+        self._write_line({"status": f"pulling {model}", "total": 100, "completed": 25})
+        deadline = time.monotonic() + 120
+        while not state.pull_gate.wait(timeout=0.5):
+            if time.monotonic() > deadline:
+                break
+            self._write_line({"status": f"pulling {model}", "total": 100, "completed": 50})
+        if state.pull_fail:
+            self._write_line({"error": "pull failed: simulated registry outage"})
+            return
+        state.add_model(model)
+        self._write_line({"status": "success", "model": model})
 
     # -------------------------------------------------------------------------
     def _tags_payload(self) -> dict[str, Any]:

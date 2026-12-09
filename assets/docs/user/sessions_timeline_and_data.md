@@ -1,5 +1,5 @@
 # Sessions, Timeline, And Data
-Last updated: 2026-12-03
+Last updated: 2026-12-09
 
 ## Inspect Saved Clinical Sessions
 Open **Clinical Sessions** from the sidebar.
@@ -22,6 +22,15 @@ choose **Search older** (or pick a created-date range before the 90-day window)
 to query the full history, and the line under the filters always says which
 range is shown. The list refreshes itself while any analysis is active; the selected session and tab stay in the address, so refresh and Back
 keep your place.
+
+Typed report or metadata edits in a session are not saved until you save them.
+Switching to another session, leaving **Clinical Sessions**, or refreshing asks
+you to confirm first, so a stray click cannot discard them. Analyses,
+timelines, revisions, model downloads and knowledge updates keep running while
+you use other pages; the Background jobs button in the header shows them, and a
+message appears when each one finishes or fails, wherever you are. If the
+application was restarted while a job ran, that job is reported as interrupted
+and can be started again.
 
 - **Open report** shows a running analysis with live progress, or a finished
   report.
