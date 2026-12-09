@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import time
 from collections.abc import Iterator
@@ -32,40 +31,6 @@ def _fill_case(page: Page, patient_name: str, clinical_input: str) -> None:
     page.get_by_label("Patient Name").fill(patient_name)
     page.get_by_label("Visit Date").fill("2026-10-23")
     page.get_by_label("Clinical Input").fill(clinical_input)
-
-
-###############################################################################
-def _mock_ready_preflight(page: Page) -> None:
-    page.route(
-        "**/api/clinical/validate-input",
-        lambda route: route.fulfill(
-            status=200,
-            content_type="application/json",
-            body=json.dumps(
-                {
-                    "ready": True,
-                    "blocking_issues": [],
-                    "non_blocking_issues": [],
-                    "runtime_settings": {},
-                    "extraction_quality": {},
-                    "deterministic_diagnostics": {},
-                    "rag_readiness": None,
-                }
-            ),
-        ),
-    )
-
-
-###############################################################################
-def _start_from_wizard(page: Page) -> None:
-    page.get_by_role("button", name="Run DILI analysis").click()
-    dialog = page.get_by_role("dialog", name="Prepare analysis")
-    expect(dialog).to_be_visible()
-    for _ in range(2):
-        next_button = dialog.get_by_role("button", name="Next")
-        expect(next_button).to_be_enabled()
-        next_button.click()
-    dialog.get_by_role("button", name="Start analysis").click()
 
 
 ###############################################################################
@@ -107,8 +72,10 @@ def test_draft_save_reopen_edit_and_launch_without_duplicates(
     base_url: str,
     api_context: APIRequestContext,
     case_name: str,
+    mock_ready_preflight,
+    start_analysis_from_wizard,
 ) -> None:
-    _mock_ready_preflight(page)
+    mock_ready_preflight(page)
     page.goto(base_url)
     _fill_case(page, case_name, _valid_input("First draft"))
     with page.expect_response(
@@ -143,36 +110,13 @@ def test_draft_save_reopen_edit_and_launch_without_duplicates(
     assert drafts[0]["status"] == "draft"
 
     # Launching the draft promotes it instead of creating a second session.
-    _start_from_wizard(page)
+    start_analysis_from_wizard(page)
     expect(page).to_have_url(re.compile(rf"/report/{session_id}$"))
     expect(page.get_by_test_id("session-status")).to_have_text(ANY_STATUS)
+    expect(page.get_by_role("heading", level=1)).to_contain_text(case_name)
     launched = _sessions_named(api_context, case_name)
     assert [item["session_id"] for item in launched] == [session_id]
     assert launched[0]["status"] != "draft"
-
-
-###############################################################################
-def test_launch_redirects_to_report_and_resets_the_form(
-    page: Page,
-    base_url: str,
-    case_name: str,
-) -> None:
-    _mock_ready_preflight(page)
-    page.goto(base_url)
-    _fill_case(page, case_name, _valid_input("Immediate launch"))
-
-    _start_from_wizard(page)
-
-    expect(page).to_have_url(re.compile(r"/report/\d+$"))
-    expect(page.get_by_test_id("session-status")).to_have_text(ANY_STATUS)
-    expect(page.get_by_role("heading", level=1)).to_contain_text(case_name)
-
-    # The creation page is immediately free for another session.
-    page.get_by_role("tab", name="DILI Agent").click()
-    expect(page.get_by_label("Patient Name")).to_have_value("")
-    expect(page.get_by_label("Visit Date")).to_have_value("")
-    expect(page.get_by_label("Clinical Input")).to_have_value("")
-    expect(page.get_by_role("button", name="Run DILI analysis")).to_be_enabled()
 
 
 ###############################################################################
@@ -230,11 +174,13 @@ def test_cancel_queued_or_running_session_from_the_report(
     base_url: str,
     api_context: APIRequestContext,
     case_name: str,
+    mock_ready_preflight,
+    start_analysis_from_wizard,
 ) -> None:
-    _mock_ready_preflight(page)
+    mock_ready_preflight(page)
     page.goto(base_url)
     _fill_case(page, case_name, _valid_input("Cancelled launch"))
-    _start_from_wizard(page)
+    start_analysis_from_wizard(page)
     expect(page).to_have_url(re.compile(r"/report/\d+$"))
 
     # The Full harness delays every fake model call, so the run stays active.

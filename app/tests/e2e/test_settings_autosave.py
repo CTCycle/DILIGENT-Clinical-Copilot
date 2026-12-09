@@ -343,11 +343,21 @@ def _rag_control(page: Page, control_id: str):
 
 
 ###############################################################################
-def _save_rag_value(page: Page, api_base_url: str, control, key: str, value):
+def _assert_only_shared_keys(response, shared_keys: set[str]) -> None:
+    body = response.request.post_data_json
+    assert set(body) <= {"rag_settings"}
+    assert set(body["rag_settings"]) <= shared_keys
+
+
+###############################################################################
+def _save_rag_value(
+    page: Page, api_base_url: str, control, key: str, value, shared_keys: set[str]
+):
     with _expect_model_write(page) as response_info:
         _set_rag_value(control, key, value)
     response = response_info.value
     assert response.status == 200, response.text()
+    _assert_only_shared_keys(response, shared_keys)
     expect(page.locator(".model-config-rag-modal-footer")).to_contain_text("All changes saved")
     saved = _api_state(page, api_base_url, "/api/model-config")["rag_settings"]
     assert saved[key] == value
@@ -369,6 +379,7 @@ def test_shared_index_settings_autosave_without_a_save_button(
     # Retrieval and reranking choices belong to agents, not to the shared index.
     assert "use_reranking" not in original and "use_hybrid_search" not in original
     expected = dict(original)
+    shared_keys = set(original)
     page.get_by_role("button", name="Configure RAG settings").click()
 
     # Dependent numeric and text controls first, then the switches that can disable them.
@@ -381,7 +392,7 @@ def test_shared_index_settings_autosave_without_a_save_button(
         control = _rag_control(page, control_id)
         candidate = _rag_candidate(control, key, expected)
         value = float(candidate) if isinstance(candidate, Decimal) else candidate
-        _save_rag_value(page, api_base_url, control, key, value)
+        _save_rag_value(page, api_base_url, control, key, value, shared_keys)
         expected[key] = value
 
     page.reload()
@@ -404,36 +415,15 @@ def test_shared_index_settings_autosave_without_a_save_button(
         with _expect_model_write(page) as response_info:
             _set_rag_value(control, key, original[key])
         assert response_info.value.status == 200, response_info.value.text()
+        _assert_only_shared_keys(response_info.value, shared_keys)
         expect(page.locator(".model-config-rag-modal-footer")).to_contain_text("All changes saved")
     assert _api_state(page, api_base_url, "/api/model-config")["rag_settings"] == original
     page.get_by_role("button", name="Done").click()
     expect(page.get_by_role("dialog", name="RAG settings")).to_be_hidden()
 
-
-###############################################################################
-def test_shared_model_config_writes_carry_only_shared_keys(
-    page: Page,
-    base_url: str,
-    api_base_url: str,
-) -> None:
-    page.set_default_timeout(15000)
-    _open_shared_resources(page, base_url)
-    original = _api_state(page, api_base_url, "/api/model-config")
-    page.get_by_role("button", name="Configure RAG settings").click()
-    page.get_by_role("button", name="Index").click()
-    control = _rag_control(page, "rag-collection-name")
-    with _expect_model_write(page) as response_info:
-        control.fill(f"{original['rag_settings']['vector_collection_name']}-keys")
-    request_body = response_info.value.request.post_data_json
-    assert set(request_body) <= {"rag_settings"}
-    assert set(request_body["rag_settings"]) <= set(original["rag_settings"])
-    with _expect_model_write(page) as response_info:
-        control.fill(original["rag_settings"]["vector_collection_name"])
-    assert response_info.value.status == 200
-    page.get_by_role("button", name="Done").click()
-
-    ollama_url = os.environ.get("OLLAMA_URL")
-    assert ollama_url, "Full browser E2E supplies an isolated fake Ollama endpoint."
+    assert os.environ.get("OLLAMA_URL"), (
+        "Full browser E2E supplies an isolated fake Ollama endpoint."
+    )
     with page.expect_response(
         lambda response: response.request.method == "POST"
         and response.url.endswith("/api/model-config/catalogs/ollama/refresh")

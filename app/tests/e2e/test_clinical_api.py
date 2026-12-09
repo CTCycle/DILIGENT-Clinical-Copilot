@@ -69,27 +69,23 @@ def test_clinical_requires_sections(api_context: APIRequestContext, draft_sessio
 
 
 ###############################################################################
+@pytest.mark.parametrize(
+    "visit_date",
+    ["2024-01-15", {"day": 15, "month": 1, "year": 2024}],
+    ids=["iso_string", "date_parts"],
+)
 def test_clinical_validate_input_returns_deterministic_diagnostics(
-    api_context: APIRequestContext,
+    api_context: APIRequestContext, visit_date: str | dict[str, int]
 ):
-    response = api_context.post(
-        "/api/clinical/validate-input", data=build_minimal_payload()
-    )
-    assert response.status == 200
-    payload = response.json()
-    assert "deterministic_diagnostics" in payload
-    codes = {issue["code"] for issue in payload["blocking_issues"]}
-    assert not codes & {"livertox_catalog_empty", "rxnav_catalog_empty"}
-    assert payload["deterministic_diagnostics"]["therapy"]["drug_count"] >= 1
-
-
-###############################################################################
-def test_clinical_accepts_visit_date_dict(api_context: APIRequestContext):
     payload = build_minimal_payload()
-    payload["visit_date"] = {"day": 15, "month": 1, "year": 2024}
+    payload["visit_date"] = visit_date
     response = api_context.post("/api/clinical/validate-input", data=payload)
     assert response.status == 200
-    assert "deterministic_diagnostics" in response.json()
+    body = response.json()
+    assert "deterministic_diagnostics" in body
+    codes = {issue["code"] for issue in body["blocking_issues"]}
+    assert not codes & {"livertox_catalog_empty", "rxnav_catalog_empty"}
+    assert body["deterministic_diagnostics"]["therapy"]["drug_count"] >= 1
 
 
 ###############################################################################

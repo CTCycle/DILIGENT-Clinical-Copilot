@@ -58,11 +58,6 @@ def _open_jobs_panel(page: Page) -> None:
 
 
 ###############################################################################
-def _go_to(page: Page, name: str) -> None:
-    page.get_by_role("tab", name=name).click()
-
-
-###############################################################################
 @pytest.fixture
 def held_pull(api_context: APIRequestContext) -> Iterator[None]:
     # Every test starts from a finished pull queue and leaves one behind.
@@ -150,7 +145,7 @@ def test_job_tracking_resumes_after_a_connection_loss(
 
 
 ###############################################################################
-def test_closing_or_refreshing_with_unsaved_case_input_asks_first(
+def test_closing_or_refreshing_with_unsaved_case_input_asks_first_and_then_resets(
     page: Page, base_url: str
 ) -> None:
     page.goto(base_url)
@@ -167,3 +162,15 @@ def test_closing_or_refreshing_with_unsaved_case_input_asks_first(
     assert asks_before_unload() is False
     page.get_by_label("Patient Name").fill("Unsaved Person")
     assert asks_before_unload() is True
+
+    # Confirming the refresh discards the unsaved case.
+    page.get_by_label("Visit Date").fill("2026-05-02")
+    page.get_by_label("Clinical Input").fill(
+        " ".join(["Persistent form content for reload validation."] * 16)
+    )
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.reload()
+
+    expect(page.get_by_label("Patient Name")).to_have_value("")
+    expect(page.get_by_label("Visit Date")).to_have_value("")
+    expect(page.get_by_label("Clinical Input")).to_have_value("")

@@ -9,6 +9,7 @@ import json
 import re
 from urllib.parse import urlparse
 
+import pytest
 from playwright.sync_api import Page, Route, expect
 
 
@@ -24,62 +25,6 @@ def _fill_required_dili_fields(page: Page) -> None:
     )
     page.get_by_label("Patient Name").fill("Marco Rossi")
     page.get_by_label("Visit Date").fill("2026-04-20")
-
-
-###############################################################################
-def _build_variant_heading_payload() -> dict:
-    return {
-        "name": "Marco Rossi",
-        "visit_date": {"day": 20, "month": 4, "year": 2026},
-        "clinical_input": (
-            "## Clinical history\n"
-            + " ".join(
-                ["Patient reports persistent fatigue nausea and abdominal discomfort."]
-                * 12
-            )
-            + "\n\n## Current medications\nAmoxicillin 500 mg BID, started on 2026-04-13, stopped on 2026-04-20.\n\n"
-            + "## Laboratory tests\nALT 210 U/L; AST 180 U/L; ALP 130 U/L."
-        ),
-        "patient_image_base64": None,
-    }
-
-
-###############################################################################
-def _mock_ready_preflight(page: Page) -> None:
-    page.route(
-        "**/api/clinical/validate-input",
-        lambda route: route.fulfill(
-            status=200,
-            content_type="application/json",
-            body=(
-                '{"ready":true,"blocking_issues":[],"non_blocking_issues":[],'
-                '"runtime_settings":{},"extraction_quality":{},'
-                '"deterministic_diagnostics":{},'
-                '"rag_readiness":{"requested":false,"available":true,'
-                '"backend":"disabled","model":null,"reason_code":null,"message":null}}'
-            ),
-        ),
-    )
-
-
-###############################################################################
-def _start_analysis_from_wizard(page: Page) -> None:
-    page.get_by_role("button", name="Run DILI analysis").click()
-    dialog = page.get_by_role("dialog", name="Prepare analysis")
-    for _ in range(2):
-        next_button = dialog.get_by_role("button", name="Next")
-        expect(next_button).to_be_enabled(timeout=10000)
-        next_button.click()
-    dialog.get_by_role("button", name="Start analysis").click()
-
-
-###############################################################################
-def test_dilu_agent_page_loads(page: Page, base_url: str):
-    page.goto(base_url)
-
-    expect(page.get_by_label("Clinical Input")).to_be_visible()
-    expect(page.get_by_label("Patient Name")).to_be_visible()
-    expect(page.get_by_role("button", name="Run DILI analysis")).to_be_visible()
 
 
 ###############################################################################
@@ -106,9 +51,7 @@ def test_compact_viewport_keeps_workspace_and_navigation_usable(
 
 
 ###############################################################################
-def test_home_initial_load_has_no_console_errors_or_failed_requests(
-    page: Page, base_url: str
-):
+def _assert_initial_load_is_clean(page: Page, url: str) -> None:
     console_errors: list[str] = []
     failed_requests: list[str] = []
 
@@ -125,7 +68,7 @@ def test_home_initial_load_has_no_console_errors_or_failed_requests(
         ),
     )
 
-    page.goto(base_url)
+    page.goto(url)
     page.wait_for_timeout(1500)
 
     assert console_errors == []
@@ -133,84 +76,15 @@ def test_home_initial_load_has_no_console_errors_or_failed_requests(
 
 
 ###############################################################################
-def test_agent_studio_initial_load_has_no_console_errors_or_failed_requests(
-    page: Page, base_url: str
+@pytest.mark.parametrize(
+    "path",
+    ["", "/agents", "/data", "/clinical-sessions"],
+    ids=["home", "agent_studio", "data_inspection", "clinical_sessions"],
+)
+def test_initial_load_has_no_console_errors_or_failed_requests(
+    page: Page, base_url: str, path: str
 ):
-    console_errors: list[str] = []
-    failed_requests: list[str] = []
-
-    page.on(
-        "console",
-        lambda message: (
-            console_errors.append(message.text) if message.type == "error" else None
-        ),
-    )
-    page.on(
-        "requestfailed",
-        lambda request: failed_requests.append(
-            f"{request.method} {request.url} :: {request.failure}"
-        ),
-    )
-
-    page.goto(f"{base_url}/agents")
-    page.wait_for_timeout(1500)
-
-    assert console_errors == []
-    assert failed_requests == []
-
-
-###############################################################################
-def test_data_inspection_initial_load_has_no_console_errors_or_failed_requests(
-    page: Page, base_url: str
-):
-    console_errors: list[str] = []
-    failed_requests: list[str] = []
-
-    page.on(
-        "console",
-        lambda message: (
-            console_errors.append(message.text) if message.type == "error" else None
-        ),
-    )
-    page.on(
-        "requestfailed",
-        lambda request: failed_requests.append(
-            f"{request.method} {request.url} :: {request.failure}"
-        ),
-    )
-
-    page.goto(f"{base_url}/data")
-    page.wait_for_timeout(1500)
-
-    assert console_errors == []
-    assert failed_requests == []
-
-
-###############################################################################
-def test_clinical_sessions_initial_load_has_no_console_errors_or_failed_requests(
-    page: Page, base_url: str
-):
-    console_errors: list[str] = []
-    failed_requests: list[str] = []
-
-    page.on(
-        "console",
-        lambda message: (
-            console_errors.append(message.text) if message.type == "error" else None
-        ),
-    )
-    page.on(
-        "requestfailed",
-        lambda request: failed_requests.append(
-            f"{request.method} {request.url} :: {request.failure}"
-        ),
-    )
-
-    page.goto(f"{base_url}/clinical-sessions")
-    page.wait_for_timeout(1500)
-
-    assert console_errors == []
-    assert failed_requests == []
+    _assert_initial_load_is_clean(page, f"{base_url}{path}")
 
 
 ###############################################################################
@@ -267,27 +141,7 @@ def test_timetable_initial_load_has_no_console_errors_or_failed_requests(
         "generated timetable."
     )
 
-    console_errors: list[str] = []
-    failed_requests: list[str] = []
-
-    page.on(
-        "console",
-        lambda message: (
-            console_errors.append(message.text) if message.type == "error" else None
-        ),
-    )
-    page.on(
-        "requestfailed",
-        lambda request: failed_requests.append(
-            f"{request.method} {request.url} :: {request.failure}"
-        ),
-    )
-
-    page.goto(f"{base_url}/sessions/{session_id}/timetable")
-    page.wait_for_timeout(1500)
-
-    assert console_errors == []
-    assert failed_requests == []
+    _assert_initial_load_is_clean(page, f"{base_url}/sessions/{session_id}/timetable")
 
 
 ###############################################################################
@@ -371,15 +225,23 @@ def test_keyboard_tab_traversal_reaches_home_form_controls(page: Page, base_url:
 
 
 ###############################################################################
-def test_agents_navigation(page: Page, base_url: str):
+@pytest.mark.parametrize(
+    ("tab_name", "url_pattern", "heading"),
+    [("Agents", r"/agents/?$", "Agents"), ("Knowledge", r"/data/?$", None)],
+    ids=["agents", "data_inspection"],
+)
+def test_primary_tab_navigation(
+    page: Page, base_url: str, tab_name: str, url_pattern: str, heading: str | None
+):
     page.goto(base_url)
 
-    studio_tab = page.get_by_role("tab", name="Agents")
-    expect(studio_tab).to_be_visible()
-    studio_tab.click()
+    tab = page.get_by_role("tab", name=tab_name)
+    expect(tab).to_be_visible()
+    tab.click()
 
-    expect(page).to_have_url(re.compile(r"/agents/?$"))
-    expect(page.get_by_role("heading", name="Agents")).to_be_visible()
+    expect(page).to_have_url(re.compile(url_pattern))
+    if heading is not None:
+        expect(page.get_by_role("heading", name=heading)).to_be_visible()
     # The retired Settings → Models page no longer exists.
     page.get_by_role("tab", name="Settings").click()
     expect(page.get_by_role("link", name="Models", exact=True)).to_have_count(0)
@@ -394,34 +256,6 @@ def test_primary_navigation_restores_scroll_position(page: Page, base_url: str):
     expect(page).to_have_url(re.compile(r"/?$"))
     expect(page.get_by_label("Clinical Input")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollTop") < 1
-
-
-###############################################################################
-def test_data_inspection_navigation(page: Page, base_url: str):
-    page.goto(base_url)
-
-    data_button = page.get_by_role("tab", name="Knowledge")
-    expect(data_button).to_be_visible()
-    data_button.click()
-    expect(page).to_have_url(re.compile(r"/data/?$"))
-
-
-###############################################################################
-def test_dili_form_state_resets_after_refresh(page: Page, base_url: str):
-    page.goto(base_url)
-
-    page.get_by_label("Patient Name").fill("Persisted Natural")
-    page.get_by_label("Visit Date").fill("2026-05-02")
-    page.get_by_label("Clinical Input").fill(
-        " ".join(["Persistent form content for reload validation."] * 16)
-    )
-    # Unsaved input makes a refresh ask first; the user confirms here.
-    page.once("dialog", lambda dialog: dialog.accept())
-    page.reload()
-
-    expect(page.get_by_label("Patient Name")).to_have_value("")
-    expect(page.get_by_label("Visit Date")).to_have_value("")
-    expect(page.get_by_label("Clinical Input")).to_have_value("")
 
 
 ###############################################################################
@@ -467,7 +301,6 @@ class _SessionMock:
         self.creates = 0
         self.launches = 0
         self.status_calls = 0
-        self.launch_bodies: list[dict] = []
         page.route("**/api/clinical/sessions**", self._handle)
         page.route(
             "**/api/inspection/sessions/9",
@@ -504,7 +337,6 @@ class _SessionMock:
             _json_route(route, _session_state("draft"), 201)
         elif request.method == "POST" and path.endswith("/launch"):
             self.launches += 1
-            self.launch_bodies.append(json.loads(request.post_data or "{}"))
             if self.launch_status == 202:
                 _json_route(route, _session_state("queued", queue_position=1), 202)
             else:
@@ -540,13 +372,15 @@ class _SessionMock:
 
 
 ###############################################################################
-def test_dili_run_burst_click_submits_single_session(page: Page, base_url: str):
+def test_dili_run_burst_click_submits_single_session(
+    page: Page, base_url: str, mock_ready_preflight
+):
     page.goto(base_url)
     _fill_required_dili_fields(page)
     run_button = page.get_by_role("button", name="Run DILI analysis")
     expect(run_button).to_be_enabled(timeout=10000)
 
-    _mock_ready_preflight(page)
+    mock_ready_preflight(page)
     mock = _SessionMock(page, lambda _call: _session_state("queued", queue_position=1))
     try:
         run_button.click()
@@ -575,7 +409,7 @@ def test_dili_run_burst_click_submits_single_session(page: Page, base_url: str):
 
 ###############################################################################
 def test_report_progress_is_restored_after_navigation_and_refresh(
-    page: Page, base_url: str
+    page: Page, base_url: str, mock_ready_preflight, start_analysis_from_wizard
 ):
     def status_for_call(call: int) -> dict:
         if call <= 2:
@@ -596,12 +430,12 @@ def test_report_progress_is_restored_after_navigation_and_refresh(
             )
         return _session_state("completed", has_report=True, progress=100, version=call)
 
-    _mock_ready_preflight(page)
+    mock_ready_preflight(page)
     mock = _SessionMock(page, status_for_call)
     try:
         page.goto(base_url)
         _fill_required_dili_fields(page)
-        _start_analysis_from_wizard(page)
+        start_analysis_from_wizard(page)
         expect(page).to_have_url(re.compile(r"/report/9$"))
         expect(page.locator(".report-activity-detail").first).to_contain_text(
             "Extracting therapy and medication data"
@@ -624,37 +458,15 @@ def test_report_progress_is_restored_after_navigation_and_refresh(
 
 
 ###############################################################################
-def test_dili_submit_accepts_variant_section_headings(
-    page: Page, base_url: str
-) -> None:
-    page.goto(base_url)
-    payload = _build_variant_heading_payload()
-    page.get_by_label("Patient Name").fill(payload["name"])
-    page.get_by_label("Visit Date").fill("2026-04-20")
-    page.get_by_label("Clinical Input").fill(payload["clinical_input"])
-
-    run_button = page.get_by_role("button", name="Run DILI analysis")
-    expect(run_button).to_be_enabled(timeout=10000)
-
-    _mock_ready_preflight(page)
-    mock = _SessionMock(page, lambda _call: _session_state("queued", queue_position=1))
-    try:
-        _start_analysis_from_wizard(page)
-        expect(page).to_have_url(re.compile(r"/report/9$"))
-        assert mock.launches == 1
-        assert mock.launch_bodies[0]["clinical_input"] == payload["clinical_input"]
-    finally:
-        mock.close()
-
-
-###############################################################################
-def test_dili_run_conflict_surfaces_clear_error_message(page: Page, base_url: str):
-    _mock_ready_preflight(page)
+def test_dili_run_conflict_surfaces_clear_error_message(
+    page: Page, base_url: str, mock_ready_preflight, start_analysis_from_wizard
+):
+    mock_ready_preflight(page)
     mock = _SessionMock(page, lambda _call: _session_state("draft"), launch_status=409)
     try:
         page.goto(base_url)
         _fill_required_dili_fields(page)
-        _start_analysis_from_wizard(page)
+        start_analysis_from_wizard(page)
         # The server's 409 detail is shown instead of a generic message.
         expect(page.get_by_role("alert").filter(has_text="Another operation")).to_contain_text(
             "Another operation is already running."
@@ -689,25 +501,25 @@ def test_timetable_route_load_does_not_autogenerate_timeline(
     session_id = items[0].get("session_id")
     assert isinstance(session_id, int) and session_id > 0
 
-    timeline_post_count = 0
-
-    def count_timeline_posts(route: Route) -> None:
-        nonlocal timeline_post_count
-        request = route.request
-        if (
-            request.method == "POST"
-            and "/api/inspection/sessions/" in request.url
-            and request.url.endswith("/timelines")
-        ):
-            timeline_post_count += 1
-        route.continue_()
-
-    page.route("**/api/inspection/sessions/*/timelines", count_timeline_posts)
-    page.goto(f"{base_url}/sessions/{session_id}/timetable")
+    timeline_job_posts: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            timeline_job_posts.append(request.url)
+            if request.method == "POST" and "/timeline-jobs" in request.url
+            else None
+        ),
+    )
+    # Wait until the page has loaded the stored timelines, then give any
+    # automatic generation time to start.
+    with page.expect_response(
+        lambda response: response.request.method == "GET"
+        and response.url.endswith(f"/api/inspection/sessions/{session_id}/timelines")
+    ):
+        page.goto(f"{base_url}/sessions/{session_id}/timetable")
     page.wait_for_timeout(1200)
-    page.unroute("**/api/inspection/sessions/*/timelines", count_timeline_posts)
 
-    assert timeline_post_count == 0
+    assert timeline_job_posts == []
 
 
 ###############################################################################

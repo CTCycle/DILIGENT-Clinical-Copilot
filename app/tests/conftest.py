@@ -9,11 +9,12 @@ Provides fixtures for Playwright page objects and API client.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shutil
 import threading
 import uuid
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
@@ -275,3 +276,57 @@ def dili_agent_runtime():
 
     with agent_runtime("assessment"):
         yield
+
+
+###############################################################################
+@pytest.fixture
+def mock_ready_preflight() -> Callable[[Any], None]:
+    """Return a helper that answers the browser preflight call as ready."""
+
+    def apply(page: Any) -> None:
+        page.route(
+            "**/api/clinical/validate-input",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "ready": True,
+                        "blocking_issues": [],
+                        "non_blocking_issues": [],
+                        "runtime_settings": {},
+                        "extraction_quality": {},
+                        "deterministic_diagnostics": {},
+                        "rag_readiness": {
+                            "requested": False,
+                            "available": True,
+                            "backend": "disabled",
+                            "model": None,
+                            "reason_code": None,
+                            "message": None,
+                        },
+                    }
+                ),
+            ),
+        )
+
+    return apply
+
+
+###############################################################################
+@pytest.fixture
+def start_analysis_from_wizard() -> Callable[[Any], None]:
+    """Return a helper that walks the analysis wizard to "Start analysis"."""
+    from playwright.sync_api import expect
+
+    def start(page: Any) -> None:
+        page.get_by_role("button", name="Run DILI analysis").click()
+        dialog = page.get_by_role("dialog", name="Prepare analysis")
+        expect(dialog).to_be_visible()
+        for _ in range(2):
+            next_button = dialog.get_by_role("button", name="Next")
+            expect(next_button).to_be_enabled(timeout=10000)
+            next_button.click()
+        dialog.get_by_role("button", name="Start analysis").click()
+
+    return start

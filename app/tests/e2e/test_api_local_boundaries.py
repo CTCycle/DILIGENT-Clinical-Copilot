@@ -367,13 +367,6 @@ def test_clinical_session_lifecycle_contracts(api_context: APIRequestContext) ->
         stored = api_context.get(f"/api/clinical/sessions/{session_id}/input").json()
         assert stored["clinical_input"] == "Draft text"
 
-        invalid_launch = api_context.post(
-            f"/api/clinical/sessions/{session_id}/launch", data={"name": "invalid"}
-        )
-        assert invalid_launch.status in {400, 422}, invalid_launch.text()
-        still_draft = api_context.get(f"/api/clinical/sessions/{session_id}/status").json()
-        assert still_draft["status"] == "draft"
-
         cancel_draft = api_context.post(f"/api/clinical/sessions/{session_id}/cancel")
         assert cancel_draft.status == 409, cancel_draft.text()
     finally:

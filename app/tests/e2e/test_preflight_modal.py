@@ -191,6 +191,7 @@ def test_warning_acceptance_launches_one_session_and_opens_its_report(
     try:
         page.goto(base_url)
         _fill_valid_fields(page)
+        page.get_by_label("Patient Name").fill("Reset Check")
         dialog = _open_wizard(page)
         expect(dialog.locator(".wizard-issue")).to_have_count(2)
         for _ in range(2):
@@ -206,6 +207,7 @@ def test_warning_acceptance_launches_one_session_and_opens_its_report(
         assert launches == 1
 
         page.get_by_role("tab", name="DILI Agent").click()
+        expect(page.get_by_label("Patient Name")).to_have_value("")
         expect(page.get_by_label("Clinical Input")).to_have_value("")
         expect(page.get_by_label("Visit Date")).to_have_value("")
     finally:
