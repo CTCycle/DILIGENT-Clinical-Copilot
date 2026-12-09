@@ -63,6 +63,9 @@ export class AccessKeyModalComponent implements OnChanges {
   private loadSequence = 0;
 
   ngOnChanges(changes: SimpleChanges): void {
+    const providerChanged = changes['provider'] && !changes['provider'].firstChange;
+    // Nothing typed or listed for one provider may stay visible for another, or after closing.
+    if (providerChanged || (changes['isOpen'] && !this.isOpen)) this.reset();
     if ((changes['isOpen'] || changes['provider']) && this.isOpen) {
       void this.loadKeys();
     }
@@ -73,6 +76,15 @@ export class AccessKeyModalComponent implements OnChanges {
     ));
 
   readonly hasKeys = computed(() => this.keys().length > 0);
+
+  private reset(): void {
+    this.loadSequence += 1;
+    this.keys.set([]);
+    this.newKeyValue.set('');
+    this.errorMessage.set('');
+    this.visibleRows.set({});
+    this.isLoading.set(false);
+  }
 
   async loadKeys(): Promise<void> {
     const loadId = ++this.loadSequence;
@@ -104,25 +116,35 @@ export class AccessKeyModalComponent implements OnChanges {
       this.errorMessage.set(`Access keys must be at least ${MIN_ACCESS_KEY_LENGTH} characters.`);
       return;
     }
+    const provider = this.provider;
     this.isSaving.set(true);
     this.errorMessage.set('');
     try {
-      await createAccessKey(this.provider, candidate);
-      this.newKeyValue.set('');
-      await this.loadKeys();
+      await createAccessKey(provider, candidate);
+      if (this.provider === provider) {
+        this.newKeyValue.set('');
+        await this.loadKeys();
+      }
       this.keysChanged.emit();
     } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Unable to add access key.');
+      if (this.provider === provider) {
+        this.errorMessage.set(error instanceof Error ? error.message : 'Unable to add access key.');
+      }
     } finally {
       this.isSaving.set(false);
     }
   }
 
   async activateKey(keyId: number): Promise<void> {
+    const provider = this.provider;
     this.isSaving.set(true);
     this.errorMessage.set('');
     try {
-      const activated = await activateAccessKey(keyId, this.provider);
+      const activated = await activateAccessKey(keyId, provider);
+      if (this.provider !== provider) {
+        this.keysChanged.emit();
+        return;
+      }
       this.keys.update((items) => items.map((item) => ({
         ...item,
         is_active: item.id === activated.id,
@@ -131,17 +153,24 @@ export class AccessKeyModalComponent implements OnChanges {
       })));
       this.keysChanged.emit();
     } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Unable to activate access key.');
+      if (this.provider === provider) {
+        this.errorMessage.set(error instanceof Error ? error.message : 'Unable to activate access key.');
+      }
     } finally {
       this.isSaving.set(false);
     }
   }
 
   async deleteKey(keyId: number): Promise<void> {
+    const provider = this.provider;
     this.isSaving.set(true);
     this.errorMessage.set('');
     try {
-      await deleteAccessKey(keyId, this.provider);
+      await deleteAccessKey(keyId, provider);
+      if (this.provider !== provider) {
+        this.keysChanged.emit();
+        return;
+      }
       this.keys.update((items) => items.filter((item) => item.id !== keyId));
       this.visibleRows.update((rows) => {
         const next = { ...rows };
@@ -150,7 +179,9 @@ export class AccessKeyModalComponent implements OnChanges {
       });
       this.keysChanged.emit();
     } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Unable to delete access key.');
+      if (this.provider === provider) {
+        this.errorMessage.set(error instanceof Error ? error.message : 'Unable to delete access key.');
+      }
     } finally {
       this.isSaving.set(false);
     }

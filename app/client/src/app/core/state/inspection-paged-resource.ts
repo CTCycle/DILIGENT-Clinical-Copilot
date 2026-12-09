@@ -60,6 +60,8 @@ export class InspectionPagedResource<TItem> {
   });
 
   private nextOffset = 0;
+  /** Bumped by every initial load, so responses of an older search or page cannot overwrite newer rows. */
+  private generation = 0;
 
   constructor(
     private readonly loader: InspectionPagedLoader<TItem>,
@@ -71,6 +73,7 @@ export class InspectionPagedResource<TItem> {
 
   async loadInitial(): Promise<void> {
     this.nextOffset = 0;
+    this.loadingMore.set(false);
     this.items.set([]);
     this.total.set(0);
     this.hasMore.set(true);
@@ -109,18 +112,21 @@ export class InspectionPagedResource<TItem> {
     }
 
     if (isInitialLoad) {
+      this.generation += 1;
       this.loading.set(true);
       this.error.set(null);
     } else {
       this.loadingMore.set(true);
     }
 
+    const generation = this.generation;
     try {
       const payload = await this.loader({
         search: this.searchInput().trim(),
         offset: this.nextOffset,
         limit: this.batchSize,
       });
+      if (generation !== this.generation) return;
       const current = isInitialLoad ? [] : this.items();
       const nextItems = payload.items ?? [];
       this.items.set([...current, ...nextItems]);
@@ -131,6 +137,7 @@ export class InspectionPagedResource<TItem> {
         this.hasMore.set(false);
       }
     } catch (error) {
+      if (generation !== this.generation) return;
       if (isInitialLoad) {
         this.items.set([]);
         this.total.set(0);
@@ -138,10 +145,9 @@ export class InspectionPagedResource<TItem> {
       }
       this.error.set(error instanceof Error ? error.message : this.fallbackErrorMessage);
     } finally {
-      if (isInitialLoad) {
-        this.loading.set(false);
-      } else {
-        this.loadingMore.set(false);
+      if (generation === this.generation) {
+        if (isInitialLoad) this.loading.set(false);
+        else this.loadingMore.set(false);
       }
     }
   }

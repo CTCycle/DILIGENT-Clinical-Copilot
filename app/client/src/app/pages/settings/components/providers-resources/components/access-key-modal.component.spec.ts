@@ -60,6 +60,33 @@ describe('AccessKeyModalComponent', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('drops the typed key and ignores late answers when the provider changes', async () => {
+    fixture.componentRef.setInput('isOpen', true);
+    fetchSpy.mockResolvedValue(jsonResponse([key(1, true)]) as Response);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(component.hasKeys()).toBe(true));
+
+    let finishCreate!: (value: Response) => void;
+    fetchSpy.mockImplementationOnce(() => new Promise<Response>((resolve) => { finishCreate = resolve; }));
+    component.newKeyValue.set('a-sufficiently-long-secret-key');
+    const adding = component.addKey();
+    await Promise.resolve();
+
+    fetchSpy.mockResolvedValue(jsonResponse([]) as Response);
+    fixture.componentRef.setInput('provider', 'anthropic');
+    fixture.detectChanges();
+    expect(component.newKeyValue()).toBe('');
+    expect(component.hasKeys()).toBe(false);
+
+    const emitSpy = vi.spyOn(component.keysChanged, 'emit');
+    finishCreate(jsonResponse({ ...key(9, false), provider: 'openai' }) as Response);
+    await adding;
+
+    expect(component.newKeyValue()).toBe('');
+    expect(component.errorMessage()).toBe('');
+    expect(emitSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('activates, deletes, and signal-updates key rows and visibility', async () => {
     const inactive = key(1, false);
     const active = key(2, true);

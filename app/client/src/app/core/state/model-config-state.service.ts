@@ -38,8 +38,10 @@ export class ModelConfigStateService {
   readonly status = computed(() => this.resourceState().status);
   readonly data = computed(() => this.resourceState().data);
   readonly error = computed(() => this.resourceState().error);
+  /** Catalog operations in progress; overlapping ones must not clear each other's busy state. */
+  private readonly catalogOperations = signal(0);
   /** True while any provider catalog is being loaded or refreshed. */
-  readonly catalogBusy = signal(false);
+  readonly catalogBusy = computed(() => this.catalogOperations() > 0);
   private readonly catalogLoads = new Map<string, Promise<void>>();
 
   async load(force = false): Promise<ModelConfigStateResponse> {
@@ -107,11 +109,11 @@ export class ModelConfigStateService {
     const wanted = Array.from(new Set(providers)).filter(
       (provider) => this.catalogInfo(provider)?.status === 'not_loaded',
     );
-    this.catalogBusy.set(true);
+    this.catalogOperations.update((count) => count + 1);
     try {
       await Promise.all(wanted.map((provider) => this.loadOnce(provider)));
     } finally {
-      this.catalogBusy.set(this.catalogLoads.size > 0);
+      this.catalogOperations.update((count) => count - 1);
     }
   }
 
@@ -129,7 +131,7 @@ export class ModelConfigStateService {
   /** Force-refreshes the listed providers; resolves to an error message per failed provider. */
   async refreshCatalogs(providers: readonly string[]): Promise<Record<string, string>> {
     const failures: Record<string, string> = {};
-    this.catalogBusy.set(true);
+    this.catalogOperations.update((count) => count + 1);
     try {
       await Promise.all(
         Array.from(new Set(providers)).map(async (provider) => {
@@ -145,7 +147,7 @@ export class ModelConfigStateService {
         }),
       );
     } finally {
-      this.catalogBusy.set(false);
+      this.catalogOperations.update((count) => count - 1);
     }
     return failures;
   }

@@ -8,20 +8,28 @@ export class InspectionDetailResource<TData> {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
+  /** Bumped by every load and by close, so a response that arrives late is dropped. */
+  private generation = 0;
+
   async load(request: () => Promise<TData>, fallbackErrorMessage: string): Promise<void> {
+    const generation = ++this.generation;
     this.loading.set(true);
     this.error.set(null);
     this.data.set(null);
     try {
-      this.data.set(await request());
+      const payload = await request();
+      if (generation === this.generation) this.data.set(payload);
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : fallbackErrorMessage);
+      if (generation === this.generation) {
+        this.error.set(error instanceof Error ? error.message : fallbackErrorMessage);
+      }
     } finally {
-      this.loading.set(false);
+      if (generation === this.generation) this.loading.set(false);
     }
   }
 
   close(): void {
+    this.generation += 1;
     this.data.set(null);
     this.error.set(null);
     this.loading.set(false);
