@@ -1,7 +1,7 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ModalShellComponent } from '../../../../components/modal-shell/modal-shell.component';
@@ -15,6 +15,7 @@ import {
 import { validateClinicalInput } from '../../../../core/services/clinical-api';
 import { ClinicalSessionDraftService } from '../../../../core/services/clinical-session-draft.service';
 import { launchClinicalSession } from '../../../../core/services/clinical-session-lifecycle-api';
+import { JobMonitorService } from '../../../../core/services/job-monitor.service';
 import { AgentsStateService, mayReflectAgentChange } from '../../../../core/state/agents-state.service';
 import { AppStateService } from '../../../../core/state/app-state.service';
 import { buildClinicalPayload } from '../../../../core/utils';
@@ -90,6 +91,8 @@ export class AnalysisWizardComponent {
   protected readonly agentsState = inject(AgentsStateService);
   private readonly drafts = inject(ClinicalSessionDraftService);
   private readonly router = inject(Router);
+  private readonly jobs = inject(JobMonitorService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly steps = WIZARD_STEPS;
   readonly livertoxWarning = LIVERTOX_WARNING;
@@ -289,11 +292,15 @@ export class AnalysisWizardComponent {
       this.startError.set(error instanceof Error ? error.message : 'The analysis could not be started.');
       return;
     }
+    // The analysis runs on the server whatever the user does now; the job store reports its outcome.
+    void this.jobs.refresh();
+    // Only follow it to its report if the user is still here: they may have moved on while it started.
     // Navigate first so clearing the draft cannot race with the page's `?session=` sync.
     // Replacing the entry keeps Back from reopening the launched draft's editor URL.
-    await this.router.navigate(['/report', sessionId], { replaceUrl: true });
-    this.reset();
+    if (!this.destroyRef.destroyed) await this.router.navigate(['/report', sessionId], { replaceUrl: true });
     this.drafts.reset();
+    if (this.destroyRef.destroyed) return;
+    this.reset();
     this.started.emit();
   }
 

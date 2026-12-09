@@ -17,6 +17,7 @@ import {
   RuntimeSettingsUpdateRequest,
   RuntimeSettingsValues,
 } from '../../../core/models/settings';
+import { NotificationService } from '../../../core/services/notification.service';
 import { RuntimeSettingsStateService } from '../../../core/state/settings-state.service';
 import {
   StatusMessageComponent,
@@ -261,6 +262,7 @@ const SETTINGS_AUTOSAVE_DELAY_MS = 400;
 export class OperationalSettingsPageComponent implements OnInit, OnDestroy {
   readonly settingsState = inject(RuntimeSettingsStateService);
   private readonly route = inject(ActivatedRoute);
+  private readonly notifications = inject(NotificationService);
 
   readonly section = signal<RuntimeSettingsCategory>('general');
   readonly draft = signal<RuntimeSettingsValues | null>(null);
@@ -293,6 +295,7 @@ export class OperationalSettingsPageComponent implements OnInit, OnDestroy {
     return updatedAt ? formatAppDateTime(updatedAt, updatedAt) : 'Not available';
   });
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private leaving = false;
 
   constructor() {
     this.route.data
@@ -314,6 +317,7 @@ export class OperationalSettingsPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.leaving = true;
     const shouldPersistCurrentSection = this.canPersist();
     this.clearSaveTimer();
     if (shouldPersistCurrentSection) void this.persistChanges();
@@ -366,8 +370,12 @@ export class OperationalSettingsPageComponent implements OnInit, OnDestroy {
         this.statusMessage.set('Settings saved and applied to new runtime work.');
       }
     } catch (error) {
-      if (this.section() === category) {
-        this.statusMessage.set(formatUnknownError(error, 'Unable to save settings.'));
+      const message = formatUnknownError(error, 'Unable to save settings.');
+      // A save started when leaving the page or switching section has no status line left to show it.
+      if (this.leaving || this.section() !== category) {
+        this.notifications.notify(`Settings were not saved: ${message}`, 'error');
+      } else {
+        this.statusMessage.set(message);
       }
     } finally {
       this.isSaving.set(false);
