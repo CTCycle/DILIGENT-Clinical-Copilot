@@ -46,6 +46,7 @@ API_OPERATION_MATRIX: dict[tuple[str, str], str] = {
     ("POST", "/api/system/ollama/start"): "root-runtime.success",
     ("POST", "/api/system/ollama/stop"): "root-runtime.success",
     ("GET", "/api/jobs"): "jobs.monitor-and-cancel",
+    ("GET", "/api/jobs/{job_id}"): "jobs.monitor-and-cancel",
     ("DELETE", "/api/jobs/{job_id}"): "jobs.monitor-and-cancel",
     ("GET", "/api/inspection/dilirank"): "inspection.catalog-reads",
     ("GET", "/api/inspection/dilirank/{drug_id}"): "inspection.not-found-contracts",

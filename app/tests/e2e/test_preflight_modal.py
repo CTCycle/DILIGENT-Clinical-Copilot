@@ -332,7 +332,7 @@ def test_seeded_knowledge_base_lets_unmocked_preflight_reach_review(
     page: Page,
     base_url: str,
 ) -> None:
-    jobs_before = page.request.get(f"{base_url}/api/jobs").json()["jobs"]
+    job_ids_before = {job["job_id"] for job in page.request.get(f"{base_url}/api/jobs").json()["jobs"]}
     page.goto(base_url)
     _fill_valid_fields(page)
     dialog = _open_wizard(page)
@@ -345,4 +345,6 @@ def test_seeded_knowledge_base_lets_unmocked_preflight_reach_review(
     expect(dialog.get_by_role("button", name="Start analysis")).to_be_enabled()
     expect(dialog).not_to_contain_text("blocking issue")
     page.keyboard.press("Escape")
-    assert page.request.get(f"{base_url}/api/jobs").json()["jobs"] == jobs_before
+    # Opening the preflight starts nothing; jobs of earlier tests may still change state.
+    job_ids_after = {job["job_id"] for job in page.request.get(f"{base_url}/api/jobs").json()["jobs"]}
+    assert job_ids_after <= job_ids_before

@@ -12,13 +12,13 @@ from __future__ import annotations
 import json
 import os
 import urllib.request
+import uuid
 from collections.abc import Iterator
 
 import pytest
 from playwright.sync_api import APIRequestContext, Page, expect
 
 FAKE_OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11435")
-MODEL = "ci-pulled:1b"
 
 
 ###############################################################################
@@ -35,8 +35,10 @@ def _configure_pull(*, hold: bool, fail: bool = False) -> None:
 
 ###############################################################################
 def _start_pull(api_context: APIRequestContext) -> str:
+    # A fresh name per pull: an installed model would finish at once.
     response = api_context.post(
-        "/api/models/pull/jobs", params={"name": MODEL, "stream": "true"}
+        "/api/models/pull/jobs",
+        params={"name": f"ci-pulled-{uuid.uuid4().hex[:8]}:1b", "stream": "true"},
     )
     assert response.status == 202, response.text()
     return response.json()["job_id"]
@@ -121,7 +123,9 @@ def test_failed_model_download_is_reported_away_from_its_page(
     expect(alert).to_be_visible(timeout=30_000)
     expect(alert).to_contain_text("simulated registry outage")
     _open_jobs_panel(page)
-    expect(page.locator(".jobs-monitor-item[data-status='failed']")).to_be_visible()
+    failed = page.locator(".jobs-monitor-item[data-status='failed']").filter(has_text="Model download")
+    expect(failed).to_have_count(1)
+    expect(failed).to_contain_text("simulated registry outage")
 
 
 ###############################################################################
