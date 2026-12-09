@@ -1,7 +1,7 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -16,6 +16,8 @@ import {
   fetchDatabaseConfiguration,
   testDatabaseConfiguration,
 } from '../../../core/services/database-settings-api';
+import { JobMonitorService } from '../../../core/services/job-monitor.service';
+import { UnsavedChangesService } from '../../../core/services/unsaved-changes.service';
 
 @Component({
   selector: 'app-database-settings',
@@ -25,6 +27,7 @@ import {
   styleUrl: './database-settings.component.scss',
 })
 export class DatabaseSettingsComponent implements OnInit {
+  private readonly jobs = inject(JobMonitorService);
   readonly configuration = signal<DatabaseConfiguration | null>(null);
   readonly state = signal<DatabaseConfigurationState | null>(null);
   readonly loading = signal(true);
@@ -33,10 +36,20 @@ export class DatabaseSettingsComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly testResult = signal<DatabaseConnectionTest | null>(null);
   readonly password = signal('');
+  /** True while the form holds a connection the application does not use yet. */
+  readonly hasUnsavedChanges = computed(() => {
+    const current = this.configuration();
+    const saved = this.state()?.configuration;
+    return this.password() !== '' || (current !== null && saved !== undefined && JSON.stringify(current) !== JSON.stringify(saved));
+  });
   readonly backendOptions: { value: DatabaseBackend; label: string }[] = [
     { value: 'sqlite', label: 'SQLite' },
     { value: 'postgresql', label: 'PostgreSQL' },
   ];
+
+  constructor() {
+    inject(UnsavedChangesService).track(() => this.hasUnsavedChanges() && !this.saving());
+  }
 
   ngOnInit(): void {
     void this.load();
@@ -74,13 +87,16 @@ export class DatabaseSettingsComponent implements OnInit {
   async testConnection(): Promise<void> {
     const payload = this.buildRequest();
     if (!payload) return;
+    const tested = this.configuration();
     this.testing.set(true);
     this.error.set(null);
     this.testResult.set(null);
     try {
-      this.testResult.set(await testDatabaseConfiguration(payload));
+      const result = await testDatabaseConfiguration(payload);
+      // The form may have been edited meanwhile: the result then describes a connection no longer shown.
+      if (this.configuration() === tested) this.testResult.set(result);
     } catch (error: unknown) {
-      this.error.set(this.errorMessage(error));
+      if (this.configuration() === tested) this.error.set(this.errorMessage(error));
     } finally {
       this.testing.set(false);
     }
@@ -95,6 +111,8 @@ export class DatabaseSettingsComponent implements OnInit {
       await applyDatabaseConfiguration(payload);
       // The API reloads database-backed settings. A page reload refreshes
       // client state held by every other settings and workspace service.
+      // Job state belongs to the replaced database, so it must not be reported as interrupted afterwards.
+      this.jobs.forgetAll();
       window.location.reload();
     } catch (error: unknown) {
       this.error.set(this.errorMessage(error));
