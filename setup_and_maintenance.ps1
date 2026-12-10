@@ -11,6 +11,7 @@ param(
     [ValidateSet('Launch', 'Install', 'RebuildFrontend', 'InitializeDatabase', 'Test', 'ClearCache', 'Uninstall', 'Update', 'CheckForUpdates', 'RemoveAllData', 'KillApplicationProcesses', 'BuildDesktopRelease', 'RemoveDesktopRelease')]
     [string]$Action,
     [switch]$Launch,
+    [switch]$RebuildFrontend,
     [ValidateSet('Standard', 'Development')]
     [string]$InstallationType,
     [ValidatePattern('^\d+\.\d+\.\d+$')]
@@ -585,16 +586,27 @@ function Install-FrontendDependencies {
     Write-Step 'Installing frontend dependencies'
     $nodeModules = Join-Path $ClientDir 'node_modules'
     $angularCli = Join-Path $nodeModules '@angular/cli/bin/ng.js'
-    if (-not $ForceSync -and (Test-Path -LiteralPath $angularCli)) {
-        Write-Info 'Reusing existing frontend dependencies'
+    $dependencyStampPath = Join-Path $nodeModules '.diligent-dependency-state'
+    $dependencyFingerprint = Get-FrontendDependencyFingerprint
+    $recordedFingerprint = if (Test-Path -LiteralPath $dependencyStampPath -PathType Leaf) {
+        (Get-Content -LiteralPath $dependencyStampPath -Raw).Trim()
     }
-    elseif (Test-Path -LiteralPath (Join-Path $ClientDir 'package-lock.json')) {
+    if (-not $ForceSync -and (Test-Path -LiteralPath $angularCli) -and $recordedFingerprint -eq $dependencyFingerprint) {
+        Write-Info 'Frontend dependencies match package.json, lockfile and Node.js version; reusing node_modules'
+        return
+    }
+
+    if (Test-Path -LiteralPath $dependencyStampPath) {
+        Remove-Item -LiteralPath $dependencyStampPath -Force
+    }
+    if (Test-Path -LiteralPath (Join-Path $ClientDir 'package-lock.json')) {
         Write-Info 'Installing frontend dependencies from lockfile without lifecycle scripts'
         Invoke-Checked -FilePath $NpmCmd -ArgumentList @('ci', '--ignore-scripts', '--no-audit', '--no-fund') -WorkingDirectory $ClientDir
     }
     else {
         Invoke-Checked -FilePath $NpmCmd -ArgumentList @('install', '--ignore-scripts', '--no-audit', '--no-fund') -WorkingDirectory $ClientDir
     }
+    Set-Content -LiteralPath $dependencyStampPath -Value $dependencyFingerprint -NoNewline -Encoding utf8
 }
 
 function Get-FrontendBuildInputFiles {
@@ -799,7 +811,6 @@ function Get-FrontendBuildStatus {
     [pscustomobject]@{
         IsCurrent = $isCurrent
         Reason = $reason
-        DependencyInputsChanged = $dependencyInputsChanged
         RecordedFingerprint = if ($null -eq $state) { $null } else { [string]$state.build_fingerprint }
         CurrentFingerprint = $currentFingerprint
     }
@@ -894,8 +905,9 @@ function Build-Frontend {
 # Application lifecycle
 # ============================================================
 function Rebuild-Frontend {
-    Initialize-PortableNodeRuntime
     Import-DotEnv
+    Set-LauncherEnvironment
+    Initialize-PortableNodeRuntime
     Install-FrontendDependencies
     Build-Frontend
     Write-Ok 'Frontend rebuild completed'
@@ -1385,11 +1397,14 @@ function Start-Application {
 
     $frontendBuildStarted = $launchStopwatch.ElapsedMilliseconds
     try {
-        $frontendBuildStatus = Get-FrontendBuildStatus
-        if (-not $frontendBuildStatus.IsCurrent) {
-            Write-Step "Frontend build is $($frontendBuildStatus.Reason); refreshing production output"
+        $frontendBuildReason = if ($RebuildFrontend) { 'RebuildRequested' } else {
+            $frontendBuildStatus = Get-FrontendBuildStatus
+            if ($frontendBuildStatus.IsCurrent) { $null } else { $frontendBuildStatus.Reason }
+        }
+        if ($frontendBuildReason) {
+            Write-Step "Frontend build is $frontendBuildReason; refreshing production output"
             Initialize-PortableNodeRuntime
-            Install-FrontendDependencies -ForceSync:$frontendBuildStatus.DependencyInputsChanged
+            Install-FrontendDependencies
             Build-Frontend
         }
         else {
@@ -2906,6 +2921,7 @@ function Invoke-RemoveDesktopReleaseMenu {
 
 try {
     if ($Launch -and $Action) { throw 'Use either -Launch or -Action, not both.' }
+    if ($RebuildFrontend -and -not $Launch -and $Action -ne 'Launch') { throw 'Use -RebuildFrontend together with -Launch.' }
     if ($Launch) {
         Invoke-TrackedLauncherAction -Name 'Launch application' -Operation {
             Start-Application
