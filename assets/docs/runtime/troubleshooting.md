@@ -1,5 +1,5 @@
 # Runtime Troubleshooting
-Last updated: 2026-12-03
+Last updated: 2026-12-11
 
 ## Scope
 This file covers recurring local startup and launch failures.
@@ -64,13 +64,17 @@ Source-mode launch reuses `app/client/dist/browser/index.html` only when
 fingerprints match the current production inputs. The marker does not use
 timestamps. A missing output, missing/corrupt marker, changed production source
 or configuration, changed dependency manifest, changed pinned Node version, or
-changed build contract causes a rebuild. Dependency-manifest changes and an
-unknown prior marker also run `npm ci` from `package-lock.json` first.
+changed build contract causes a rebuild. Before rebuilding, `npm ci` runs from
+`package-lock.json` only when `app/client/node_modules/.diligent-dependency-state`
+is missing or no longer matches `package.json`, `package-lock.json`, and the
+pinned Node version; otherwise `node_modules` is reused. Delete that stamp to
+force a clean dependency install on the next rebuild.
 
 Changes to `*.spec.ts`, `tsconfig.spec.json`,
 `scripts/preview-server.mjs`, `scripts/ng-serve.mjs`, `settings/.env`, backend
 Python, documentation, and QA files do not cause an Angular production rebuild.
-Use `-Action RebuildFrontend` for an unconditional rebuild, or
+Use `start_on_windows.bat -RebuildFrontend` to force a rebuild while launching,
+`-Action RebuildFrontend` for an unconditional rebuild without launching, or
 `-Action Install` to resynchronize all install dependencies and rebuild.
 
 ## Source SPA is blank or a built asset returns 404

@@ -136,7 +136,7 @@ The repository includes a PowerShell launcher. From the repository root, run:
 .\start_on_windows.bat
 ```
 
-The batch launcher prepares and starts the local app. Keep its window open while using DILIGENT. Run pwsh .\setup_and_maintenance.ps1 to open the setup and maintenance menu. By default, the source app is available at `http://127.0.0.1:7690`. See [Getting started](assets/docs/user/getting_started.md) for setup details and [runtime modes](assets/docs/runtime/modes.md) for development options.
+The batch launcher prepares and starts the local app. Keep its window open while using DILIGENT. If the interface looks out of date after a source change, run `.\start_on_windows.bat -RebuildFrontend` to force a frontend rebuild. Run pwsh .\setup_and_maintenance.ps1 to open the setup and maintenance menu. By default, the source app is available at `http://127.0.0.1:7690`. See [Getting started](assets/docs/user/getting_started.md) for setup details and [runtime modes](assets/docs/runtime/modes.md) for development options.
 
 ## Typical workflow
 

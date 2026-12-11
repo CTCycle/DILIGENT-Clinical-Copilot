@@ -1,5 +1,5 @@
 # API Surface
-Last updated: 2026-12-08
+Last updated: 2026-12-11
 
 `/api/agents` manages reusable versioned agents that bundle the DILI Assessment, DILI Report Review and Timeline capabilities (see
 Agent Routes below). `/api/model-config` manages only the shared provider
@@ -30,8 +30,9 @@ All business APIs are mounted under `/api`. The frontend uses `/api` as the stab
 - `GET /api/system/status` (non-cacheable, always HTTP 200: provider availability, Ollama reachability and `ollama_control` state/ownership, and system-wide CPU, RAM and GPU VRAM; unavailable readings are `null`)
 - `POST /api/system/ollama/start` (launches `ollama serve` on a loopback endpoint; HTTP 409 with a message when it cannot start)
 - `POST /api/system/ollama/stop` (stops only the process DILIGENT launched; HTTP 409 otherwise)
-- `GET /api/jobs` (non-cacheable summary of active and recent jobs for the global Jobs monitor)
-- `DELETE /api/jobs/{job_id}` (cooperative cancel; refused for `session_revision` and `session_timeline`, which are cancelled from their own pages). Clinical rows carry `session_id`.
+- `GET /api/jobs` (non-cacheable `JobSummaryListResponse`: `instance_id` of the backend job manager plus active jobs and the 20 most recent finished ones. Each `JobSummary` carries `resource_key`, `version`, `cancellable` and `result` (always `null` for clinical jobs). Queued clinical sessions without a worker are listed as pending `clinical` jobs with id `session-{session_id}`; they are cancelled through the clinical session route.)
+- `GET /api/jobs/{job_id}` (non-cacheable `JobSummary` for one job; 404 when unknown)
+- `DELETE /api/jobs/{job_id}` (cooperative cancel; 404 when unknown; 409 for `session_revision` and `session_timeline`, which use their own cancel routes, and 409 once a job is committing its result). Clinical rows carry `session_id`.
 - `GET /api/clinical/section-template`
 - `POST /api/clinical/validate-input`
 - `POST /api/clinical/sessions` (create a `draft` session; 201)
@@ -265,7 +266,10 @@ one of `openai`, `gemini`, `deepseek`, `anthropic`, `opencode`, or `brave`.
 - Timeline deletion is scoped by both session and timeline identifiers and returns 404
   when that exact persisted timeline does not exist.
 - Clinical and inspection workflows rely on job polling for long-running work.
-  Angular feature trackers use the shared `JobPollingService`.
+  The Angular client keeps all job state in the root `JobMonitorService`.
+- Inspection update, revision and timeline cancel routes return 409 once the
+  job is committing its result ("being saved"), and 404 for an unknown or
+  finished job.
 - Revision jobs expose the implemented bounded revision workflow: start and
   status, persisted run/context/plan/step/tool-trace/artifact reads, draft
   report validation, QA, optional `agentic_revision` session creation, and

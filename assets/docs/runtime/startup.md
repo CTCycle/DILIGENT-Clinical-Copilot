@@ -1,5 +1,5 @@
 # Startup
-Last updated: 2026-11-25
+Last updated: 2026-12-11
 
 ## Recommended Local Startup
 On Windows, start_on_windows.bat starts the app through PowerShell 7 (pwsh). Run pwsh .\setup_and_maintenance.ps1 to open the setup and maintenance menu.
@@ -115,11 +115,20 @@ pinned Node version, the build command, and the effective
 `VITE_API_BASE_URL`. It excludes preview/dev-server scripts, other
 `settings/.env` values, backend Python, QA files, and documentation. A missing,
 corrupt, old-schema, or stale output marker, or a missing recorded output file,
-triggers one source-mode rebuild. Dependency-manifest or pinned-Node changes
-run `npm ci` from the tracked lockfile before that build; source or build-script
-changes reuse installed dependencies. The marker is written only after a
-successful build whose inputs are unchanged, using an atomic replacement.
-Desktop-release staging output does not require this marker.
+triggers one source-mode rebuild. `start_on_windows.bat -RebuildFrontend` (or
+`.\setup_and_maintenance.ps1 -Launch -RebuildFrontend`) forces that rebuild
+regardless of the marker; the switch is rejected without `-Launch` or
+`-Action Launch`.
+
+Before any rebuild the launcher checks
+`app/client/node_modules/.diligent-dependency-state`, a stamp holding the
+fingerprint of `package.json`, `package-lock.json`, and the pinned Node version.
+It runs `npm ci` from the tracked lockfile only when the stamp is missing or
+differs, or `@angular/cli` is not installed; otherwise it reuses
+`node_modules`. The stamp is removed before `npm ci` and rewritten after it
+succeeds. The build marker is written only after a successful build whose inputs
+are unchanged, using an atomic replacement. Desktop-release staging output does
+not require this marker.
 
 ## Source-mode port conflicts
 

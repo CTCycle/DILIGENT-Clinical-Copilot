@@ -1,9 +1,9 @@
 # Local Deployment
-Last updated: 2026-11-25
+Last updated: 2026-12-11
 
 ## Supported Runtime
 - DILIGENT supports local single-user operation.
-- On Windows, `setup_and_maintenance.ps1` prepares only the warm-launch runtime prerequisites on a normal launch; backend/runtime repair and explicit installation use the tracked `app/server/uv.lock`. The frontend build is normally produced by Install dependencies menu option, can be rebuilt independently with Rebuild frontend menu option or `-Action RebuildFrontend`, and is rebuilt by direct launch only when its deterministic build state is missing, unreadable, stale, or its output is missing. Option 5 checks origin/main without changing the checkout, while option 6 updates source only from a non-detached, clean `main` checkout with `git pull --ff-only origin main`; it does not switch branches or modify local changes.
+- On Windows, `setup_and_maintenance.ps1` prepares only the warm-launch runtime prerequisites on a normal launch; backend/runtime repair and explicit installation use the tracked `app/server/uv.lock`. The frontend build is normally produced by Install dependencies menu option, can be rebuilt independently with Rebuild frontend menu option or `-Action RebuildFrontend`, or forced during launch with `-Launch -RebuildFrontend`, and is rebuilt by direct launch only when its deterministic build state is missing, unreadable, stale, or its output is missing. Option 5 checks origin/main without changing the checkout, while option 6 updates source only from a non-detached, clean `main` checkout with `git pull --ff-only origin main`; it does not switch branches or modify local changes.
 - The release frontend runtime is Node.js 22.13.0, matching the launcher and CI.
 - Desktop release builds use Rust 1.95.0 with the `x86_64-pc-windows-msvc` target, Python 3.14.7, uv 0.11.30, and PyInstaller 6.21.0.
 - RAG requires `numpy`, `onnxruntime`, and `tokenizers`; the canonical artifact is a pinned AVX2 `uint8` ONNX model. PyTorch and Sentence Transformers are not required.
@@ -27,8 +27,9 @@ paths and SHA-256 content digests; mtimes are not used.
 
 The build fingerprint covers production files under `app/client/src/` except
 `*.spec.ts`, `app/client/public/**`, `package.json`, `package-lock.json`,
-`angular.json`, `tsconfig.json`, `tsconfig.app.json`, the pinned launcher Node
-version, and the build command. Changes to spec files, `tsconfig.spec.json`,
+`angular.json`, `tsconfig.json`, `tsconfig.app.json`, `scripts/build.mjs`,
+`scripts/runtime-config.mjs`, the pinned launcher Node version, the build
+command, and the effective `VITE_API_BASE_URL`. Changes to spec files, `tsconfig.spec.json`,
 preview/dev-server scripts, `settings/.env`, backend
 Python, documentation, and QA files do not invalidate the production build.
 
@@ -36,9 +37,10 @@ Automatic source-mode behavior is:
 
 - valid current marker and output: reuse exactly as-is; no Angular build or npm dependency synchronization
 - missing output, missing marker, corrupt marker, or fingerprint/contract mismatch: rebuild
-- dependency-manifest or pinned-Node change, or an unknown prior marker: run `npm ci` from the tracked lockfile before rebuilding
+- `-Launch -RebuildFrontend` (also `start_on_windows.bat -RebuildFrontend`): rebuild unconditionally during launch; the switch is rejected without `-Launch` or `-Action Launch`
+- before any rebuild: run `npm ci` from the tracked lockfile only when `app/client/node_modules/.diligent-dependency-state` is missing or does not match the fingerprint of `package.json`, `package-lock.json`, and the pinned Node version, or `@angular/cli` is not installed; otherwise reuse `node_modules`
 - Install dependencies / -Action Install: synchronize backend and frontend dependencies and rebuild
-- Rebuild frontend menu option / `-Action RebuildFrontend`: rebuild unconditionally
+- Rebuild frontend menu option / `-Action RebuildFrontend`: check the dependency stamp, then rebuild unconditionally
 - update/check-for-update actions: do not build the frontend
 
 The launcher calculates the source fingerprint before and after `npm run build`

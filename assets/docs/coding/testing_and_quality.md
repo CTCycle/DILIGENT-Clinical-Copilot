@@ -1,5 +1,5 @@
 # Testing and Quality
-Last updated: 2026-11-30
+Last updated: 2026-12-11
 
 ## Testing standards
 
@@ -26,9 +26,13 @@ The canonical browser command, from the repository root, is:
 .\app\tests\ci\run_browser_e2e.ps1 -Suite Full
 ~~~
 
-The Full harness seeds an isolated SQLite database through repositories, starts a controlled Ollama protocol fixture and the application services, runs the browser suite, validates JUnit results, emits diagnostics, and cleans up its process trees. It fails when a mandatory test is skipped. It seeds one real drug (amoxicillin) from `app/tests/fixtures/amoxicillin_knowledge_base.json` so preflight passes. It excludes the live-provider, local-Ollama, and heavyweight real-embedding lanes; those are explicit.
+The Full harness seeds an isolated SQLite database through repositories, starts a controlled Ollama protocol fixture (`app/tests/ci/fake_ollama.py`, port 11435) and the application services on ports 7690/9847, runs every test under `app/tests/e2e` except `test_live_provider_flow.py` and `test_multilingual_embedding_runtime.py`, validates JUnit results, emits diagnostics, and cleans up its process trees. It fails when a mandatory test is skipped. It seeds one real drug (amoxicillin) from `app/tests/fixtures/amoxicillin_knowledge_base.json` so preflight passes. `test_local_ollama_flow.py` runs in Full against the fixture, which serves the default `qwen3.5:2b`; only the LocalOllama lane proves a real model. `test_job_persistence.py` drives model downloads through the fixture's controllable pull stream to check that background jobs survive navigation, refresh, failure away from their page, and a connection loss, and that unsaved case input asks before it is discarded. Logs and JUnit output go to `runtimes/cache/pytest/browser-e2e-logs/`.
 
-Run backend unit tests from `app/server` with `.\.venv\Scripts\python.exe -m pytest ..\tests\unit -q`. Run frontend unit tests from the repository root with `npm.cmd --prefix app/client run test -- --no-watch`. Runtime network configuration tests are part of the Vitest suite; there is no separate Node test command.
+If the Chromium build in `runtimes/cache/playwright` does not match the installed Playwright package (Playwright reports that the browser executable does not exist), run the lane against an installed browser instead of reinstalling: `.\app\tests\ci\run_browser_e2e.ps1 -Suite Full -BrowserChannel msedge` (`chrome` is also accepted). CI installs a matching Chromium and does not pass a channel.
+
+Run backend unit tests from `app/server` with `.\.venv\Scripts\python.exe -m pytest ..\tests\unit -q`. Run frontend unit tests from the repository root with `npm.cmd --prefix app/client run test -- --no-watch`. Runtime network configuration tests are part of the Vitest suite; there is no separate Node test command. `app\tests\run_tests.bat` is a local menu runner; it first runs `app\tests\test_launcher_cleanup.ps1`, the launcher cleanup safety fixtures, which are not part of CI.
+
+Reference local timings after the 2026-12-09 suite trim, on a developer workstation: backend unit about 90 s, persistence (SQLite only) about 15 s, Vitest about 20 s, browser Full (msedge channel) about 175 s.
 
 The deterministic fixture supplies the model API responses needed by mandatory browser coverage. It does not prove compatibility with an installed Ollama model or real embedding execution.
 
@@ -62,6 +66,22 @@ Set-Location .\app\server
 ~~~
 
 Without TEST_DATABASE_URL, PostgreSQL parameterizations are intentionally skipped. The hosted persistence contract remains the acceptance gate for both engines.
+
+## Launcher frontend rebuild check
+
+After changing launcher build or dependency logic, run real `.\setup_and_maintenance.ps1 -Launch` invocations, stop each after the readiness line, and confirm that port 7690 is released. Expected outcomes:
+
+| Scenario | Expected frontend phase |
+|---|---|
+| No build marker and no dependency stamp | `npm ci`, then build |
+| Warm relaunch | dependencies and build skipped (well under 1 s) |
+| `*.spec.ts` edit | skipped |
+| Production source edit (for example `src/main.ts`) | build only; `node_modules` reused |
+| Deleted `dist/browser` asset | build (`BuildArtifactsMissing`) |
+| Stale dependency stamp with missing build marker | `npm ci`, then build |
+| `-Launch -RebuildFrontend` | forced build; `node_modules` reused |
+| Syntax error in source | build fails, no marker written; next launch rebuilds |
+| `-Action RebuildFrontend` | dependency-stamp check, then build |
 
 ## Quality and documentation review
 
