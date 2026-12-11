@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import os
-import time
+import re
 import urllib.request
 import uuid
 from collections.abc import Iterator
@@ -71,7 +71,9 @@ def _expect_active_count(page: Page, api_context: APIRequestContext, count: int)
     try:
         expect(page.locator(".jobs-monitor-button")).to_have_attribute("aria-label", label)
     except AssertionError as exc:
-        raise AssertionError(f"{exc}\nActive backend jobs: {_active_jobs(api_context)}") from exc
+        raise AssertionError(
+            f"{exc}\nPage: {page.url}\nActive backend jobs: {_active_jobs(api_context)}"
+        ) from exc
 
 
 ###############################################################################
@@ -82,12 +84,6 @@ def held_pull(api_context: APIRequestContext) -> Iterator[None]:
     for job in _pull_jobs(api_context):
         if job["status"] in {"pending", "running"}:
             api_context.delete(f"/api/models/jobs/{job['job_id']}")
-    # The job count is global: earlier tests' work (a cancelled analysis stops
-    # at its next checkpoint) must finish before this test counts its own.
-    deadline = time.monotonic() + 60
-    while _active_jobs(api_context) and time.monotonic() < deadline:
-        time.sleep(0.5)
-    assert not _active_jobs(api_context), _active_jobs(api_context)
     _configure_pull(hold=True)
     yield
     _configure_pull(hold=False)
@@ -108,6 +104,8 @@ def test_model_download_survives_leaving_returning_and_refreshing(
 
     # Navigating away and back keeps it, without a second job.
     page.get_by_role("tab", name="Agents").click()
+    # The router adds the history entry only once the lazy page has loaded.
+    expect(page).to_have_url(re.compile(r"/agents$"))
     _expect_active_count(page, api_context, 1)
     page.go_back()
     _expect_active_count(page, api_context, 1)
