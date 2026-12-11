@@ -222,7 +222,7 @@ class ClinicalSessionScheduler:
             raise SessionNotCancellableError(state["status"])
         job_id = state.get("job_id")
         job = self.job_manager.get_job_status(job_id) if job_id else None
-        if job is not None and job["status"] in ("pending", "running"):
+        if job_id and job is not None and job["status"] in ("pending", "running"):
             if self.job_manager.cancel_job(job_id) is None:
                 # The report is already being saved.
                 raise SessionNotCancellableError("finishing")
