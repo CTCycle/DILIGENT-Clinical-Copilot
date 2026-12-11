@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import time
 from decimal import Decimal
 
 from playwright.sync_api import Page, expect
@@ -232,8 +233,13 @@ def test_every_operational_setting_autosaves_and_survives_reload(
                 _set_control(control, initial_category[key])
         restored = response_info.value
         assert restored.status == 200, restored.text()
-        assert restored.json()["values"][category] == initial_category
-        assert _api_state(page, api_base_url, "/api/settings")["values"][category] == initial_category
+        # Fills slower than the autosave debounce arrive as more than one write.
+        deadline = time.monotonic() + 10
+        stored = _api_state(page, api_base_url, "/api/settings")["values"][category]
+        while stored != initial_category and time.monotonic() < deadline:
+            page.wait_for_timeout(200)
+            stored = _api_state(page, api_base_url, "/api/settings")["values"][category]
+        assert stored == initial_category
 
 
 ###############################################################################

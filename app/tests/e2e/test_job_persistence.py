@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.request
 import uuid
 from collections.abc import Iterator
@@ -58,6 +59,22 @@ def _open_jobs_panel(page: Page) -> None:
 
 
 ###############################################################################
+def _active_jobs(api_context: APIRequestContext) -> list[dict]:
+    response = api_context.get("/api/jobs")
+    assert response.status == 200, response.text()
+    return [job for job in response.json()["jobs"] if job["status"] in {"pending", "running"}]
+
+
+###############################################################################
+def _expect_active_count(page: Page, api_context: APIRequestContext, count: int) -> None:
+    label = f"Background jobs, {count} active" if count else "Background jobs"
+    try:
+        expect(page.locator(".jobs-monitor-button")).to_have_attribute("aria-label", label)
+    except AssertionError as exc:
+        raise AssertionError(f"{exc}\nActive backend jobs: {_active_jobs(api_context)}") from exc
+
+
+###############################################################################
 @pytest.fixture
 def held_pull(api_context: APIRequestContext) -> Iterator[None]:
     # Every test starts from a finished pull queue and leaves one behind.
@@ -65,6 +82,12 @@ def held_pull(api_context: APIRequestContext) -> Iterator[None]:
     for job in _pull_jobs(api_context):
         if job["status"] in {"pending", "running"}:
             api_context.delete(f"/api/models/jobs/{job['job_id']}")
+    # The job count is global: earlier tests' work (a cancelled analysis stops
+    # at its next checkpoint) must finish before this test counts its own.
+    deadline = time.monotonic() + 60
+    while _active_jobs(api_context) and time.monotonic() < deadline:
+        time.sleep(0.5)
+    assert not _active_jobs(api_context), _active_jobs(api_context)
     _configure_pull(hold=True)
     yield
     _configure_pull(hold=False)
@@ -78,20 +101,20 @@ def test_model_download_survives_leaving_returning_and_refreshing(
     page.goto(base_url)
 
     # Running while the user is on an unrelated page.
-    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+    _expect_active_count(page, api_context, 1)
     _open_jobs_panel(page)
     running = page.locator(".jobs-monitor-item[data-status='running']")
     expect(running).to_contain_text("Model download")
 
     # Navigating away and back keeps it, without a second job.
     page.get_by_role("tab", name="Agents").click()
-    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+    _expect_active_count(page, api_context, 1)
     page.go_back()
-    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+    _expect_active_count(page, api_context, 1)
 
     # So does a refresh.
     page.reload()
-    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+    _expect_active_count(page, api_context, 1)
     assert [job["job_id"] for job in _pull_jobs(api_context)] == [job_id]
 
     # Finishing is announced wherever the user is, once.
@@ -99,7 +122,7 @@ def test_model_download_survives_leaving_returning_and_refreshing(
     expect(page.get_by_role("status").filter(has_text="Model download completed.")).to_be_visible(
         timeout=30_000
     )
-    expect(page.get_by_role("button", name="Background jobs", exact=True)).to_be_visible()
+    _expect_active_count(page, api_context, 0)
     assert _pull_jobs(api_context)[0]["status"] == "completed"
 
 
@@ -109,7 +132,7 @@ def test_failed_model_download_is_reported_away_from_its_page(
 ) -> None:
     _start_pull(api_context)
     page.goto(base_url)
-    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+    _expect_active_count(page, api_context, 1)
 
     page.get_by_role("tab", name="Agents").click()
     _configure_pull(hold=False, fail=True)
@@ -129,7 +152,7 @@ def test_job_tracking_resumes_after_a_connection_loss(
 ) -> None:
     _start_pull(api_context)
     page.goto(base_url)
-    expect(page.get_by_role("button", name="Background jobs, 1 active")).to_be_visible()
+    _expect_active_count(page, api_context, 1)
     _open_jobs_panel(page)
 
     page.context.set_offline(True)
