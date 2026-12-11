@@ -2,6 +2,41 @@
 
 Release notes for DILIGENT Clinical Copilot. Earlier releases (v3.5.1 and before) are described on the [GitHub Releases](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases) page.
 
+## 3.8.0 (2026-12-11)
+
+Compared with v3.7.1 (2026-12-01). Minor release: background work is tracked application-wide and survives navigation, refreshes and connection loss. There are no database migrations, and v3.7.1, v3.7.0 and v3.6.0 installations upgrade in place.
+
+### Highlights
+
+- **Background jobs follow you across the app.** A single job store now tracks model downloads, knowledge updates, report revisions, timelines and timetable generation. Leaving and returning to a page, refreshing, a short connection loss or a backend restart no longer loses or misreports a job; a job that vanished with a restart is shown as interrupted. Outcomes are announced once, whichever page is open.
+- **Queued analyses appear in Background jobs** while they wait for a free slot, and can be cancelled from there.
+- **Unsaved edits are protected.** Leaving a clinical session or switching to another one with unsaved report or metadata edits asks first, and closing or refreshing the app asks first while the case form, a clinical session or the Database settings form holds unsaved input.
+- **Launcher:** `start_on_windows.bat -RebuildFrontend` forces a frontend rebuild, and frontend dependencies are reinstalled whenever `package-lock.json` or the pinned Node version changes. Cache cleanup and uninstall planning are about twice as fast.
+
+### Fixes
+
+- A job is never reported as cancelled after it has saved its result; cancel requests at that point return a conflict.
+- Failed or truncated model downloads are reported as failures, and a refused duplicate start attaches to the download or knowledge update already running.
+- Knowledge updates: an older "Update all" run no longer overrides a newer single-source run, a cancelled run is no longer labelled Completed, and alias decisions or deletes run one at a time.
+- Settings and agents: saves made while leaving a page report failures instead of redirecting, an unedited RAG index draft is never written over stored settings, and stale connection-test results are cleared.
+- Late responses no longer overwrite newer state in inspection resources, the access-key dialog or the catalog busy indicator.
+- Sessions with a running timeline or revision cannot be deleted; finished jobs are cleared when switching databases.
+
+### API
+
+- `GET /api/inspection/jobs` is removed; `GET /api/jobs` lists every job, including queued analyses, and `GET /api/jobs/{job_id}` reads one. The bundled client is the only consumer of these routes.
+
+### Maintenance
+
+- Dependency updates for advisories: `filelock` 4.5.0 (Python), `serde_json` 1.0.157 (desktop shell) and a `tar` 8.1.7 override for the Angular CLI (development only).
+- README screenshots retaken (ten views, including preflight, Agents and the agent editor); runtime, API and testing documentation updated.
+- Leaner automated test suites with the same coverage; the release upgrade test now starts from the published v3.7.1 installer.
+
+### Upgrade notes
+
+- Install over v3.7.1, v3.7.0 or v3.6.0; data is kept. Earlier releases must first be upgraded to v3.6.0.
+- Both MSI and portable builds remain unsigned.
+
 ## 3.7.1 (2026-12-01)
 
 Compared with v3.7.0 (2026-11-30). Patch release: fixes, performance and dependency updates only. There are no database migrations, and v3.7.0 and v3.6.0 installations upgrade in place.

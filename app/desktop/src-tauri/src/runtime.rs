@@ -398,7 +398,7 @@ mod tests {
         let executable = root.join("b/DILIGENTBackend.exe");
         fs::write(&executable, b"original").unwrap();
         let manifest = RuntimeManifest {
-            release_version: "3.7.1".into(),
+            release_version: "3.8.0".into(),
             files: vec![RuntimeFile {
                 path: "b/DILIGENTBackend.exe".into(),
                 size: 8,
