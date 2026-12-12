@@ -31,6 +31,12 @@ NCBI_TEST_EMAIL = "developer@example.org"
 
 
 ###############################################################################
+async def _call_mocked(handler: Any, operation: Any) -> Any:
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        return await operation(client)
+
+
+###############################################################################
 def _response_json(request: httpx.Request, payload: dict[str, Any]) -> httpx.Response:
     return httpx.Response(
         200,
@@ -134,14 +140,14 @@ def test_esearch_and_esummary_use_ncbi_identity_and_exact_rid() -> None:
             )
         return httpx.Response(404, request=request)
 
-    async def resolve() -> dict[str, Any]:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            return await search_bookshelf_record(
-                client,
-                contact_email="developer@example.org",
-            )
-
-    record = asyncio.run(resolve())
+    record = asyncio.run(
+        _call_mocked(
+            handler,
+            lambda client: search_bookshelf_record(
+                client, contact_email="developer@example.org"
+            ),
+        )
+    )
 
     assert record["RID"] == "NBK571102"
     assert requests[0].url.params["db"] == "books"
@@ -167,12 +173,25 @@ def test_esummary_rejects_missing_or_conflicting_rid() -> None:
             },
         )
 
-    async def resolve() -> None:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            await search_bookshelf_record(client, contact_email=NCBI_TEST_EMAIL)
-
     with pytest.raises(NCBIClientError, match="conflicting"):
-        asyncio.run(resolve())
+        asyncio.run(
+            _call_mocked(
+                handler,
+                lambda client: search_bookshelf_record(
+                    client, contact_email=NCBI_TEST_EMAIL
+                ),
+            )
+        )
+
+
+###############################################################################
+async def _resolve_oai_master_list(handler: Any) -> str | None:
+    return await _call_mocked(
+        handler,
+        lambda client: resolve_books_oai_master_list_url(
+            client, contact_email=NCBI_TEST_EMAIL
+        ),
+    )
 
 
 ###############################################################################
@@ -231,13 +250,7 @@ def test_books_oai_resolves_dynamic_master_list_link_and_identifier() -> None:
         requests.append(request)
         return _oai_handler(b"")(request)
 
-    async def resolve() -> str | None:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            return await resolve_books_oai_master_list_url(
-                client, contact_email=NCBI_TEST_EMAIL
-            )
-
-    assert asyncio.run(resolve()) == MASTER_URL
+    assert asyncio.run(_resolve_oai_master_list(handler)) == MASTER_URL
     assert requests[0].url.params["identifier"] == "oai:books.ncbi.nlm.nih.gov:571102"
     assert requests[1].url.params["identifier"] == "oai:books.ncbi.nlm.nih.gov:571102"
     assert requests[1].url.params["metadataPrefix"] == "nbk_ftext"
@@ -245,17 +258,8 @@ def test_books_oai_resolves_dynamic_master_list_link_and_identifier() -> None:
 
 ###############################################################################
 def test_books_oai_resolves_safe_relative_master_list_link() -> None:
-    async def resolve() -> str | None:
-        async with httpx.AsyncClient(
-            transport=httpx.MockTransport(
-                _oai_handler(b"", link="masterlist02-26.xlsx")
-            )
-        ) as client:
-            return await resolve_books_oai_master_list_url(
-                client, contact_email=NCBI_TEST_EMAIL
-            )
-
-    assert asyncio.run(resolve()) == MASTER_URL.replace(
+    handler = _oai_handler(b"", link="masterlist02-26.xlsx")
+    assert asyncio.run(_resolve_oai_master_list(handler)) == MASTER_URL.replace(
         "masterlist99-27", "masterlist02-26"
     )
 
@@ -269,15 +273,8 @@ def test_books_oai_resolves_safe_relative_master_list_link() -> None:
     ],
 )
 def test_books_oai_rejects_foreign_or_wrong_book_links(link: str) -> None:
-    async def resolve() -> str | None:
-        async with httpx.AsyncClient(
-            transport=httpx.MockTransport(_oai_handler(b"", link=link))
-        ) as client:
-            return await resolve_books_oai_master_list_url(
-                client, contact_email=NCBI_TEST_EMAIL
-            )
-
-    assert asyncio.run(resolve()) is None
+    handler = _oai_handler(b"", link=link)
+    assert asyncio.run(_resolve_oai_master_list(handler)) is None
 
 
 ###############################################################################
@@ -354,36 +351,36 @@ def test_litarch_file_list_resolves_exact_accession_and_dynamic_directory() -> N
             request=request,
         )
 
-    async def resolve() -> str:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            return await livertox_download.resolve_litarch_archive(
-                client, contact_email=NCBI_TEST_EMAIL
-            )
+    assert asyncio.run(_resolve_litarch(handler)) == ARCHIVE_URL
 
-    assert asyncio.run(resolve()) == ARCHIVE_URL
+
+###############################################################################
+async def _resolve_litarch(handler: Any) -> str:
+    return await _call_mocked(
+        handler,
+        lambda client: livertox_download.resolve_litarch_archive(
+            client, contact_email=NCBI_TEST_EMAIL
+        ),
+    )
+
+
+###############################################################################
+def _csv_handler(csv_payload: str) -> Any:
+    return lambda request: httpx.Response(200, text=csv_payload, request=request)
 
 
 ###############################################################################
 def test_litarch_file_list_rejects_conflicting_and_unsafe_paths() -> None:
-    async def resolve(csv_payload: str) -> str:
-        def handler(request: httpx.Request) -> httpx.Response:
-            return httpx.Response(200, text=csv_payload, request=request)
-
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            return await livertox_download.resolve_litarch_archive(
-                client, contact_email=NCBI_TEST_EMAIL
-            )
-
+    conflicting = (
+        "path,title,accession\n"
+        "aa/aa/livertox_NBK547852.tar.gz,LiverTox,NBK547852\n"
+        "bb/bb/livertox_NBK547852.tar.gz,LiverTox,NBK547852\n"
+    )
+    unsafe = "../livertox_NBK547852.tar.gz,LiverTox,NBK547852\n"
     with pytest.raises(RuntimeError, match="conflicting"):
-        asyncio.run(
-            resolve(
-                "path,title,accession\n"
-                "aa/aa/livertox_NBK547852.tar.gz,LiverTox,NBK547852\n"
-                "bb/bb/livertox_NBK547852.tar.gz,LiverTox,NBK547852\n"
-            )
-        )
+        asyncio.run(_resolve_litarch(_csv_handler(conflicting)))
     with pytest.raises(RuntimeError, match="unsafe"):
-        asyncio.run(resolve("../livertox_NBK547852.tar.gz,LiverTox,NBK547852\n"))
+        asyncio.run(_resolve_litarch(_csv_handler(unsafe)))
 
 
 ###############################################################################
@@ -512,12 +509,13 @@ def test_ncbi_failures_are_sanitized_and_do_not_return_contact_email() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, text="not-json", request=request)
 
-    async def resolve() -> None:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            await search_bookshelf_record(client, contact_email=contact)
-
     with pytest.raises(NCBIClientError) as error:
-        asyncio.run(resolve())
+        asyncio.run(
+            _call_mocked(
+                handler,
+                lambda client: search_bookshelf_record(client, contact_email=contact),
+            )
+        )
     assert contact not in str(error.value)
     assert contact in build_ncbi_http_headers(contact)["User-Agent"]
 
@@ -531,12 +529,15 @@ def test_ncbi_request_without_usable_contact_omits_email(contact_email: str) -> 
         requests.append(request)
         return _response_json(request, {"esearchresult": {"idlist": []}})
 
-    async def resolve() -> None:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            await search_bookshelf_record(client, contact_email=contact_email)
-
     with pytest.raises(NCBIClientError):
-        asyncio.run(resolve())
+        asyncio.run(
+            _call_mocked(
+                handler,
+                lambda client: search_bookshelf_record(
+                    client, contact_email=contact_email
+                ),
+            )
+        )
     assert len(requests) == 1
     assert "email" not in requests[0].url.params
     assert "contact=" not in build_ncbi_http_headers("")["User-Agent"]
@@ -557,9 +558,11 @@ def test_ncbi_contact_is_not_written_to_discovery_logs(caplog) -> None:  # type:
             )
         return httpx.Response(503, request=request)
 
-    async def resolve() -> str | None:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            return await livertox_download.resolve_master_list_url(updater, client)
-
-    assert asyncio.run(resolve()) is None
+    resolved = asyncio.run(
+        _call_mocked(
+            handler,
+            lambda client: livertox_download.resolve_master_list_url(updater, client),
+        )
+    )
+    assert resolved is None
     assert contact not in caplog.text

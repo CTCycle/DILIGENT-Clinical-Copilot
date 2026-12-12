@@ -410,17 +410,11 @@ class AnalysisRunner:
 
         logger.info("Composing final clinical report for current patient")
         self.emit_progress(progress_callback, stage="report_composition", fraction=0.0)
-        async def tracked_conclusion(**kwargs: Any) -> str | None:
-            conclusion: str | None = await self.drug_analysis.generate_conclusion(**kwargs)
-            if not conclusion:
-                incomplete_sections.append("global synthesis")
-            return conclusion
-
         final_report = await self.report_finalizer.finalize_report(
             entries,
             clinical_context=normalized_context,
             report_language=report_language,
-            generate_conclusion=tracked_conclusion,
+            generate_conclusion=partial(self._tracked_conclusion, incomplete_sections),
         )
         if incomplete_sections:
             self.pipeline_issues.append(
@@ -438,6 +432,15 @@ class AnalysisRunner:
             )
         self.emit_progress(progress_callback, stage="report_composition", fraction=1.0)
         return PatientDrugClinicalReport(entries=entries, final_report=final_report)
+
+    # -------------------------------------------------------------------------
+    async def _tracked_conclusion(
+        self, incomplete_sections: list[str], **kwargs: Any
+    ) -> str | None:
+        conclusion: str | None = await self.drug_analysis.generate_conclusion(**kwargs)
+        if not conclusion:
+            incomplete_sections.append("global synthesis")
+        return conclusion
 
     # -------------------------------------------------------------------------
     @staticmethod

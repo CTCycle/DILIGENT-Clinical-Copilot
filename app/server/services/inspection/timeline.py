@@ -339,22 +339,8 @@ def _fallback_section_events(
     """One event per explicitly dated statement, anchored to its source line;
     statements without an explicit date are kept together as undated context."""
     order = case_date_order(text)
-    events: list[PatientTimelineEvent] = []
+    statements: list[tuple[str, str, dict[str, Any]]] = []
     undated: list[str] = []
-
-    def add(description: str, source_evidence: str, date_fields: dict[str, Any]) -> None:
-        events.append(
-            PatientTimelineEvent(
-                event_id=f"{prefix}-{len(events) + 1}",
-                title=title(description),
-                description=description[:450],
-                event_type=event_type,
-                source="fallback_parser",
-                source_evidence=source_evidence[:1000],
-                sort_order=sort_base + len(events),
-                **date_fields,
-            )
-        )
 
     for raw_line in text.splitlines():
         line = " ".join(re.sub(r"^\s*(?:[-*\u2022]|\d+[.)])\s+", "", raw_line).split())
@@ -364,14 +350,30 @@ def _fallback_section_events(
         if not dates:
             undated.append(line)
         elif exposure_ranges and _is_exposure_range(line, dates):
-            add(line, line, _explicit_date_fields(dates[0], dates[1]))
+            statements.append((line, line, _explicit_date_fields(dates[0], dates[1])))
         else:
             for clause, evidence_date in zip(_date_clauses(line, dates), dates):
-                add(clause or line, line, _explicit_date_fields(evidence_date))
+                statements.append(
+                    (clause or line, line, _explicit_date_fields(evidence_date))
+                )
     if undated:
         context = "\n".join(undated)
-        add(context, context, {})
-    return events
+        statements.append((context, context, {}))
+    return [
+        PatientTimelineEvent(
+            event_id=f"{prefix}-{index}",
+            title=title(description),
+            description=description[:450],
+            event_type=event_type,
+            source="fallback_parser",
+            source_evidence=source_evidence[:1000],
+            sort_order=sort_base + index - 1,
+            **date_fields,
+        )
+        for index, (description, source_evidence, date_fields) in enumerate(
+            statements, start=1
+        )
+    ]
 
 
 ###############################################################################

@@ -55,6 +55,15 @@ GENERATION_PURPOSE_ROLES: dict[GenerationPurpose, RolePurpose] = {
 
 
 ###############################################################################
+def _model_entry(ref: AgentModelRef) -> dict[str, object]:
+    return {
+        "provider": ref.provider,
+        "model": ref.model,
+        "reasoning_level": ref.reasoning_level.value if ref.reasoning_level else None,
+    }
+
+
+###############################################################################
 class LLMRuntimeConfig:
     _runtime_override: ContextVar[dict[str, object] | None] = ContextVar(
         "llm_runtime_override",
@@ -109,15 +118,6 @@ class LLMRuntimeConfig:
 
         config = context.configuration
 
-        def entry(ref: AgentModelRef) -> dict[str, object]:
-            return {
-                "provider": ref.provider,
-                "model": ref.model,
-                "reasoning_level": (
-                    ref.reasoning_level.value if ref.reasoning_level else None
-                ),
-            }
-
         role_models: dict[str, dict[str, object]] = {}
         overrides: dict[str, object] = {
             # The seed is a global setting, not an agent property.
@@ -139,14 +139,14 @@ class LLMRuntimeConfig:
         }
         if isinstance(config, AssessmentConfig):
             models = config.models
-            role_models["parser"] = entry(models.extraction)
-            role_models["clinical"] = entry(models.clinical)
+            role_models["parser"] = _model_entry(models.extraction)
+            role_models["clinical"] = _model_entry(models.clinical)
             # An assessment run neither revises nor builds timelines; keep
             # the role view complete with the clinical model.
-            role_models["revision"] = entry(models.clinical)
-            role_models["timeline"] = entry(models.clinical)
+            role_models["revision"] = _model_entry(models.clinical)
+            role_models["timeline"] = _model_entry(models.clinical)
             for stage, ref in models.extraction_overrides.items():
-                role_models[f"parser.{stage}"] = entry(ref)
+                role_models[f"parser.{stage}"] = _model_entry(ref)
             persisted = ModelConfigSerializer().load_snapshot().rag_settings or {}
             overrides["rag_settings"] = {
                 **dict(persisted),
@@ -158,11 +158,11 @@ class LLMRuntimeConfig:
                 else None
             )
         elif isinstance(config, RevisionConfig):
-            planning = entry(config.models.planning)
+            planning = _model_entry(config.models.planning)
             for role in ROLE_PURPOSES:
                 role_models[role] = planning
         elif isinstance(config, TimelineConfig):
-            single = entry(config.model)
+            single = _model_entry(config.model)
             for role in ROLE_PURPOSES:
                 role_models[role] = single
         overrides["role_models"] = role_models

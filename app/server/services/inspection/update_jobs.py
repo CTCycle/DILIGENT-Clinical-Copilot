@@ -524,18 +524,25 @@ class DataInspectionUpdateJobRunner:
         }
 
     # -------------------------------------------------------------------------
+    def _report_rag_progress(
+        self,
+        job_id: str,
+        reporter: DataInspectionProgressReporter,
+        progress: float,
+        message: str,
+    ) -> None:
+        # Called after every embedding batch, so a stop takes effect there.
+        if self.jobs.should_stop(job_id):
+            raise RagUpdateStopped
+        reporter(progress, message)
+
+    # -------------------------------------------------------------------------
     def run_rag_update_job(
         self, job_id: str, overrides: Mapping[str, object] | None = None
     ) -> dict[str, Any]:
         stop_check = partial(self.jobs.should_stop, job_id)
         override_values = dict(overrides or {})
         reporter = DataInspectionProgressReporter(self.jobs, job_id, 30.0, 0.60)
-
-        def progress_callback(progress: float, message: str) -> None:
-            # Called after every embedding batch, so a stop takes effect there.
-            if stop_check():
-                raise RagUpdateStopped
-            reporter(progress, message)
 
         self.report_phase(job_id, "configuration_accepted", 1, "Configuration accepted")
         if stop_check():
@@ -549,7 +556,7 @@ class DataInspectionUpdateJobRunner:
             vector_stream_batch_size=_override_int(
                 override_values, "vector_stream_batch_size"
             ),
-            progress_callback=progress_callback,
+            progress_callback=partial(self._report_rag_progress, job_id, reporter),
         )
         self.report_phase(job_id, "source_data_loading", 12, "Loading source documents")
         if stop_check():
