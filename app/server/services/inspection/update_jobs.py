@@ -31,12 +31,6 @@ STRUCTURED_TARGETS: tuple[UpdateTarget, ...] = ("rxnav", "livertox", "terminolog
 
 
 ###############################################################################
-def _override_float(values: Mapping[str, object], key: str) -> float | None:
-    value = values.get(key)
-    return float(value) if isinstance(value, int | float) else None
-
-
-###############################################################################
 def _override_int(values: Mapping[str, object], key: str) -> int | None:
     value = values.get(key)
     return int(value) if isinstance(value, int | float) else None

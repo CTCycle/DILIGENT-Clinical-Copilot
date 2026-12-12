@@ -131,17 +131,6 @@ class ReferenceCatalogSerializer:
         finally:
             session.close()
 
-    # -------------------------------------------------------------------------
-    def clear_all_catalog_entries(self) -> None:
-        session = self.session_factory()
-        try:
-            session.execute(delete(ReferenceCatalogEntry))
-            session.commit()
-        except Exception:
-            session.rollback()
-            raise
-        finally:
-            session.close()
 
     # -------------------------------------------------------------------------
     def upsert_runtime_observation(

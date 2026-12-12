@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import hashlib
-import re
 from collections.abc import Callable, Iterable
 from typing import NamedTuple, cast
 
@@ -110,25 +109,4 @@ class TokenWindowDocumentChunker:
                 break
         return chunks
 
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def _is_heading_line(line: str) -> bool:
-        if not line or len(line) > 140:
-            return False
-        if line.startswith("#"):
-            return True
-        if re.match(r"^\d+(?:\.\d+)*[.)]?\s+\S+", line):
-            return True
-        words = line.split()
-        return 1 <= len(words) <= 12 and line == line.upper()
 
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def _normalize_heading(line: str) -> str:
-        return re.sub(r"\s+", " ", line.lstrip("#").strip())
-
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def _slug(value: str) -> str:
-        slug = re.sub(r"[^a-z0-9]+", "-", value.casefold()).strip("-")
-        return slug[:48] or "section"

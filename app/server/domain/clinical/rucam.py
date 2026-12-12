@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from domain.clinical.entities import RucamComponentAssessment
 
 
 ###############################################################################
@@ -40,9 +39,3 @@ class RucamDataSufficiency:
     blocking_reasons: list[str]
 
 
-###############################################################################
-@dataclass(slots=True)
-class RucamStructuredCalculation:
-    total_score: int
-    components: list[RucamComponentAssessment]
-    limitations: list[str]

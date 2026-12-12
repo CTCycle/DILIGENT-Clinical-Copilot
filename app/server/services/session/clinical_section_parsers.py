@@ -470,13 +470,6 @@ def scan_dili_section_headings(raw_text: str) -> HeadingScanResult:
 
 
 ###############################################################################
-def resolve_heading_collisions(
-    matches: Sequence[SectionHeadingMatch],
-) -> list[SectionHeadingMatch]:
-    return resolve_heading_collisions_with_diagnostics(matches)[0]
-
-
-###############################################################################
 def resolve_heading_collisions_with_diagnostics(
     matches: Sequence[SectionHeadingMatch],
 ) -> tuple[list[SectionHeadingMatch], list[str]]:

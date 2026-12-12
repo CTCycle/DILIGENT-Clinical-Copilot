@@ -740,29 +740,4 @@ class ReportFinalizer:
             kept.append(candidate.rstrip())
         return "\n".join(kept).strip()
 
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def expand_reference_pages(reference: RagDocumentReference) -> list[int]:
-        if reference.page_start is None:
-            return []
-        page_end = reference.page_end or reference.page_start
-        if page_end < reference.page_start:
-            page_end = reference.page_start
-        return list(range(reference.page_start, page_end + 1))
 
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def format_bibliography_reference(*, file_name: str, pages: list[int]) -> str:
-        page_segments: list[str] = []
-        start = end = pages[0]
-        for page in pages[1:]:
-            if page == end + 1:
-                end = page
-                continue
-            page_segments.append(str(start) if start == end else f"{start}-{end}")
-            start = end = page
-        page_segments.append(str(start) if start == end else f"{start}-{end}")
-        page_label = (
-            "p." if len(page_segments) == 1 and "-" not in page_segments[0] else "pp."
-        )
-        return f"- {file_name}, {page_label} {', '.join(page_segments)}"

@@ -329,19 +329,6 @@ class LanceVectorDatabase:
                 fields.append(field)
         return pa.schema(fields)
 
-    # -------------------------------------------------------------------------
-    def _filter_records_by_embedding_size(
-        self, records: list[dict[str, Any]], embedding_size: int
-    ) -> tuple[list[dict[str, Any]], int]:
-        valid_records: list[dict[str, Any]] = []
-        discarded = 0
-        for record in records:
-            vector = record.get("embedding")
-            if isinstance(vector, list) and len(vector) == embedding_size:
-                valid_records.append(record)
-            else:
-                discarded += 1
-        return valid_records, discarded
 
     # -------------------------------------------------------------------------
     def _index_has_embedding_column(self, index: Any) -> bool:

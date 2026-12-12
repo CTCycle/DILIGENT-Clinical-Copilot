@@ -23,20 +23,6 @@ def normalize_postgres_engine(engine: str | None) -> str:
 
 
 ###############################################################################
-def validate_sql_identifier(
-    identifier: str,
-    *,
-    label: str = "identifier",
-) -> str:
-    normalized = str(identifier or "").strip()
-    if not normalized:
-        raise ValueError(f"Invalid SQL {label}: empty value")
-    if not SQL_IDENTIFIER_RE.fullmatch(normalized):
-        raise ValueError(f"Invalid SQL {label}: {normalized!r}")
-    return normalized
-
-
-###############################################################################
 def validate_postgres_database_name(database_name: str) -> str:
     normalized = str(database_name or "").strip()
     if not normalized:
@@ -44,9 +30,6 @@ def validate_postgres_database_name(database_name: str) -> str:
     if not POSTGRES_DATABASE_NAME_RE.fullmatch(normalized):
         raise ValueError("Invalid PostgreSQL database name")
     return normalized
-
-
-MISSING_TABLE_MESSAGE = "Table %s does not exist"
 
 
 ###############################################################################

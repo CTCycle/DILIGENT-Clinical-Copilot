@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable
 from datetime import date
 from functools import partial
@@ -448,15 +447,6 @@ class AnalysisRunner:
         except Exception as exc:
             return index, exc
 
-    # -------------------------------------------------------------------------
-    async def execute_bounded_job(
-        self,
-        index: int,
-        coroutine: Any,
-        semaphore: asyncio.Semaphore,
-    ) -> tuple[int, Any]:
-        async with semaphore:
-            return await self.execute_indexed_job(index, coroutine)
 
     # -------------------------------------------------------------------------
     @staticmethod

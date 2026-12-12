@@ -3,9 +3,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 
-from sqlalchemy import Select, Update, select, update
+from sqlalchemy import Select, select
 
 from repositories.schemas.security import AccessKey
 
@@ -26,16 +25,6 @@ class AccessKeyRepositoryQueries:
             .order_by(table.is_active.desc(), table.created_at.desc(), table.id.desc())
         )
 
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def deactivate_provider_keys(
-        table: AccessKeyTable, provider: str, *, now: datetime
-    ) -> Update:
-        return (
-            update(table)
-            .where(table.provider == provider)
-            .values(is_active=False, updated_at=now)
-        )
 
     # -------------------------------------------------------------------------
     @staticmethod

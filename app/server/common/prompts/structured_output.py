@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-JSON_OBJECT_RESPONSE_INSTRUCTION = "Return the response as one valid JSON object."
 
 COMPACT_JSON_REPAIR_SYSTEM_PROMPT = """Return only valid JSON data. Do not return a JSON schema, explanations, or schema-definition keys such as $defs, title, type, properties, required, or $ref.
 """

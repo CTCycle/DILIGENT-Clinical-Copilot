@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from common.paths import CATALOGS_PATH
-from domain.llm.providers import CloudProviderDefinition, CloudProviderId
+from domain.llm.providers import CloudProviderDefinition
 
 
 ###############################################################################
@@ -42,11 +42,6 @@ class ProviderRegistry:
             return self._by_id[provider_id]  # type: ignore[index]
         except KeyError as exc:
             raise ValueError(f"Unsupported cloud provider: {provider_id}") from exc
-
-    # -------------------------------------------------------------------------
-    def is_valid_model(self, provider_id: CloudProviderId, model: str) -> bool:
-        definition = self.get(provider_id)
-        return not definition.models or model in definition.models
 
 
 provider_registry = ProviderRegistry()

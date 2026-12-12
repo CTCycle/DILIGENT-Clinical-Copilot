@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session, selectinload
 from common.constants import (
     DRUG_NAME_ALLOWED_PATTERN,
     LIVERTOX_COLUMNS,
-    LIVERTOX_MASTER_COLUMNS,
     LIVERTOX_REQUIRED_COLUMNS,
 )
 from common.utils.text_utils import (
@@ -283,19 +282,6 @@ class KnowledgeRepository:
             columns=LIVERTOX_COLUMNS
         )
 
-    # -------------------------------------------------------------------------
-    def get_livertox_master_list(self) -> pd.DataFrame:
-        frame = self.get_livertox_records()
-        if frame.empty:
-            return pd.DataFrame(columns=LIVERTOX_MASTER_COLUMNS)
-        available = [
-            column for column in LIVERTOX_MASTER_COLUMNS if column in frame.columns
-        ]
-        return (
-            frame.reindex(columns=available or ["drug_name"])
-            .dropna(subset=["drug_name"])
-            .reset_index(drop=True)
-        )
 
     # -------------------------------------------------------------------------
     def list_livertox_catalog(
@@ -539,42 +525,6 @@ class KnowledgeRepository:
             subset=["nbk_id", "drug_name"], keep="first"
         ).reset_index(drop=True)
 
-    # -------------------------------------------------------------------------
-    def upsert_livertox_monograph(
-        self, *, db_session: Session, drug_id: int, row: dict[str, Any]
-    ) -> None:
-        monograph_key = self.build_livertox_monograph_key(row)
-        flag = repository_values.normalize_flag(row.get("include_in_livertox"))
-        monograph = self.get_monograph_by_key(db_session, monograph_key)
-        if monograph is None:
-            monograph = LiverToxMonograph(
-                drug_id=drug_id,
-                monograph_key=monograph_key,
-                drug_name_norm=cast(str, row["_canonical_name_norm"]),
-            )
-            db_session.add(monograph)
-        monograph.nbk_id = repository_values.normalize_string(row.get("nbk_id"))
-        monograph.excerpt = repository_values.normalize_string(row.get("excerpt"))
-        monograph.likelihood_score = repository_values.normalize_string(
-            row.get("likelihood_score")
-        )
-        monograph.last_update = repository_values.normalize_date(row.get("last_update"))
-        monograph.reference_count = repository_values.to_int(row.get("reference_count"))
-        monograph.year_approved = repository_values.to_int(row.get("year_approved"))
-        monograph.agent_classification = repository_values.normalize_string(
-            row.get("agent_classification")
-        )
-        monograph.primary_classification = repository_values.normalize_string(
-            row.get("primary_classification")
-        )
-        monograph.secondary_classification = repository_values.normalize_string(
-            row.get("secondary_classification")
-        )
-        monograph.include_in_livertox = None if flag is None else flag == 1
-        monograph.source_url = repository_values.normalize_string(row.get("source_url"))
-        monograph.source_last_modified = repository_values.normalize_string(
-            row.get("source_last_modified")
-        )
 
     # -------------------------------------------------------------------------
     def get_monograph_by_key(
@@ -586,15 +536,6 @@ class KnowledgeRepository:
             .first()
         )
 
-    # -------------------------------------------------------------------------
-    def get_monograph_by_drug_id(
-        self, db_session: Session, drug_id: int
-    ) -> LiverToxMonograph | None:
-        return (
-            db_session.execute(DrugRepositoryQueries.monograph_by_drug_id(drug_id))
-            .scalars()
-            .first()
-        )
 
     # -------------------------------------------------------------------------
     def extract_text_candidates(self, value: Any) -> list[str]:
@@ -649,22 +590,6 @@ class KnowledgeRepository:
             if normalized is not None
         }
 
-    # -------------------------------------------------------------------------
-    def first_alias_model_value(
-        self, aliases: list[DrugAlias], alias_kind: str
-    ) -> str | None:
-        values = sorted(
-            self.alias_model_values_for_kind(aliases, alias_kind), key=str.casefold
-        )
-        return values[0] if values else None
-
-    # -------------------------------------------------------------------------
-    def first_alias_model_term_type(self, aliases: list[DrugAlias]) -> str | None:
-        for alias in aliases:
-            value = repository_values.normalize_string(alias.term_type)
-            if value is not None:
-                return value
-        return None
 
     # -------------------------------------------------------------------------
     def livertox_row_sort_key(self, row: dict[str, Any]) -> tuple[str, ...]:

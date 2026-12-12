@@ -462,10 +462,3 @@ def report_heading(key: str, language: str) -> str:
     return phrase(key, language)
 
 
-###############################################################################
-def requires_language_repair(text: str, expected_language: str) -> bool:
-    lang = resolve_report_language(expected_language)
-    if lang == "en":
-        return False
-    lower = (text or "").lower()
-    return "estimated rucam" in lower or "confidence" in lower or "limitations" in lower

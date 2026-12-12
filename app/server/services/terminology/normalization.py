@@ -132,11 +132,6 @@ class NormalizedDrugInput:
     qualifiers: tuple[str, ...]
     component_keys: tuple[str, ...]
 
-    # -------------------------------------------------------------------------
-    @property
-    def release_qualifiers(self) -> tuple[str, ...]:
-        return tuple(token for token in self.qualifiers if token in _RELEASE_WORDS)
-
 
 ###############################################################################
 def fold(value: str | None) -> str:

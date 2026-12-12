@@ -31,7 +31,6 @@ from services.clinical.deterministic_extraction import (
 from services.clinical.drug_blocks import isolate_drug_blocks
 from services.llm.client_runtime import ensure_runtime_client
 from services.llm.provider_factory import select_llm_provider
-from services.clinical.extraction_strategy import decide_extraction_strategy
 from common.utils.text_utils import normalize_token
 from services.clinical.parser_host import ParserHost
 from domain.clinical.extractor_contracts import (
@@ -272,100 +271,6 @@ class DrugLlmExtractionMixin(ParserHost):
         self.emit_progress(progress_callback, 1.0)
         return PatientDrugs(entries=self.deduplicate_drug_entries(combined))
 
-    # -------------------------------------------------------------------------
-    async def extract_drugs_from_therapy_with_audit(
-        self,
-        text: str | None,
-        *,
-        already_cleaned: bool = False,
-        progress_callback: Callable[[float], None] | None = None,
-    ) -> dict[str, Any]:
-        cleaned = (
-            (text or "")
-            if already_cleaned
-            else self.conservative_prepare_drug_section_text(text)
-        )
-        if not cleaned:
-            decision = decide_extraction_strategy(
-                section="therapy",
-                meaningful_line_count=0,
-                parsed_line_count=0,
-                unresolved_line_count=0,
-                evidence_span_count=0,
-            )
-            return {
-                "patient_drugs": PatientDrugs(entries=[]),
-                "strategy": decision.strategy,
-                "decision": decision.model_dump(),
-                "unresolved_lines": [],
-                "warnings": [],
-            }
-        deterministic = self.extract_drugs_from_therapy_deterministic(cleaned)
-        meaningful_line_count = len(
-            [
-                block.text
-                for block in isolate_drug_blocks(cleaned)
-                if block.text.strip()
-                and not self.is_non_therapy_line(block.text.strip())
-            ]
-        )
-        structured_succeeded = False
-        try:
-            structured = await self.llm_extract_drugs_from_section(
-                cleaned,
-                source="therapy",
-                historical_flag=False,
-                progress_callback=progress_callback,
-            )
-            combined = structured.entries
-            structured_succeeded = True
-        except Exception as exc:  # noqa: BLE001
-            provider, model, failure_type, failure_code = (
-                self._therapy_failure_log_fields(exc)
-            )
-            logger.warning(
-                "Therapy audit LLM extraction failed; using deterministic fallback: "
-                "provider=%s model=%s failure_type=%s failure_code=%s",
-                provider,
-                model,
-                failure_type,
-                failure_code,
-            )
-            combined = await self.extract_drugs_from_therapy_hybrid(
-                cleaned,
-                progress_callback=progress_callback,
-            )
-        entries = self._attach_therapy_evidence_spans(combined, cleaned)
-        decision = decide_extraction_strategy(
-            section="therapy",
-            meaningful_line_count=meaningful_line_count,
-            parsed_line_count=max(
-                0, meaningful_line_count - len(deterministic.unresolved_lines)
-            ),
-            unresolved_line_count=len(deterministic.unresolved_lines),
-            evidence_span_count=sum(1 for entry in entries if entry.source_span),
-        )
-        if structured_succeeded:
-            decision = decision.model_copy(
-                update={
-                    "strategy": "llm",
-                    "reasons": [
-                        "complete therapy corpus processed by structured LLM extraction"
-                    ],
-                }
-            )
-        return {
-            "patient_drugs": PatientDrugs(
-                entries=self.deduplicate_drug_entries(entries)
-            ),
-            "strategy": decision.strategy,
-            "decision": decision.model_dump(),
-            "unresolved_lines": deterministic.unresolved_lines,
-            "warnings": [
-                {"code": "therapy_unresolved_line", "raw_line": line}
-                for line in deterministic.unresolved_lines
-            ],
-        }
 
     # -------------------------------------------------------------------------
     def _attach_therapy_evidence_spans(

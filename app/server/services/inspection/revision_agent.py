@@ -160,14 +160,6 @@ class RevisionAgentCancelled(RuntimeError):
 
 
 ###############################################################################
-def _clip_text(value: Any, limit: int) -> str:
-    text = str(value or "").strip()
-    if len(text) <= limit:
-        return text
-    return f"{text[:limit]}\n\n[TRUNCATED: {len(text) - limit} characters omitted]"
-
-
-###############################################################################
 def _requested_append_sentence(instruction: str | None) -> str | None:
     text = str(instruction or "").strip()
     match = re.match(

@@ -14,7 +14,6 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from repositories.schemas.configuration import ApplicationConfiguration
 from repositories.schemas.knowledge import (
     DrugAlias,
-    DrugRxnormCode,
     LiverToxMonograph,
 )
 
@@ -126,21 +125,6 @@ def upsert_drug_aliases(db_session: Session, values: list[dict[str, Any]]) -> No
             "term_type": statement.excluded.term_type,
         },
     )
-    db_session.execute(statement)
-
-
-###############################################################################
-def upsert_drug_rxnorm_code(
-    db_session: Session,
-    *,
-    drug_id: int,
-    rxcui: str,
-) -> None:
-    statement = dialect_insert(db_session, DrugRxnormCode).values(
-        drug_id=drug_id,
-        rxcui=rxcui,
-    )
-    statement = statement.on_conflict_do_nothing(index_elements=[DrugRxnormCode.rxcui])
     db_session.execute(statement)
 
 

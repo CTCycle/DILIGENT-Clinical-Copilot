@@ -46,11 +46,6 @@ def _compile_terms_regex(category: str) -> re.Pattern[str]:
 
 
 ###############################################################################
-def _alcohol_re() -> re.Pattern[str]:
-    return _compile_terms_regex("rucam_alcohol_terms")
-
-
-###############################################################################
 def _exclusion_re() -> re.Pattern[str]:
     return _compile_terms_regex("rucam_exclusion_terms")
 
@@ -147,26 +142,6 @@ class RucamScoreEstimator:
             )
         return None
 
-    # -------------------------------------------------------------------------
-    def has_sufficient_rucam_inputs(
-        self,
-        *,
-        injury_type: str,
-        anchor: RucamAnchor,
-        drug: DrugEntry,
-        lab_timeline: PatientLabTimeline,
-        payload: PatientData,
-        disease_context: PatientDiseaseContext,
-    ) -> bool:
-        sufficiency = self.evaluate_data_sufficiency(
-            injury_type=injury_type,
-            anchor=anchor,
-            drug=drug,
-            lab_timeline=lab_timeline,
-            payload=payload,
-            disease_context=disease_context,
-        )
-        return sufficiency.sufficient
 
     # -------------------------------------------------------------------------
     def estimate(

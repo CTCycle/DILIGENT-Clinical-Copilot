@@ -50,25 +50,6 @@ class ClinicalSessionFormattingMixin:
     ) -> list[dict[str, Any]]:
         return [issue.model_dump() for issue in issues]
 
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def merge_drugs_for_analysis(
-        therapy_drugs: PatientDrugs,
-        anamnesis_drugs: PatientDrugs,
-    ) -> PatientDrugs:
-        merged_entries: list[DrugEntry] = []
-        seen_keys: set[str] = set()
-        ordered = [*therapy_drugs.entries, *anamnesis_drugs.entries]
-        for entry in ordered:
-            raw_name = (entry.name or "").strip()
-            if not raw_name:
-                continue
-            lookup_key = normalize_drug_query_name(raw_name)
-            if not lookup_key or lookup_key in seen_keys:
-                continue
-            seen_keys.add(lookup_key)
-            merged_entries.append(entry)
-        return PatientDrugs(entries=merged_entries)
 
     # -------------------------------------------------------------------------
     @staticmethod

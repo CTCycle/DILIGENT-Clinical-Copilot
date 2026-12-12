@@ -27,9 +27,6 @@ DEPENDENCY_FAILURE_MESSAGE = "Service dependency unavailable. Please retry short
 MISSING_RESOURCE_MESSAGE = "Required resource was not found."
 
 # [EXPORTS]
-###############################################################################
-REPORT_EXPORT_DIRECTORY_PREFIX = "diligent_report_"
-REPORT_EXPORT_FILENAME = "clinical_report.md"
 
 # [LLM / PROVIDERS]
 ###############################################################################
@@ -63,7 +60,6 @@ LIVERTOX_REQUIRED_COLUMNS = [
     "excerpt",
     "synonyms",
 ]
-LIVERTOX_OPTIONAL_COLUMNS = {"nbk_id", "synonyms"}
 
 LIVERTOX_COLUMNS = [
     "drug_name",
@@ -99,8 +95,6 @@ LIVERTOX_MASTER_COLUMNS = [
 ]
 
 # [EXTERNAL DATA SOURCES - API URLS]
-###############################################################################
-ATC_BASE_URL = "https://atcddd.fhi.no/atc_ddd_index/"
 NCBI_EUTILS_BASE_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 NCBI_BOOKS_OAI_BASE_URL = "https://api.ncbi.nlm.nih.gov/lit/oai/books/"
 NLM_LITARCH_BASE_URL = "https://ftp.ncbi.nlm.nih.gov/pub/litarch/"
@@ -125,4 +119,3 @@ DILI_COMBINED_AMINOTRANSFERASE_MULTIPLE = 3.0
 DILI_COMBINED_BILIRUBIN_MULTIPLE = 2.0
 R_SCORE_HEPATOCELLULAR_THRESHOLD = 5.0
 R_SCORE_CHOLESTATIC_THRESHOLD = 2.0
-TRUTHY_ENV_VALUES = {"1", "true", "yes", "on"}

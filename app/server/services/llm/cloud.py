@@ -362,11 +362,6 @@ class CloudLLMClient:
         if models and name not in models and name not in aliases:
             raise LLMError(f"Model '{name}' not found for provider {self.provider}")
 
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def is_gpt5_family_model(model: str | None) -> bool:
-        normalized = (model or "").strip().lower()
-        return normalized.startswith("gpt-5")
 
     # -------------------------------------------------------------------------
     @staticmethod
@@ -846,25 +841,6 @@ class CloudLLMClient:
             provider_detail=str(exc),
         )
 
-    # -------------------------------------------------------------------------
-    async def llm_text_call(
-        self,
-        *,
-        model: str,
-        system_prompt: str,
-        user_prompt: str,
-        purpose: GenerationPurpose = GenerationPurpose.CLINICAL_SYNTHESIS,
-    ) -> str:
-        resolved_model = model or (self.default_model or "")
-        raw = await self.chat(
-            model=resolved_model,
-            messages=[
-                {"role": "system", "content": system_prompt.strip()},
-                {"role": "user", "content": user_prompt},
-            ],
-            purpose=purpose,
-        )
-        return json.dumps(raw) if isinstance(raw, dict) else str(raw)
 
     # -------------------------------------------------------------------------
     async def llm_structured_call(

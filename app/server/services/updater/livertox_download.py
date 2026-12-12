@@ -36,7 +36,6 @@ from services.updater.ncbi_client import (
 )
 
 MASTER_LIST_MEMBER_PATTERN = re.compile(r"^masterlist.*\.xlsx$", re.IGNORECASE)
-EXPECTED_ARCHIVE_FILENAME = f"livertox_{LIVERTOX_BOOK_ACCESSION}.tar.gz"
 
 
 ###############################################################################

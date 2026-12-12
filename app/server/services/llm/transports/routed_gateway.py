@@ -399,33 +399,6 @@ class RoutedGatewayTransport(StructuredTransportMixin):
             return "chat/completions"
         return ""
 
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def _coerce_positive_int(value: object) -> int | None:
-        if value is None:
-            return None
-        try:
-            parsed = int(str(value))
-        except (TypeError, ValueError):
-            return None
-        return parsed if parsed > 0 else None
-
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def _coerce_optional_bool(value: object) -> bool | None:
-        if value is None:
-            return None
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, (int, float)):
-            return bool(value)
-        if isinstance(value, str):
-            normalized = value.strip().lower()
-            if normalized in {"true", "yes", "1", "enabled", "supported"}:
-                return True
-            if normalized in {"false", "no", "0", "disabled", "unsupported"}:
-                return False
-        return bool(value) if isinstance(value, (dict, list, tuple, set)) else None
 
     # -------------------------------------------------------------------------
     async def check_connectivity(self, model: str) -> ConnectivityResult:

@@ -42,10 +42,6 @@ class CatalogLoader:
             return []
         return [str(item).strip() for item in values if str(item).strip()]
 
-    # -------------------------------------------------------------------------
-    @classmethod
-    def get_string_set(cls, filename: str, key: str) -> set[str]:
-        return set(cls.get_string_list(filename, key))
 
     # -------------------------------------------------------------------------
     @classmethod

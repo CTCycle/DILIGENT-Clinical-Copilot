@@ -164,24 +164,6 @@ class ClinicalLabExtractor:
             ),
         )
 
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def minimum_timeout_s_default() -> float:
-        return float(getattr(get_server_settings().runtime, "minimum_llm_timeout", 1.0))
-
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def cloud_timeout_cap_s_default() -> float:
-        return float(
-            getattr(get_server_settings().runtime, "cloud_llm_timeout_cap", 1.0)
-        )
-
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def local_timeout_cap_s_default() -> float:
-        return float(
-            getattr(get_server_settings().runtime, "local_llm_timeout_cap", 1.0)
-        )
 
     # -------------------------------------------------------------------------
     def resolve_request_timeout_s(self) -> float:
@@ -402,14 +384,6 @@ class ClinicalLabExtractor:
                 )
         return entries
 
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def find_marker_token(text: str, aliases: tuple[str, ...]) -> str | None:
-        for alias in sorted(aliases, key=len, reverse=True):
-            token = alias.casefold()
-            if re.search(rf"\b{re.escape(token)}\b", text):
-                return token
-        return None
 
     # -------------------------------------------------------------------------
     @staticmethod

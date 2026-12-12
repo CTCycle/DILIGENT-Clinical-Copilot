@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 
@@ -141,15 +140,6 @@ class ProviderModelCatalogCacheSerializer:
             models=models,
         )
 
-    # -------------------------------------------------------------------------
-    def clear_provider(self, provider_id: str) -> None:
-        with self.session_factory() as db_session:
-            db_session.execute(
-                delete(ProviderModelCatalogCache).where(
-                    ProviderModelCatalogCache.provider_id == provider_id
-                )
-            )
-            db_session.commit()
 
     # -------------------------------------------------------------------------
     @staticmethod

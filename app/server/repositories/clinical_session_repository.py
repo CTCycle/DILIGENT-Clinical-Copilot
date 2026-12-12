@@ -757,15 +757,6 @@ class ClinicalSessionRepository:
         finally:
             db_session.close()
 
-    # -------------------------------------------------------------------------
-    def get_session_agent_revision_id(self, session_id: int) -> int | None:
-        with self.session_factory() as db_session:
-            value = db_session.execute(
-                select(ClinicalSession.agent_revision_id).where(
-                    ClinicalSession.id == int(session_id)
-                )
-            ).scalar_one_or_none()
-            return int(value) if value is not None else None
 
     # -------------------------------------------------------------------------
     def get_session_detail(self, session_id: int) -> dict[str, Any] | None:

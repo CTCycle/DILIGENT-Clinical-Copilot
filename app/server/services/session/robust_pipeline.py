@@ -54,16 +54,6 @@ THERAPY_CONTAMINATION_RE = re.compile(
     re.IGNORECASE,
 )
 WORD_RE = re.compile(r"\b[\wÀ-ÖØ-öø-ÿ']+\b", re.UNICODE)
-CAUSALITY_RE = re.compile(
-    r"\b(causality|causale|causality|probable|possible|unlikely|excluded|"
-    r"probabile|possibile|improbabile|esclus[oa])\b",
-    re.IGNORECASE,
-)
-RECOMMENDATION_RE = re.compile(
-    r"\b(recommend|recommendation|raccomand|monitor|follow[- ]?up|suspend|stop|"
-    r"consiglia|sospendere|monitorare)\b",
-    re.IGNORECASE,
-)
 
 FACT_REPORT_LABELS = {
     "en": {

@@ -7,7 +7,6 @@ from typing import Literal
 
 ClinicalSectionKey = Literal["anamnesis", "drugs", "laboratory_analysis"]
 
-SECTION_FRAGMENT_JOINER = "\n\n"
 SECTION_KEYS: tuple[ClinicalSectionKey, ...] = (
     "anamnesis",
     "drugs",

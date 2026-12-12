@@ -40,7 +40,6 @@ from services.terminology.normalization import (
     normalize_drug_input,
 )
 
-BLOCKED_ALIAS_KIND = "error_prone_abbreviation"
 
 MAX_CANDIDATES = 5
 
