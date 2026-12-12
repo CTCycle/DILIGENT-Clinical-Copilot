@@ -174,7 +174,7 @@ one of `openai`, `gemini`, `deepseek`, `anthropic`, `opencode`, or `brave`.
 - `GET /api/inspection/sessions/{session_id}`
 - `GET /api/inspection/sessions/{session_id}/versions`
 - `GET /api/inspection/sessions/{session_id}/versions/{version_id}`
-- `PUT /api/inspection/sessions/{session_id}`
+- `PUT /api/inspection/sessions/{session_id}` (updates session metadata only; report text is edited through `.../report`)
 - `PUT /api/inspection/sessions/{session_id}/report` (requires `expected_version`; a stale version returns 409)
 - `GET /api/inspection/sessions/{session_id}/manual-edits`
 - `GET|POST /api/inspection/sessions/{session_id}/attachments` and `GET|DELETE .../attachments/{attachment_id}` (base64 JSON upload, 10 MB limit, idempotent by content hash; active formats return 422; verified raster images are served inline and everything else as a download, with `Cache-Control: no-store`, `nosniff`, and a sandboxing CSP; clients fetch content through the authenticated HTTP helper, never by bare link)

@@ -1,5 +1,5 @@
 # Windows Desktop Release
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 
 The latest published release is [v3.8.0](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.8.0), published on 2026-12-11. This document is the durable record of release identity, hosted gates, local acceptance, unsigned status, and waivers. From v3.7.1 on, this record is committed before the release is prepared, so the tag, `main`, and `develop` point to the same commit after publication; run IDs, artifact digests, and the local acceptance of the exact candidate are published in the GitHub release notes.
 
@@ -119,7 +119,7 @@ Build on Windows x64 with Rust/Cargo, the Windows C++ build tools, network acces
 
 Use `-DesktopTarget Portable` or `-DesktopTarget Msi` to build one artifact. `-OfflineWebView2` applies only to MSI builds. Release builds require a clean worktree unless `-AllowDirtyTree` is supplied intentionally and recorded.
 
-The portable EXE, MSI, and SHA-256 manifest are written under `release/`. Launcher option 8 builds artifacts; option 9 removes selected release artifacts. Intermediate build output and local validation captures are temporary and are removed after their durable conclusions are recorded here.
+The portable EXE, MSI, and SHA-256 manifest are written under `release/`. Launcher option 7 builds artifacts; option 8 removes selected release artifacts. Intermediate build output and local validation captures are temporary and are removed after their durable conclusions are recorded here.
 
 The desktop bundle includes the project license notice and the Angular dependency notices. The frozen backend uses the source commit timestamp and a fixed Python hash seed. Publication promotes the exact prepared artifacts by checksum. WiX generates installer identities when bundling, so each MSI build has its own checksum.
 
