@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections import deque
 from collections.abc import AsyncGenerator
 from typing import Any, Literal
 
@@ -35,7 +34,6 @@ class OllamaClient:
       - list_models()
       - pull()
       - chat()   (non-stream, returns final content)
-      - chat_stream() (yields streamed content chunks)
       - check_model_availability()
 
     Usage:
@@ -92,14 +90,6 @@ class OllamaClient:
         self.residency_lock = asyncio.Lock()
         self.residency_plan_cache: dict[str, Any] | None = None
         self.residency_plan_cache_expiry = 0.0
-        self.residency_usage_window_s = max(
-            env_float("OLLAMA_PREFETCH_USAGE_WINDOW_S", 120.0),
-            30.0,
-        )
-        self.residency_transition_window_s = max(
-            env_float("OLLAMA_PREFETCH_TRANSITION_WINDOW_S", 60.0),
-            5.0,
-        )
         self.residency_prefetch_cooldown_s = max(
             env_float("OLLAMA_PREFETCH_COOLDOWN_S", 20.0),
             1.0,
@@ -118,7 +108,6 @@ class OllamaClient:
         self.residency_single_keep_alive = env_str(
             "OLLAMA_SINGLE_RESIDENT_KEEP_ALIVE", "30m"
         )
-        self.residency_usage_history: deque[tuple[float, str]] = deque(maxlen=256)
         self.prefetch_last_run_by_model: dict[str, float] = {}
         self.prefetch_tasks: dict[str, asyncio.Task[None]] = {}
 
@@ -228,59 +217,6 @@ class OllamaClient:
             self, active_model=active_model, requested_keep_alive=requested_keep_alive
         )
 
-    # -------------------------------------------------------------------------
-    def record_target_usage(self, model: str) -> None:
-        return ollama_residency.record_target_usage(self, model)
-
-    # -------------------------------------------------------------------------
-    def predict_next_target_model(
-        self,
-        *,
-        current_model: str,
-        target_models: list[str],
-    ) -> str | None:
-        return ollama_residency.predict_next_target_model(
-            self, current_model=current_model, target_models=target_models
-        )
-
-    # -------------------------------------------------------------------------
-    def _recent_residency_history(
-        self, candidates: list[str]
-    ) -> list[tuple[float, str]]:
-        return ollama_residency._recent_residency_history(self, candidates)
-
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def _count_residency_frequency(
-        history: list[tuple[float, str]],
-        frequency: dict[str, int],
-    ) -> None:
-        return ollama_residency._count_residency_frequency(history, frequency)
-
-    # -------------------------------------------------------------------------
-    def _count_residency_transitions(
-        self,
-        history: list[tuple[float, str]],
-    ) -> dict[tuple[str, str], int]:
-        return ollama_residency._count_residency_transitions(self, history)
-
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def _select_target_model(
-        *,
-        current_model: str,
-        candidates: list[str],
-        history: list[tuple[float, str]],
-        frequency: dict[str, int],
-        transitions: dict[tuple[str, str], int],
-    ) -> str | None:
-        return ollama_residency._select_target_model(
-            current_model=current_model,
-            candidates=candidates,
-            history=history,
-            frequency=frequency,
-            transitions=transitions,
-        )
 
     # -------------------------------------------------------------------------
     def handle_prefetch_task_done(self, task: asyncio.Task[None]) -> None:
@@ -580,33 +516,6 @@ class OllamaClient:
             timeline_complexity=timeline_complexity,
         )
 
-    # -------------------------------------------------------------------------
-    async def chat_stream(
-        self,
-        *,
-        model: str,
-        messages: list[dict[str, str]],
-        format: str | None = None,
-        temperature: float | None = None,
-        think: bool | str | None = None,
-        purpose: GenerationPurpose = GenerationPurpose.CLINICAL_SYNTHESIS,
-        options: dict[str, Any] | None = None,
-        keep_alive: str | None = None,
-        timeline_complexity: str = "moderate",
-    ) -> AsyncGenerator[dict[str, Any], None]:
-        async for event in ollama_chat.chat_stream(
-            self,
-            model=model,
-            messages=messages,
-            format=format,
-            temperature=temperature,
-            purpose=purpose,
-            think=think,
-            options=options,
-            keep_alive=keep_alive,
-            timeline_complexity=timeline_complexity,
-        ):
-            yield event
 
     # -------------------------------------------------------------------------
     @classmethod

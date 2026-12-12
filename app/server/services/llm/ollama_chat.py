@@ -32,7 +32,6 @@ from services.llm.ollama_runtime import (
     OllamaError,
     OllamaTimeout,
     ProgressCb,
-    map_ollama_exception,
     normalize_model_content,
     normalize_ollama_messages,
 )
@@ -595,96 +594,6 @@ async def chat(
     normalized = normalize_model_content(content)
     await self.maybe_prefetch_target_model(active_model=resolved_model)
     return normalized
-
-
-###############################################################################
-async def chat_stream(
-    self,
-    *,
-    model: str,
-    messages: list[dict[str, str]],
-    format: str | None = None,
-    temperature: float | None = None,
-    purpose: GenerationPurpose = GenerationPurpose.CLINICAL_SYNTHESIS,
-    think: bool | str | None = None,
-    options: dict[str, Any] | None = None,
-    keep_alive: str | None = None,
-    timeline_complexity: str = "moderate",
-) -> AsyncGenerator[dict[str, Any], None]:
-    """
-    Streamed chat. Yields each event (already JSON-decoded).
-    Caller can aggregate tokens or forward server-sent chunks to a client.
-
-    """
-    (
-        resolved_model,
-        temp_value,
-        think_value,
-        options_payload,
-    ) = await self.prepare_common_options(
-        model=model,
-        temperature=temperature,
-        purpose=purpose,
-        think=think,
-        options=options,
-        messages=messages,
-        timeline_complexity=timeline_complexity,
-    )
-    resolved_keep_alive = await self.resolve_policy_keep_alive(
-        active_model=resolved_model,
-        requested_keep_alive=keep_alive,
-    )
-    payload = self.build_chat_payload(
-        model=resolved_model,
-        messages=normalize_ollama_messages(messages),
-        stream=True,
-        format=format,
-        temperature=temp_value,
-        think=think_value,
-        options=options_payload,
-        keep_alive=resolved_keep_alive,
-    )
-    content_parts: list[str] = []
-    try:
-        async with self.client.stream("POST", "/api/chat", json=payload) as response:
-            self.raise_for_status(response)
-            async for event in self.iter_json_stream_events(response):
-                if not isinstance(event, dict):
-                    continue
-                message = event.get("message")
-                content: Any = ""
-                if isinstance(message, dict) and "content" in message:
-                    content = message.get("content", "")
-                elif "response" in event:
-                    content = event.get("response", "")
-                normalized = normalize_model_content(content)
-                text = (
-                    json.dumps(normalized)
-                    if isinstance(normalized, dict)
-                    else str(normalized)
-                )
-                if text:
-                    content_parts.append(text)
-                    yield {
-                        "message": {"role": "assistant", "content": text},
-                        "done": False,
-                    }
-                if bool(event.get("done")):
-                    break
-    except httpx.TimeoutException as exc:
-        raise OllamaTimeout("Timed out during streamed chat response") from exc
-    except httpx.RequestError as exc:  # noqa: PERF203 - convert to domain error
-        raise OllamaError(
-            f"Failed to request streamed Ollama chat response: {exc}"
-        ) from exc
-    except Exception as exc:  # noqa: BLE001
-        mapped = map_ollama_exception(exc)
-        if isinstance(mapped, OllamaTimeout):
-            raise OllamaTimeout("Timed out during streamed chat response") from exc
-        raise mapped from exc
-    final_content = "".join(content_parts)
-    yield {"message": {"role": "assistant", "content": final_content}, "done": True}
-    await self.maybe_prefetch_target_model(active_model=resolved_model)
 
 
 ###############################################################################

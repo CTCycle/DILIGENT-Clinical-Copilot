@@ -7,7 +7,6 @@ import asyncio
 from services.llm import ollama_chat
 from services.llm.generation_policy import GenerationPurpose
 from services.llm.runtime_config import LLMRuntimeConfig
-import time
 from types import SimpleNamespace
 
 import httpx
@@ -195,31 +194,6 @@ def test_evaluate_dual_residency_plan_checks_ram_and_vram(monkeypatch) -> None:
 
 
 ###############################################################################
-def test_predict_next_target_model_prefers_frequent_transition() -> None:
-    client = OllamaClient(base_url="http://127.0.0.1:11434")
-    now = time.monotonic()
-    client.residency_usage_window_s = 600.0
-    client.residency_transition_window_s = 120.0
-    client.residency_usage_history.extend(
-        [
-            (now - 50, "clinical-model"),
-            (now - 45, "text-model"),
-            (now - 40, "clinical-model"),
-            (now - 35, "text-model"),
-            (now - 20, "clinical-model"),
-        ]
-    )
-
-    predicted = client.predict_next_target_model(
-        current_model="clinical-model",
-        target_models=["clinical-model", "text-model"],
-    )
-    asyncio.run(client.close())
-
-    assert predicted == "text-model"
-
-
-###############################################################################
 ###############################################################################
 def test_maybe_prefetch_target_model_prefetches_only_when_dual_safe(
     monkeypatch,
@@ -285,7 +259,6 @@ def test_maybe_prefetch_target_model_skips_when_dual_unsafe(monkeypatch) -> None
     asyncio.run(client.close())
 
     assert started == []
-    assert client.residency_usage_history[-1][1] == "clinical-model"
 
 
 ###############################################################################

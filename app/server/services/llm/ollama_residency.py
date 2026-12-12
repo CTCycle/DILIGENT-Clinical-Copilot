@@ -232,109 +232,6 @@ async def resolve_policy_keep_alive(
 
 
 ###############################################################################
-def record_target_usage(self, model: str) -> None:
-    now = time.monotonic()
-    self.residency_usage_history.append((now, model))
-    cutoff = now - self.residency_usage_window_s
-    while self.residency_usage_history:
-        event_ts, _ = self.residency_usage_history[0]
-        if event_ts >= cutoff:
-            break
-        self.residency_usage_history.popleft()
-
-
-###############################################################################
-def predict_next_target_model(
-    self,
-    *,
-    current_model: str,
-    target_models: list[str],
-) -> str | None:
-    candidates = self.dedupe_models(target_models)
-    if current_model not in candidates or len(candidates) < 2:
-        return None
-
-    history = self._recent_residency_history(candidates)
-    frequency: dict[str, int] = dict.fromkeys(candidates, 0)
-    self._count_residency_frequency(history, frequency)
-    transitions = self._count_residency_transitions(history)
-
-    selected = self._select_target_model(
-        current_model=current_model,
-        candidates=candidates,
-        history=history,
-        frequency=frequency,
-        transitions=transitions,
-    )
-    if selected is not None:
-        return selected
-
-    return next(
-        (candidate for candidate in candidates if candidate != current_model), None
-    )
-
-
-###############################################################################
-def _recent_residency_history(self, candidates: list[str]) -> list[tuple[float, str]]:
-    now = time.monotonic()
-    cutoff = now - self.residency_usage_window_s
-    return [
-        (ts, model)
-        for ts, model in self.residency_usage_history
-        if ts >= cutoff and model in candidates
-    ]
-
-
-###############################################################################
-def _count_residency_frequency(
-    history: list[tuple[float, str]],
-    frequency: dict[str, int],
-) -> None:
-    for _, model in history:
-        frequency[model] += 1
-
-
-###############################################################################
-def _count_residency_transitions(
-    self,
-    history: list[tuple[float, str]],
-) -> dict[tuple[str, str], int]:
-    transitions: dict[tuple[str, str], int] = {}
-    for (prev_ts, prev_model), (next_ts, next_model) in zip(history, history[1:]):
-        if (next_ts - prev_ts) > self.residency_transition_window_s:
-            continue
-        key = (prev_model, next_model)
-        transitions[key] = transitions.get(key, 0) + 1
-    return transitions
-
-
-###############################################################################
-def _select_target_model(
-    *,
-    current_model: str,
-    candidates: list[str],
-    history: list[tuple[float, str]],
-    frequency: dict[str, int],
-    transitions: dict[tuple[str, str], int],
-) -> str | None:
-    selected: str | None = None
-    selected_score = -1.0
-    last_model = history[-1][1] if history else None
-    for candidate in candidates:
-        if candidate == current_model:
-            continue
-        score = (
-            transitions.get((current_model, candidate), 0) * 3.0
-            + float(frequency.get(candidate, 0))
-            + (0.5 if last_model == candidate else 0.0)
-        )
-        if score > selected_score:
-            selected = candidate
-            selected_score = score
-    return selected
-
-
-###############################################################################
 def handle_prefetch_task_done(self, task: asyncio.Task[None]) -> None:
     with contextlib.suppress(asyncio.CancelledError):
         try:
@@ -435,7 +332,6 @@ async def maybe_prefetch_target_model(self, *, active_model: str) -> None:
     models = plan.get("models") or []
     if active_model not in models:
         return
-    self.record_target_usage(active_model)
 
     if not bool(plan.get("dual_residency")):
         if len(models) >= 2:
