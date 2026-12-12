@@ -812,25 +812,6 @@ def parse_required_dili_sections(raw_text: str) -> ParsedDiliSectionsResult:
 
 
 ###############################################################################
-def extract_required_dili_sections(raw_text: str) -> dict[str, ClinicalRawSection]:
-    result = parse_required_dili_sections(raw_text)
-    duplicate_errors = [
-        issue for issue in result.malformed_sections if issue.startswith("duplicate:")
-    ]
-    if duplicate_errors:
-        parts = duplicate_errors[0].split(":", 4)
-        key = parts[1] if len(parts) > 1 else "unknown"
-        first_line = parts[2] if len(parts) > 2 else "unknown"
-        duplicate_line = parts[3] if len(parts) > 3 else "unknown"
-        heading = parts[4] if len(parts) > 4 else key
-        raise ValueError(
-            f"Duplicate heading '{heading}' found at lines {first_line} and "
-            f"{duplicate_line}. Remove one duplicate and re-run."
-        )
-    return result.sections
-
-
-###############################################################################
 def _next_boundary_line_start(
     current_line_start: int, boundary_line_starts: set[int]
 ) -> int | None:

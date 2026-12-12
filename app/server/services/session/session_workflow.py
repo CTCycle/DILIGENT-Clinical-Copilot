@@ -49,7 +49,6 @@ from services.clinical.pattern_resolution import (
 from services.clinical.report_language import phrase
 from services.clinical.report_finalizer import ReportFinalizer
 from services.session.agent_selection import resolve_dili_agent
-from services.session.clinical_input_extractor import ClinicalInputExtractionError
 from services.session.document_normalizer import DocumentNormalizer
 from services.session.preflight import check_parser_batch_capacity
 from services.retrieval.readiness import check_rag_readiness
@@ -1002,13 +1001,10 @@ def prepare_clinical_run_workflow(
     parse_result = service.validate_assessment_prerequisites_without_llm(
         request_payload
     )
-    try:
-        prepared = service.prepare_structured_clinical_input(
-            request_payload,
-            parse_result=parse_result,
-        )
-    except ClinicalInputExtractionError as exc:
-        raise ServiceValidationError(str(exc)) from exc
+    prepared = service.prepare_structured_clinical_input(
+        request_payload,
+        parse_result=parse_result,
+    )
     try:
         service.ensure_submission_requirements(prepared["patient_payload"])
     except ClinicalPipelineValidationError as exc:

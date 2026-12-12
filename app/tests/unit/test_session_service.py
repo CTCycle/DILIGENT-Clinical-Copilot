@@ -12,7 +12,6 @@ import pytest
 from common.exceptions import ServiceValidationError
 from domain.clinical import DrugEntry, PatientData, PatientDrugs
 from domain.clinical.entities import (
-    ClinicalSectionExtractionResult,
     ClinicalSessionRequest,
     EvidenceSelection,
 )
@@ -126,18 +125,6 @@ def test_launch_requires_active_cloud_key_before_extraction(
         requested_scopes=requested_scopes,
     )
 
-
-    ###############################################################################
-    class FakeExtractor:
-
-        # -------------------------------------------------------------------------
-        async def extract(
-            self, *, clinical_input: str
-        ) -> ClinicalSectionExtractionResult:
-            raise AssertionError("extractor should not run without a cloud key")
-
-
-    service.clinical_input_extractor = FakeExtractor()  # type: ignore[assignment]
 
     request = ClinicalSessionRequest(clinical_input="raw input")
     with pytest.raises(

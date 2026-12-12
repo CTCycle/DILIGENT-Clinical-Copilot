@@ -45,9 +45,6 @@ from services.runtime.jobs import (
     JobErrorSanitizer,
     JobManager,
 )
-from services.session.clinical_input_extractor import (
-    ClinicalInputExtractor,
-)
 from services.session.document_normalizer import DocumentNormalizer
 from services.session.formatting_mixin import (
     ClinicalSessionFormattingMixin,
@@ -95,7 +92,6 @@ class ClinicalSessionService(
         knowledge_repository: KnowledgeRepository,
         payload_sanitizer: PayloadSanitizationService,
         input_preparator: ClinicalKnowledgePreparation | None = None,
-        clinical_input_extractor: ClinicalInputExtractor | None = None,
         hepatox_consultation_cls: type[HepatoxConsultation] | None = None,
         job_manager: JobManager,
         model_config_service: ModelConfigService,
@@ -113,9 +109,6 @@ class ClinicalSessionService(
         if input_preparator is None:
             raise ValueError("input_preparator is required")
         self.input_preparator = input_preparator
-        self.clinical_input_extractor = (
-            clinical_input_extractor or ClinicalInputExtractor()
-        )
         self.hepatox_consultation_cls = hepatox_consultation_cls or HepatoxConsultation
         self.job_manager = job_manager
         self.model_config_service = model_config_service
