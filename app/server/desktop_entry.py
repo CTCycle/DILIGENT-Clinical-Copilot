@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import os
 import re
 import socket
@@ -104,4 +105,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # Spawned workers re-run the frozen executable; this must precede argparse.
+    multiprocessing.freeze_support()
     main()
