@@ -39,7 +39,6 @@ $script:NodeExe = Join-Path $NodeDir 'node.exe'
 $script:NpmCmd = Join-Path $NodeDir 'npm.cmd'
 $script:ServerDir = Join-Path $RepoRoot 'app/server'
 $script:ClientDir = Join-Path $RepoRoot 'app/client'
-$script:TestsDir = Join-Path $RepoRoot 'app/tests'
 $script:VenvDir = Join-Path $ServerDir '.venv'
 $script:VenvPython = Join-Path $VenvDir 'Scripts/python.exe'
 $script:RuntimeCacheDir = Join-Path $RuntimesDir 'cache'
@@ -963,19 +962,6 @@ function Get-ListeningPortRecords {
     }
 }
 
-function Get-ListeningProcessIds([int]$Port) {
-    @(Get-ListeningPortRecords -Ports @($Port)) |
-        Sort-Object ProcessId -Unique |
-        ForEach-Object { [int]$_.ProcessId }
-}
-
-function Convert-ToCommandLineArgument([string]$Value) {
-    if ($Value -notmatch '[\s"]') {
-        return $Value
-    }
-    '"{0}"' -f ($Value -replace '"', '\\"')
-}
-
 function Get-ApplicationProcessRecords {
     param(
         [Parameter(Mandatory = $true)][int]$BackendPort,
@@ -1001,7 +987,7 @@ function Get-ApplicationProcessRecords {
         if ($processId -eq $PID) { continue }
         $commandLine = [string]$process.CommandLine
         $isBackendProcess = $commandLine -match "(?i)$repositoryPattern.*(?:-m\s+source_entry.*|uvicorn.*app:app.*)--port[^0-9]*$backendPortPattern\b"
-        $isFrontendProcess = $commandLine -match "(?i)$repositoryPattern.*(?:run\s+preview|vite).*--port[^0-9]*$frontendPortPattern\b"
+        $isFrontendProcess = $commandLine -match "(?i)$repositoryPattern.*ng\.js\W+serve.*--port[^0-9]*$frontendPortPattern\b"
         if ($isBackendProcess -or $isFrontendProcess) {
             [void]$candidateIds.Add($processId)
         }
@@ -1913,33 +1899,17 @@ function Remove-LauncherPath {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$Path,
-        [switch]$KeepRoot,
         [string[]]$PreserveNames = @('.gitkeep'),
-        [string[]]$PreservePaths = @(),
         [switch]$Strict,
-        [switch]$WhatIf,
         [string]$Activity = 'DILIGENT: remove files'
     )
 
     $fullPath = [IO.Path]::GetFullPath($Path)
-    $removed = [Collections.Generic.List[string]]::new()
     $skipped = [Collections.Generic.List[string]]::new()
-    $preserved = [Collections.Generic.List[string]]::new()
     $enumerationErrors = [Collections.Generic.List[string]]::new()
     $result = [ordered]@{
-        Target = $fullPath
-        Path = $fullPath
-        Planned = 0
-        PlannedCount = 0
-        Removed = 0
-        RemovedCount = 0
-        RemovedPaths = $removed
-        Preserved = 0
-        PreservedEntries = $preserved
         Skipped = 0
-        SkippedPaths = $skipped
         EnumerationErrors = $enumerationErrors
-        WhatIf = [bool]$WhatIf
     }
 
     try {
@@ -1962,22 +1932,16 @@ function Remove-LauncherPath {
             [void]$enumerationErrors.Add("$($errorRecord.Exception.Message)")
             Write-Info "Skipped inaccessible path below $fullPath ($($errorRecord.Exception.Message))"
         }
-        if (-not $KeepRoot) { $found += $item }
+        $found += $item
         $found
     }
     else { @($item) }
 
     $protectedDirectories = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $preservedPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    foreach ($preservePath in $PreservePaths) {
-        if (-not [string]::IsNullOrWhiteSpace($preservePath)) {
-            [void]$preservedPaths.Add([IO.Path]::GetFullPath($preservePath))
-        }
-    }
     foreach ($entry in @($entries)) {
-        if ($entry.Name -in $PreserveNames -or $preservedPaths.Contains($entry.FullName)) {
+        if ($entry.Name -in $PreserveNames) {
             [void]$preservedPaths.Add($entry.FullName)
-            [void]$preserved.Add($entry.FullName)
             $ancestor = [IO.Path]::GetDirectoryName($entry.FullName)
             while ($ancestor -and $ancestor.StartsWith($item.FullName.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
                 [void]$protectedDirectories.Add($ancestor)
@@ -1989,9 +1953,6 @@ function Remove-LauncherPath {
     $candidates = @($entries |
         Where-Object { -not $preservedPaths.Contains($_.FullName) -and -not $protectedDirectories.Contains($_.FullName) } |
         Sort-Object @{ Expression = { $_.FullName.Length }; Descending = $true }, @{ Expression = { $_.FullName.ToUpperInvariant() }; Descending = $false })
-    $result.Planned = $candidates.Count
-    $result.PlannedCount = $candidates.Count
-    $result.Preserved = $preserved.Count
     $progressId = $null
     try {
         if ($candidates.Count -gt 0) {
@@ -2002,10 +1963,8 @@ function Remove-LauncherPath {
             if ($null -ne $progressId -and ($index % 100 -eq 0 -or $index -eq $candidates.Count - 1)) {
                 Update-LauncherProgress -Id $progressId -Activity $Activity -Status "$($index + 1) of $($candidates.Count): $($entry.Name)" -PercentComplete ([int](($index + 1) * 100 / [Math]::Max(1, $candidates.Count)))
             }
-            if ($WhatIf) { continue }
             try {
                 if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { Remove-Item -LiteralPath $entry.FullName -Force -Confirm:$false -ErrorAction Stop } else { Remove-DiligentPlannedEntry -Path $entry.FullName }
-                [void]$removed.Add($entry.FullName)
             }
             catch {
                 [void]$skipped.Add("$($entry.FullName) ($($_.Exception.Message))")
@@ -2016,8 +1975,6 @@ function Remove-LauncherPath {
     finally {
         if ($null -ne $progressId) { Complete-LauncherProgress -Id $progressId }
     }
-    $result.Removed = $removed.Count
-    $result.RemovedCount = $removed.Count
     $result.Skipped = $skipped.Count
     if ($Strict -and ($skipped.Count -gt 0 -or $enumerationErrors.Count -gt 0)) {
         throw "Removal of '$fullPath' was incomplete. Skipped $($skipped.Count) item(s) and encountered $($enumerationErrors.Count) enumeration error(s)."
@@ -2028,7 +1985,6 @@ function Remove-LauncherPath {
 function Remove-PathSafely {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
-        [switch]$Recurse,
         [string[]]$PreserveNames = @('.gitkeep')
     )
     $result = Remove-LauncherPath -Path $Path -PreserveNames $PreserveNames -Activity "DILIGENT: remove $([IO.Path]::GetFileName($Path))"
@@ -2055,7 +2011,7 @@ function Remove-CacheContents {
         if ($item.Name -eq '.gitkeep') {
             continue
         }
-        if (-not (Remove-PathSafely -Path $item.FullName -Recurse:$item.PSIsContainer -PreserveNames @())) {
+        if (-not (Remove-PathSafely -Path $item.FullName -PreserveNames @())) {
             $skipped++
         }
     }
@@ -2678,13 +2634,6 @@ function Build-DesktopRelease {
         if (Test-Path -LiteralPath $stageRoot) { [void](Remove-LauncherPath -Path $stageRoot -Activity 'DILIGENT: remove desktop build staging') }
         $script:DesktopFrontendOutputDir = $null
     }
-}
-
-function Get-DesktopReleaseVersions {
-    if (-not (Test-Path -LiteralPath $DesktopArtifactsDir)) { return @() }
-    Get-ChildItem -LiteralPath $DesktopArtifactsDir -File | ForEach-Object {
-        if ($_.Name -match '^DILIGENT-v(\d+\.\d+\.\d+)-windows-x64') { $Matches[1] }
-    } | Sort-Object -Unique
 }
 
 function Remove-DesktopGeneratedState {
