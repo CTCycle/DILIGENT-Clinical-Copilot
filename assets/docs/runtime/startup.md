@@ -1,5 +1,5 @@
 # Startup
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 
 ## Recommended Local Startup
 On Windows, start_on_windows.bat starts the app through PowerShell 7 (pwsh). Run pwsh .\setup_and_maintenance.ps1 to open the setup and maintenance menu.
