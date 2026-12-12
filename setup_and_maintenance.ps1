@@ -2697,14 +2697,16 @@ function Remove-DesktopRelease {
     param(
         [ValidateSet('Portable', 'Msi', 'Checksum', 'All')]
         [string]$ArtifactTarget,
+        [switch]$AllVersions,
         [switch]$Interactive
     )
 
     Assert-DesktopParameterContract -Interactive:$Interactive
     if (-not (Confirm-DestructiveAction 'remove selected desktop release artifacts')) { return }
     $selectedTarget = if ($ArtifactTarget) { $ArtifactTarget } else { $DesktopTarget }
-    $removeBuildState = $AllDesktopReleases -or $selectedTarget -eq 'All'
-    if ($AllDesktopReleases) {
+    $removeAllVersions = $AllVersions -or $AllDesktopReleases
+    $removeBuildState = $removeAllVersions -or $selectedTarget -eq 'All'
+    if ($removeAllVersions) {
         if (Test-Path -LiteralPath $DesktopArtifactsDir) { Get-ChildItem -LiteralPath $DesktopArtifactsDir -File | Where-Object Name -match '^DILIGENT-v\d+\.\d+\.\d+-windows-x64' | Remove-Item -Force }
     }
     else {
@@ -2914,9 +2916,7 @@ function Invoke-RemoveDesktopReleaseMenu {
     $selection = Read-DesktopArtifactSelection -Operation 'Remove'
     if ($null -eq $selection) { return }
 
-    $script:DesktopTarget = $selection.Target
-    $script:AllDesktopReleases = [bool]$selection.AllVersions
-    Remove-DesktopRelease -Interactive
+    Remove-DesktopRelease -ArtifactTarget $selection.Target -AllVersions:$selection.AllVersions -Interactive
 }
 
 try {
