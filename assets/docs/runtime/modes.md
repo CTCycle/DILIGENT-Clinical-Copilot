@@ -19,7 +19,7 @@ Last updated: 2026-12-03
 - Distribution forms: single-file `*-portable.exe` for no-install use and `*.msi` for installed use, with a matching `.sha256` manifest.
 - WebView2: the portable shell uses the system runtime; MSI builds can embed an offline installer with `-OfflineWebView2`.
 - Persistent data: `%LOCALAPPDATA%\DILIGENT\data`.
-- Extracted immutable runtime: `%LOCALAPPDATA%\DILIGENT\rt\<version>\<payload-sha256>`.
+- Extracted immutable runtime: `%LOCALAPPDATA%\DILIGENT\rt\<version>\<payload-id>`.
 - Development ports `7690` and `9847` do not apply to packaged desktop startup.
 
 ### Containerized Runtime

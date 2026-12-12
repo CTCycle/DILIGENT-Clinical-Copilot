@@ -82,10 +82,12 @@ The packaged runtime excludes source, tests, documentation, credentials, .env fi
 At launch, the shell shows the bundled startup splash, verifies and extracts the embedded backend runtime beneath:
 
 ~~~text
-%LOCALAPPDATA%\DILIGENT\rt\<version>\<payload-sha256>
+%LOCALAPPDATA%\DILIGENT\rt\<version>\<payload-id>
 ~~~
 
 It starts the backend on a random localhost port, waits for the ready file and health response, then loads the bundled Angular interface from Tauri's local origin. The shell passes the API origin and one-time session token to the frontend; API requests include `X-DILIGENT-Desktop-Session`. The backend accepts CORS only from `http://tauri.localhost` and keeps the API bound to loopback. The backend is attached to a Windows Job Object and is asked to shut down cooperatively when the shell exits, with a bounded process termination fallback recorded in the backend log.
+
+The shell starts the backend through the `\\?\` extended-length form of its executable path, because without the prefix Windows refuses a library whose full path nears 260 characters, whether or not long paths are enabled. The prefix does not cover everything: the backend's working directory, and GPU driver libraries loaded into the backend (NVIDIA's `nvdlistx.dll` aborts the process when the executable path exceeds 260 characters), stay bound by the limit. `<payload-id>` is therefore only the first 16 characters of the payload SHA-256; the extraction marker records the full digest. The release smoke's deep-path run uses a 190-character `LOCALAPPDATA`.
 
 The shell hands the one-time bootstrap URL to the SPA once. The SPA then keeps the loopback API origin and session token in the window's `sessionStorage`, so a full page reload (for example F5 on `/clinical-sessions`) continues to call the loopback API instead of the Tauri origin. The packaged CSP disables Tauri's nonce rewriting for `style-src` only (`dangerousDisableAssetCspModification`), because Angular injects component styles at runtime, and the production Angular build does not inline critical CSS because its `onload` handler is blocked by the CSP; without both, the packaged UI renders unstyled. The backend's packaged CORS allow-list covers every request header the client sends, including `Cache-Control` and `Pragma` on no-cache reads.
 

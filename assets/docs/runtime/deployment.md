@@ -84,6 +84,6 @@ The latest published desktop release is `v3.5.0`. It contains a Tauri portable E
 
 For a later release, use the synchronized version from the source manifests. The build produces a portable EXE, MSI, and matching `.sha256` file under `release/`. Use `-DesktopTarget Portable` or `-DesktopTarget Msi` for one artifact. Add `-OfflineWebView2` only for an MSI that must carry an offline WebView2 installer. Release builds reject dirty worktrees unless `-AllowDirtyTree` is supplied intentionally.
 
-The portable executable embeds the frozen backend and deterministic runtime archive. It extracts immutable content under `%LOCALAPPDATA%\DILIGENT\rt\<version>\<payload-sha256>`, starts the backend on a random localhost port, and keeps mutable user data under `%LOCALAPPDATA%\DILIGENT\data`. MSI uninstall removes installed program files but preserves user data.
+The portable executable embeds the frozen backend and deterministic runtime archive. It extracts immutable content under `%LOCALAPPDATA%\DILIGENT\rt\<version>\<payload-id>`, starts the backend on a random localhost port, and keeps mutable user data under `%LOCALAPPDATA%\DILIGENT\data`. MSI uninstall removes installed program files but preserves user data.
 
 Use the [desktop release procedure](desktop_release.md) for the required prepare/publish gates and Windows lifecycle checks. A source build or successful local smoke does not establish signing, clean-machine compatibility, or publication.

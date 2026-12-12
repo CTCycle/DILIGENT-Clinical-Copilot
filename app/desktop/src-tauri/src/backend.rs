@@ -6,14 +6,13 @@ use std::{
     io::{Read, Write},
     net::TcpStream,
     path::PathBuf,
-    process::{Child, Command, Stdio},
     thread,
     time::{Duration, Instant},
 };
 
 use serde::Deserialize;
 
-use crate::{runtime::RuntimePaths, windows_job::WindowsJob};
+use crate::{runtime::RuntimePaths, windows_job::WindowsJob, windows_process::WindowsProcess};
 
 #[derive(Debug, Deserialize)]
 struct ReadyFile {
@@ -23,7 +22,7 @@ struct ReadyFile {
 }
 
 pub struct BackendProcess {
-    child: Child,
+    child: WindowsProcess,
     _job: WindowsJob,
     ready_file: PathBuf,
     base_url: String,
@@ -41,7 +40,7 @@ fn rotate_log(path: &PathBuf) -> Result<(), String> {
     Ok(())
 }
 
-fn terminate_child(child: &mut Child) {
+fn terminate_child(child: &mut WindowsProcess) {
     let _ = child.kill();
     let _ = child.wait();
 }
@@ -67,33 +66,35 @@ impl BackendProcess {
             .append(true)
             .open(&log_path)
             .map_err(|error| error.to_string())?;
-        let log_stderr = log.try_clone().map_err(|error| error.to_string())?;
-        let mut command = Command::new(&paths.backend);
-        command
-            .args([
-                "--ready-file",
-                ready_file.to_string_lossy().as_ref(),
-                "--host",
-                "127.0.0.1",
-            ])
-            .current_dir(&paths.root)
-            .env("DILIGENT_DESKTOP", "true")
-            .env("DILIGENT_DESKTOP_SESSION_SECRET", session_secret)
-            .env("DILIGENT_RELEASE_VERSION", version)
-            .env("DILIGENT_RUNTIME_ROOT", &paths.root)
-            .env("DILIGENT_DATA_ROOT", &paths.data_root)
-            .env(
-                "DILIGENT_ACCESS_KEY_MATERIAL_FILE",
-                paths.data_root.join("access-key-material.json"),
-            )
-            .stdout(Stdio::from(log))
-            .stderr(Stdio::from(log_stderr));
-        #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x08000000);
-        let mut child = command
-            .spawn()
-            .map_err(|error| format!("unable to start backend: {error}"))?;
-        let job = match WindowsJob::attach(&child) {
+        // The `\\?\` form that canonicalize returns lets the backend load its
+        // libraries whose full paths pass MAX_PATH.
+        let executable = fs::canonicalize(&paths.backend)
+            .map_err(|error| format!("unable to locate backend: {error}"))?;
+        let access_key_material = paths.data_root.join("access-key-material.json");
+        let mut child = WindowsProcess::spawn(
+            &executable,
+            &[
+                "--ready-file".as_ref(),
+                ready_file.as_os_str(),
+                "--host".as_ref(),
+                "127.0.0.1".as_ref(),
+            ],
+            &paths.root,
+            &[
+                ("DILIGENT_DESKTOP", "true".as_ref()),
+                ("DILIGENT_DESKTOP_SESSION_SECRET", session_secret.as_ref()),
+                ("DILIGENT_RELEASE_VERSION", version.as_ref()),
+                ("DILIGENT_RUNTIME_ROOT", paths.root.as_os_str()),
+                ("DILIGENT_DATA_ROOT", paths.data_root.as_os_str()),
+                (
+                    "DILIGENT_ACCESS_KEY_MATERIAL_FILE",
+                    access_key_material.as_os_str(),
+                ),
+            ],
+            &log,
+        )
+        .map_err(|error| format!("unable to start backend: {error}"))?;
+        let job = match WindowsJob::attach(child.id()) {
             Ok(job) => job,
             Err(error) => {
                 terminate_child(&mut child);
@@ -271,7 +272,11 @@ fn append_shutdown_log(ready_file: &PathBuf, message: &str) {
     }
 }
 
-fn wait_for_ready(child: &mut Child, path: &PathBuf, version: &str) -> Result<ReadyFile, String> {
+fn wait_for_ready(
+    child: &mut WindowsProcess,
+    path: &PathBuf,
+    version: &str,
+) -> Result<ReadyFile, String> {
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         if path.is_file() {

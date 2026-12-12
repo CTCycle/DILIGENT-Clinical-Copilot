@@ -18,11 +18,13 @@ use zip::ZipArchive;
 const EMBEDDED_ARCHIVE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/diligent-runtime.zip"));
 const EMBEDDED_DIGEST: &str = include_str!(concat!(env!("OUT_DIR"), "/diligent-runtime.sha256"));
 
-// Keep native-extension paths short. Windows DLL resolution still has a
-// MAX_PATH-sensitive boundary even when the rest of the application uses
-// longer paths successfully.
+// Keep runtime paths short: the backend's working directory, and libraries that
+// GPU drivers load into it, are still bound by MAX_PATH. Some abort the process
+// when the executable path is longer.
 const RUNTIME_CACHE_DIR_NAME: &str = "rt";
 const BACKEND_DIR_NAME: &str = "b";
+// Enough of the payload digest to keep builds apart; the marker holds all of it.
+const DIGEST_DIR_NAME_LENGTH: usize = 16;
 
 #[derive(Debug, Clone)]
 pub struct RuntimePaths {
@@ -250,7 +252,7 @@ pub fn prepare_runtime(version: &str) -> Result<RuntimePaths, String> {
     let app_root = local_app_root()?.join("DILIGENT");
     let runtime_base = app_root.join(RUNTIME_CACHE_DIR_NAME);
     let runtime_parent = runtime_base.join(version);
-    let runtime_root = runtime_parent.join(&actual_digest);
+    let runtime_root = runtime_parent.join(&actual_digest[..DIGEST_DIR_NAME_LENGTH]);
     fs::create_dir_all(&runtime_base).map_err(|error| error.to_string())?;
     let _lock = acquire_runtime_lock(&runtime_base.join(".runtime-extraction.lock"))?;
     let mut archive = ZipArchive::new(std::io::Cursor::new(EMBEDDED_ARCHIVE))

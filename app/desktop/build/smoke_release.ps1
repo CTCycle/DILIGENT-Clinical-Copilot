@@ -759,7 +759,8 @@ try {
         $portableHash = Assert-Checksum -artifactPath $portablePath -manifestPath $checksumPath
         Invoke-PortableSmoke -executable $portablePath -label 'portable_launch'
         if ($TestDeepPath) {
-            $padding = 107 - $smokeRoot.Length - 1
+            # A 190-character LOCALAPPDATA puts libraries loaded at startup past MAX_PATH.
+            $padding = 190 - $smokeRoot.Length - 1
             if ($padding -lt 1) { throw 'Set TEMP to a shorter path for the exact deep-path replay.' }
             $deepRoot = Join-Path $smokeRoot ('d' * $padding)
             $deepDirectory = Join-Path $deepRoot ('e' * (230 - $deepRoot.Length - 2 - 'portable.exe'.Length))

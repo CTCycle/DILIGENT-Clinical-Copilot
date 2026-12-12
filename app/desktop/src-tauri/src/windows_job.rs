@@ -21,7 +21,7 @@ pub struct WindowsJob {
 
 #[cfg(windows)]
 impl WindowsJob {
-    pub fn attach(child: &std::process::Child) -> Result<Self, String> {
+    pub fn attach(process_id: u32) -> Result<Self, String> {
         unsafe {
             let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
             if handle.is_null() || handle == INVALID_HANDLE_VALUE {
@@ -42,7 +42,7 @@ impl WindowsJob {
             let process = OpenProcess(
                 PROCESS_SET_QUOTA | PROCESS_TERMINATE | PROCESS_QUERY_INFORMATION,
                 0,
-                child.id(),
+                process_id,
             );
             if process.is_null() || AssignProcessToJobObject(handle, process) == 0 {
                 if !process.is_null() {
@@ -77,7 +77,7 @@ pub struct WindowsJob;
 
 #[cfg(not(windows))]
 impl WindowsJob {
-    pub fn attach(_child: &std::process::Child) -> Result<Self, String> {
+    pub fn attach(_process_id: u32) -> Result<Self, String> {
         Ok(Self)
     }
 }
