@@ -369,7 +369,7 @@ function Get-DiligentCacheTargets {
         $packagedCache = Join-Path (Join-Path (Join-Path $LocalAppData 'DILIGENT') 'data') 'cache'
         $preserveLogs = if ($IncludeLogs) { @() } else { @((Join-Path $packagedCache 'logs')) }
         & $add $packagedCache 'Packaged runtime and embedding caches' -KeepRoot -PreservePaths $preserveLogs
-        $runtimeRoot = Join-Path (Join-Path $LocalAppData 'DILIGENT') 'runtime'
+        $runtimeRoot = Join-Path (Join-Path $LocalAppData 'DILIGENT') 'rt'
         if (Test-Path -LiteralPath $runtimeRoot -PathType Container) {
             try {
                 foreach ($versionRoot in Get-ChildItem -LiteralPath $runtimeRoot -Directory -Force -ErrorAction Stop) {
@@ -416,7 +416,7 @@ function Get-DiligentUninstallTargets {
     }
     if (-not [string]::IsNullOrWhiteSpace($LocalAppData)) {
         $diligentRoot = Join-Path $LocalAppData 'DILIGENT'
-        [void]$targets.Add([pscustomobject]@{ Path = (Join-Path $diligentRoot 'runtime'); Label = 'Packaged extracted application runtime' })
+        [void]$targets.Add([pscustomobject]@{ Path = (Join-Path $diligentRoot 'rt'); Label = 'Packaged extracted application runtime' })
         [void]$targets.Add([pscustomobject]@{ Path = (Join-Path $diligentRoot 'data\state\desktop-backend-ready.json'); Label = 'Packaged transient runtime state' })
     }
     $unique = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::OrdinalIgnoreCase)

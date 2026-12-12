@@ -47,7 +47,7 @@ try {
         (Join-Path $dataRoot 'cache\logs\desktop-backend.log'),
         (Join-Path $dataRoot 'settings\..env.1234.tmp'),
         (Join-Path $dataRoot '.database_config.json.abcdef.tmp'),
-        (Join-Path $appRoot 'runtime\3.5.1\.extract-0123456789abcdef0123456789abcdef\partial.bin')
+        (Join-Path $appRoot 'rt\3.5.1\.extract-0123456789abcdef0123456789abcdef\partial.bin')
     )
     foreach ($path in $disposableFiles) { Write-FixtureFile -Path $path }
     Write-FixtureFile -Path (Join-Path $repoRoot 'runtimes\cache\.gitkeep')
@@ -99,7 +99,7 @@ try {
         (Join-Path $repoRoot 'app\client\node_modules'),
         (Join-Path $repoRoot 'app\desktop\node_modules'),
         (Join-Path $repoRoot 'app\client\dist'),
-        (Join-Path $appRoot 'runtime')
+        (Join-Path $appRoot 'rt')
     )) { Assert-True (-not (Test-Path -LiteralPath $path)) "Standard uninstall left generated path: $path" }
     Assert-True (-not (Test-Path -LiteralPath $dependencySentinel)) 'Standard uninstall preserved a dependency package sentinel.'
 
