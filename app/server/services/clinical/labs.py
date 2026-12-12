@@ -33,8 +33,7 @@ from domain.clinical.extractor_contracts import (
 from services.catalogs.runtime import get_reference_catalog_snapshot
 from services.clinical.lab_normalization import get_marker_aliases
 from services.clinical import labs_extraction
-from services.llm.client_runtime import ensure_runtime_client
-from services.llm.provider_factory import select_llm_provider
+from services.clinical.parser_host import ParserHost
 from services.text.vocabulary import get_text_normalization_snapshot
 
 
@@ -101,7 +100,7 @@ def normalize_lab_marker(marker_name: str, aliases: dict[str, str]) -> str:
 
 
 ###############################################################################
-class ClinicalLabExtractor:
+class ClinicalLabExtractor(ParserHost):
 
     # -------------------------------------------------------------------------
     def __init__(
@@ -141,29 +140,6 @@ class ClinicalLabExtractor:
             self.client_provider = "injected"
             self.runtime_revision = -1
 
-    # -------------------------------------------------------------------------
-    async def ensure_client(self) -> None:
-        revision = LLMRuntimeConfig.get_revision()
-        resolved_provider, resolved_model = LLMRuntimeConfig.resolve_provider_and_model(
-            "parser"
-        )
-        provider = self.forced_provider or resolved_provider
-        model = self.forced_model or resolved_model
-        await ensure_runtime_client(
-            self,
-            provider=provider,
-            model=model,
-            revision=revision,
-            client_factory=lambda selected_provider, selected_model: (
-                select_llm_provider(
-                    provider=selected_provider,
-                    default_model=selected_model,
-                    timeout_s=self.timeout_s,
-                    max_retries=0,
-                )
-            ),
-        )
-
 
     # -------------------------------------------------------------------------
     def resolve_request_timeout_s(self) -> float:
@@ -174,17 +150,6 @@ class ClinicalLabExtractor:
             else float(self.LOCAL_LLM_CHUNK_TIMEOUT_CAP_S)
         )
         return min(timeout_floor, max(timeout_cap, self.minimum_timeout_floor_s))
-
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def emit_progress(
-        progress_callback: Callable[[float], None] | None,
-        fraction: float,
-    ) -> None:
-        if progress_callback is None:
-            return
-        bounded_fraction = min(1.0, max(0.0, float(fraction)))
-        progress_callback(bounded_fraction)
 
     # -------------------------------------------------------------------------
     def clean_text(self, text: str | None) -> str:

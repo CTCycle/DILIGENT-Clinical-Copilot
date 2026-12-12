@@ -17,7 +17,6 @@ from common.prompts.disease_extraction import (
     build_disease_extraction_user_prompt,
 )
 from common.utils.logger import logger
-from services.llm.runtime_config import LLMRuntimeConfig
 from services.llm.generation_policy import GenerationPurpose
 from configurations.startup import get_server_settings
 from domain.clinical.entities import (
@@ -30,8 +29,7 @@ from domain.clinical.extractor_contracts import (
 )
 from services.clinical.deterministic_extraction import extract_deterministic_diseases
 from services.clinical.job_progress import ClinicalJobCancelled
-from services.llm.client_runtime import ensure_runtime_client
-from services.llm.provider_factory import select_llm_provider
+from services.clinical.parser_host import ParserHost
 from common.utils.text_utils import normalize_token
 
 ###############################################################################
@@ -53,7 +51,7 @@ def _stop_requested(stop_check: Callable[[], None] | None) -> bool:
 
 
 ###############################################################################
-class DiseaseExtractor:
+class DiseaseExtractor(ParserHost):
 
     # -------------------------------------------------------------------------
     def __init__(
@@ -84,43 +82,9 @@ class DiseaseExtractor:
             self.runtime_revision = -1
 
     # -------------------------------------------------------------------------
-    async def ensure_client(self) -> None:
-        revision = LLMRuntimeConfig.get_revision()
-        resolved_provider, resolved_model = LLMRuntimeConfig.resolve_provider_and_model(
-            "parser"
-        )
-        provider = self.forced_provider or resolved_provider
-        model = self.forced_model or resolved_model
-        await ensure_runtime_client(
-            self,
-            provider=provider,
-            model=model,
-            revision=revision,
-            client_factory=lambda selected_provider, selected_model: (
-                select_llm_provider(
-                    provider=selected_provider,
-                    default_model=selected_model,
-                    timeout_s=self.timeout_s,
-                    max_retries=0,
-                )
-            ),
-        )
-
-    # -------------------------------------------------------------------------
     @staticmethod
     def minimum_timeout_s() -> float:
         return float(get_server_settings().runtime.minimum_llm_timeout)
-
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def emit_progress(
-        progress_callback: Callable[[float], None] | None,
-        fraction: float,
-    ) -> None:
-        if progress_callback is None:
-            return
-        bounded_fraction = min(1.0, max(0.0, float(fraction)))
-        progress_callback(bounded_fraction)
 
     # -------------------------------------------------------------------------
     def clean_text(self, text: str | None) -> str:
