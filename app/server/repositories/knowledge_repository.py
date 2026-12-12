@@ -290,7 +290,7 @@ class KnowledgeRepository:
         safe_offset = max(int(offset), 0)
         safe_limit = max(int(limit), 1)
         conditions: list[Any] = []
-        search_pattern = self._build_search_pattern(search)
+        search_pattern = repository_values.build_search_pattern(search)
         if search_pattern is not None:
             alias_match = exists(
                 select(1).where(
@@ -626,19 +626,6 @@ class KnowledgeRepository:
         return hashlib.sha256(
             json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
-
-    # -------------------------------------------------------------------------
-    def _build_search_pattern(self, search: str | None) -> str | None:
-        normalized = repository_values.normalize_string(search)
-        if normalized is None:
-            return None
-        escaped = (
-            normalized.casefold()
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
-        )
-        return f"%{escaped}%"
 
     # -------------------------------------------------------------------------
     def _is_valid_drug_name_text(self, value: str) -> bool:

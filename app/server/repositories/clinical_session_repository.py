@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from typing import Any, cast
@@ -32,15 +31,6 @@ from repositories.schemas.clinical import (
     ClinicalSessionVersion,
 )
 from repositories.serialization import session_result_data
-
-
-###############################################################################
-def _build_search_pattern(value: str | None) -> str | None:
-    normalized = repository_values.normalize_string(value)
-    if normalized is None:
-        return None
-    escaped = re.sub(r"([%_\\])", r"\\\1", normalized.casefold())
-    return f"%{escaped}%"
 
 
 ###############################################################################
@@ -639,7 +629,7 @@ class ClinicalSessionRepository:
         safe_offset = max(int(offset), 0)
         safe_limit = max(int(limit), 1)
         conditions: list[Any] = []
-        search_pattern = _build_search_pattern(search)
+        search_pattern = repository_values.build_search_pattern(search)
         if search_pattern is not None:
             section_match = exists(
                 select(1).where(

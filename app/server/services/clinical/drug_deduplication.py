@@ -12,11 +12,6 @@ from services.text.normalization import normalize_drug_query_name
 
 
 ###############################################################################
-def _parse_date(value: str | None) -> date | None:
-    return parse_clinical_date(value)
-
-
-###############################################################################
 def _entry_score(entry: DrugEntry, visit_date: date | None) -> int:
     score = 1
     if entry.source == "therapy":
@@ -31,7 +26,7 @@ def _entry_score(entry: DrugEntry, visit_date: date | None) -> int:
         score += 1
     if entry.historical_flag:
         score -= 3
-    start_date = _parse_date(entry.therapy_start_date)
+    start_date = parse_clinical_date(entry.therapy_start_date)
     if visit_date is not None and start_date is not None and start_date > visit_date:
         score -= 8
     return score
@@ -112,7 +107,7 @@ def find_drug_date_conflicts(
                 section: {
                     parsed
                     for entry in entries
-                    if (parsed := _parse_date(getattr(entry, field))) is not None
+                    if (parsed := parse_clinical_date(getattr(entry, field))) is not None
                 }
                 for section, entries in sections.items()
             }

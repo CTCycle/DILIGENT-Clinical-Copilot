@@ -32,6 +32,16 @@ def normalize_string(value: Any) -> str | None:
 
 
 ###############################################################################
+def build_search_pattern(value: Any) -> str | None:
+    """Return a case-folded LIKE pattern that matches the text literally."""
+    normalized = normalize_string(value)
+    if normalized is None:
+        return None
+    escaped = re.sub(r"([%_\\])", r"\\\1", normalized.casefold())
+    return f"%{escaped}%"
+
+
+###############################################################################
 def normalize_date_value(value: Any) -> date | None:
     normalized = normalize_string(value)
     if not normalized:

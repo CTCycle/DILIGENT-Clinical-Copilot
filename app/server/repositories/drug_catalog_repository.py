@@ -26,15 +26,6 @@ from repositories.schemas.knowledge import (
 
 
 ###############################################################################
-def _build_search_pattern(search: str | None) -> str | None:
-    normalized = repository_values.normalize_string(search)
-    if normalized is None:
-        return None
-    escaped = re.sub(r"([%_\\])", r"\\\1", normalized.casefold())
-    return f"%{escaped}%"
-
-
-###############################################################################
 class DrugCatalogRepository:
     """Knowledge-view access to RxNorm-coded drug concepts (browse, rename, delete)."""
 
@@ -60,7 +51,7 @@ class DrugCatalogRepository:
             ),
         )
         conditions: list[Any] = [has_rxnav_data]
-        search_pattern = _build_search_pattern(search)
+        search_pattern = repository_values.build_search_pattern(search)
         if search_pattern is not None:
             alias_match = exists(
                 select(1).where(

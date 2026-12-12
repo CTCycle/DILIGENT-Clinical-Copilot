@@ -19,10 +19,10 @@ MAX_DAYS_FROM_STOP_TO_ONSET = 30
 ###############################################################################
 def _timing_fits_injury(entry: DrugEntry, reference_date: date | None) -> bool:
     """A stopped exposure whose start and stop dates fit the injury onset."""
-    stop = _parse_therapy_date(entry.suspension_date)
+    stop = parse_clinical_date(entry.suspension_date)
     if reference_date is None or stop is None:
         return False
-    start = _parse_therapy_date(entry.therapy_start_date)
+    start = parse_clinical_date(entry.therapy_start_date)
     if start is not None and start > reference_date:
         return False
     return (reference_date - stop).days <= MAX_DAYS_FROM_STOP_TO_ONSET
@@ -41,7 +41,7 @@ def _score_drug(
         score += 2
     if entry.suspension_date:
         score += 1
-    therapy_start_date = _parse_therapy_date(entry.therapy_start_date)
+    therapy_start_date = parse_clinical_date(entry.therapy_start_date)
     if (
         visit_date is not None
         and therapy_start_date is not None
@@ -53,11 +53,6 @@ def _score_drug(
     if entry.historical_flag:
         score -= 3
     return score
-
-
-###############################################################################
-def _parse_therapy_date(value: str | None) -> date | None:
-    return parse_clinical_date(value)
 
 
 ###############################################################################
