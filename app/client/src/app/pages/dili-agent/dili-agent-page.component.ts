@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, ElementRef, ViewChild, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -34,7 +33,7 @@ function parseDraftId(value: string | null): number | null {
 
 @Component({
   selector: 'app-dili-agent-page',
-  imports: [CommonModule, FormsModule, AnalysisWizardComponent, FeatureTipComponent],
+  imports: [FormsModule, AnalysisWizardComponent, FeatureTipComponent],
   templateUrl: './dili-agent-page.component.html',
   styleUrl: './dili-agent-page.component.scss',
 })

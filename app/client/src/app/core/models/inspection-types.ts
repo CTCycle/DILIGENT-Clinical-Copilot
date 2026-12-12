@@ -6,7 +6,6 @@ import type {
   ClinicalActorSource,
   ClinicalSessionStatus,
   JobStatus,
-  JobStatusResponse,
 } from "./types";
 
 export type InspectionStructuredSourceJobState = {
@@ -15,16 +14,6 @@ export type InspectionStructuredSourceJobState = {
   message: string;
   error: string | null;
 };
-
-export type InspectionTimelineJobResult = {
-  session_id?: number;
-  timeline_id?: number | null;
-  generation_status?: 'llm_generated' | 'fallback';
-  progress_message?: string;
-  [key: string]: unknown;
-};
-
-export type InspectionTimelineJobStatusResponse = JobStatusResponse<InspectionTimelineJobResult>;
 
 export type InspectionSessionStatus = ClinicalSessionStatus;
 export type InspectionSessionSort = "updated_desc" | "created_desc" | "created_asc";

@@ -159,10 +159,8 @@ export class DataInspectionPageComponent implements OnInit {
   );
   readonly rxnavItems = this.rxnavCatalog.items;
   readonly rxnavVisibleItems = this.rxnavCatalog.visibleItems;
-  readonly rxnavVisibleStartIndex = this.rxnavCatalog.visibleStartIndex;
   readonly rxnavTopPaddingPx = this.rxnavCatalog.topPaddingPx;
   readonly rxnavBottomPaddingPx = this.rxnavCatalog.bottomPaddingPx;
-  readonly rxnavTotal = this.rxnavCatalog.total;
   readonly rxnavLoading = this.rxnavCatalog.loading;
   readonly rxnavLoadingMore = this.rxnavCatalog.loadingMore;
   readonly rxnavHasMore = this.rxnavCatalog.hasMore;
@@ -175,10 +173,8 @@ export class DataInspectionPageComponent implements OnInit {
   );
   readonly livertoxItems = this.liverToxCatalog.items;
   readonly livertoxVisibleItems = this.liverToxCatalog.visibleItems;
-  readonly livertoxVisibleStartIndex = this.liverToxCatalog.visibleStartIndex;
   readonly livertoxTopPaddingPx = this.liverToxCatalog.topPaddingPx;
   readonly livertoxBottomPaddingPx = this.liverToxCatalog.bottomPaddingPx;
-  readonly livertoxTotal = this.liverToxCatalog.total;
   readonly livertoxLoading = this.liverToxCatalog.loading;
   readonly livertoxLoadingMore = this.liverToxCatalog.loadingMore;
   readonly livertoxHasMore = this.liverToxCatalog.hasMore;
@@ -191,10 +187,8 @@ export class DataInspectionPageComponent implements OnInit {
   );
   readonly dilirankItems = this.diliRankCatalog.items;
   readonly dilirankVisibleItems = this.diliRankCatalog.visibleItems;
-  readonly dilirankVisibleStartIndex = this.diliRankCatalog.visibleStartIndex;
   readonly dilirankTopPaddingPx = this.diliRankCatalog.topPaddingPx;
   readonly dilirankBottomPaddingPx = this.diliRankCatalog.bottomPaddingPx;
-  readonly dilirankTotal = this.diliRankCatalog.total;
   readonly dilirankLoading = this.diliRankCatalog.loading;
   readonly dilirankLoadingMore = this.diliRankCatalog.loadingMore;
   readonly dilirankHasMore = this.diliRankCatalog.hasMore;
@@ -207,10 +201,8 @@ export class DataInspectionPageComponent implements OnInit {
   );
   readonly ragDocuments = this.ragCatalog.items;
   readonly ragVisibleItems = this.ragCatalog.visibleItems;
-  readonly ragVisibleStartIndex = this.ragCatalog.visibleStartIndex;
   readonly ragTopPaddingPx = this.ragCatalog.topPaddingPx;
   readonly ragBottomPaddingPx = this.ragCatalog.bottomPaddingPx;
-  readonly ragTotal = this.ragCatalog.total;
   readonly ragLoading = this.ragCatalog.loading;
   readonly ragLoadingMore = this.ragCatalog.loadingMore;
   readonly ragHasMore = this.ragCatalog.hasMore;

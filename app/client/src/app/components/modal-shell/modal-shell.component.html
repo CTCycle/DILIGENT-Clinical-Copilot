@@ -8,7 +8,6 @@
       aria-modal="true"
       [attr.aria-labelledby]="ariaLabelledBy || null"
       [attr.aria-describedby]="ariaDescribedBy || null"
-      [attr.aria-label]="ariaLabel || null"
       tabindex="-1"
       (cancel)="handleCancel($event)"
     >
@@ -19,27 +18,25 @@
             <p class="modal-subtitle">{{ subtitle }}</p>
           }
         </div>
-        @if (showCloseButton) {
-          <button
-            class="modal-close"
-            type="button"
-            (click)="requestClose()"
-            [attr.aria-label]="closeLabel"
+        <button
+          class="modal-close"
+          type="button"
+          (click)="requestClose()"
+          [attr.aria-label]="closeLabel"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        }
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
       <div class="modal-body">
         <ng-content></ng-content>

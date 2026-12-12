@@ -1,7 +1,6 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { CommonModule } from '@angular/common';
 import { Component, ElementRef, EventEmitter, Output, QueryList, ViewChildren, inject } from '@angular/core';
 
 import { LucideCircleHelp } from '@lucide/angular';
@@ -12,7 +11,7 @@ import { NotificationCenterComponent } from '../notification-center/notification
 
 @Component({
   selector: 'app-nav-sidebar',
-  imports: [CommonModule, JobsMonitorComponent, NotificationCenterComponent, LucideCircleHelp],
+  imports: [JobsMonitorComponent, NotificationCenterComponent, LucideCircleHelp],
   templateUrl: './nav-sidebar.component.html',
   styleUrl: './nav-sidebar.component.scss',
 })

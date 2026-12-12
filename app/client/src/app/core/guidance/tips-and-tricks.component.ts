@@ -1,7 +1,6 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { LucideSparkles } from '@lucide/angular';
@@ -14,7 +13,7 @@ import { TipAction } from './guidance.types';
 @Component({
   selector: 'app-tips-and-tricks',
   standalone: true,
-  imports: [CommonModule, ModalShellComponent, LucideSparkles],
+  imports: [ModalShellComponent, LucideSparkles],
   templateUrl: './tips-and-tricks.component.html',
   styleUrl: './tips-and-tricks.component.scss',
 })

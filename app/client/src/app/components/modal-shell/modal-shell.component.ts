@@ -1,7 +1,7 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { CommonModule, DOCUMENT } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
   AfterViewInit,
   Component,
@@ -34,7 +34,6 @@ const FOCUSABLE_SELECTOR = [
 @Component({
   selector: 'app-modal-shell',
   standalone: true,
-  imports: [CommonModule],
   templateUrl: './modal-shell.component.html',
   styleUrl: './modal-shell.component.scss',
 })
@@ -44,19 +43,15 @@ export class ModalShellComponent implements AfterViewInit, OnChanges, OnDestroy 
   @Input() isOpen = false;
   @Input() ariaLabelledBy?: string;
   @Input() ariaDescribedBy?: string;
-  @Input() ariaLabel?: string;
   @Input() title = '';
   @Input() subtitle?: string;
   @Input() titleId?: string;
   @Input() dialogClassName: ModalShellDialogClassName = 'modal-container';
   @Input() closeLabel = 'Close modal';
   @Input() footer = false;
-  @Input() showCloseButton = true;
-  @Input() closeOnEscape = true;
   @Input() restoreFocus = true;
 
   @Output() close = new EventEmitter<void>();
-  @Output() closed = new EventEmitter<void>();
 
   private previousActiveElement: HTMLElement | null = null;
   private previousBodyOverflow = '';
@@ -91,9 +86,7 @@ export class ModalShellComponent implements AfterViewInit, OnChanges, OnDestroy 
 
   handleCancel(event: Event): void {
     event.preventDefault();
-    if (this.closeOnEscape) {
-      this.requestClose();
-    }
+    this.requestClose();
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -104,9 +97,7 @@ export class ModalShellComponent implements AfterViewInit, OnChanges, OnDestroy 
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      if (this.closeOnEscape) {
-        this.requestClose();
-      }
+      this.requestClose();
       return;
     }
     if (event.key === 'Tab') {
@@ -159,7 +150,6 @@ export class ModalShellComponent implements AfterViewInit, OnChanges, OnDestroy 
     if (this.restoreFocus && focusTarget?.isConnected) {
       queueMicrotask(() => focusTarget.focus());
     }
-    this.closed.emit();
   }
 
   private trapFocus(event: KeyboardEvent): void {

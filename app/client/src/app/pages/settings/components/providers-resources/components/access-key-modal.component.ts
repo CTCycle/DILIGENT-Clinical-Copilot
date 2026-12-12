@@ -1,7 +1,6 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { CommonModule } from '@angular/common';
 import {
   Component,
   EventEmitter,
@@ -43,7 +42,7 @@ function formatTimestamp(value: string | null): string {
 @Component({
   selector: 'app-access-key-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, ModalShellComponent, StatusMessageComponent],
+  imports: [FormsModule, ModalShellComponent, StatusMessageComponent],
   templateUrl: './access-key-modal.component.html',
   styleUrl: './access-key-modal.component.scss',
 })

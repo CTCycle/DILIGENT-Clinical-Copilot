@@ -1,7 +1,6 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -255,7 +254,7 @@ const SETTINGS_AUTOSAVE_DELAY_MS = 400;
 @Component({
   selector: 'app-operational-settings-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, StatusMessageComponent],
+  imports: [FormsModule, StatusMessageComponent],
   templateUrl: './operational-settings-page.component.html',
   styleUrl: './operational-settings-page.component.scss',
 })

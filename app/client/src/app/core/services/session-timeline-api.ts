@@ -7,13 +7,11 @@ import {
   InspectionSessionTimeline,
   InspectionSessionTimelineListResponse,
   InspectionSessionTimelineRequest,
-  InspectionTimelineJobStatusResponse,
 } from "../models/inspection-types";
 import { JobCancelResponse, JobStartResponse } from "../models/types";
 import { requestJson } from "./http-api";
 
 const TIMELINE_REQUEST_TIMEOUT_SECONDS = 360;
-const INSPECTION_JOB_STATUS_TIMEOUT_SECONDS = 20;
 
 export async function fetchInspectionSessionTimelineList(
   sessionId: number,
@@ -47,17 +45,6 @@ export async function startInspectionSessionTimelineJob(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     },
-  );
-}
-
-export async function fetchInspectionSessionTimelineJobStatus(
-  sessionId: number,
-  jobId: string,
-): Promise<InspectionTimelineJobStatusResponse> {
-  return requestJson<InspectionTimelineJobStatusResponse>(
-    `${API_BASE_URL}/inspection/sessions/${encodeURIComponent(String(sessionId))}/timeline-jobs/${encodeURIComponent(jobId)}`,
-    { method: "GET", headers: { "Cache-Control": "no-store" } },
-    INSPECTION_JOB_STATUS_TIMEOUT_SECONDS,
   );
 }
 

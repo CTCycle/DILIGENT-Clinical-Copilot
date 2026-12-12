@@ -289,7 +289,6 @@
             [style.font-size.px]="editorFontSize()"
             [ngModel]="editorText()"
             (ngModelChange)="updateEditorText($event)"
-            (input)="onEditorInput($event)"
             (keydown)="onEditorKeydown($event)"
             ></textarea>
           } @else {

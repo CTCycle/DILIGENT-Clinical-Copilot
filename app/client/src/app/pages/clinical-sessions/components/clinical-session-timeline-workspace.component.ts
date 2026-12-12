@@ -235,7 +235,6 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     finally { this.deletingTimelineId.set(null); }
   }
 
-  timelineRangeLabel(preview: InspectionSessionTimelinePreview): string { return preview.start_date && preview.end_date ? `${preview.start_date} – ${preview.end_date}` : preview.start_date || preview.end_date || 'No dated events'; }
   timelineProviderLabel(preview: InspectionSessionTimelinePreview): string { return preview.source_kind === 'cloud' ? preview.model_provider || 'Cloud provider not recorded' : 'Local'; }
   timelineModelLabel(preview: InspectionSessionTimelinePreview): string { return preview.source_model || 'Model not recorded'; }
   timelineQualityLabel(preview: InspectionSessionTimelinePreview): string { return preview.generation_status === 'fallback' ? 'Fallback chronology' : 'LLM generated'; }

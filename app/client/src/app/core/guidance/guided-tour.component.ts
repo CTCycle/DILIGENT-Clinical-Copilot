@@ -2,9 +2,6 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import {
-  CommonModule,
-} from '@angular/common';
-import {
   Component,
   HostListener,
   OnDestroy,
@@ -29,7 +26,7 @@ const FOCUSABLE_SELECTOR = [
 @Component({
   selector: 'app-guided-tour',
   standalone: true,
-  imports: [CommonModule, LucideX],
+  imports: [LucideX],
   templateUrl: './guided-tour.component.html',
   styleUrl: './guided-tour.component.scss',
 })
@@ -46,7 +43,6 @@ export class GuidedTourComponent implements OnDestroy {
 
   private previousActiveElement: HTMLElement | null = null;
   private wasActive = false;
-  private currentTarget: HTMLElement | null = null;
   private syncToken = 0;
   private positionRefreshTimer: number | null = null;
 
@@ -61,7 +57,6 @@ export class GuidedTourComponent implements OnDestroy {
       const active = this.active();
       if (!active) {
         this.targetRect.set(null);
-        this.currentTarget = null;
         if (this.wasActive) {
           this.wasActive = false;
           const focusTarget = this.previousActiveElement;
@@ -130,7 +125,6 @@ export class GuidedTourComponent implements OnDestroy {
   private syncStep(active: ActiveGuidedTour, token: number): void {
     const step = active.definition.steps[active.stepIndex];
     const target = step ? document.querySelector<HTMLElement>(step.target) : null;
-    this.currentTarget = target;
     if (target) {
       const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
@@ -159,7 +153,6 @@ export class GuidedTourComponent implements OnDestroy {
     const active = this.active();
     const step = active?.definition.steps[active.stepIndex];
     const target = step ? document.querySelector<HTMLElement>(step.target) : null;
-    this.currentTarget = target;
     if (!target) {
       this.targetRect.set(null);
       this.positionCard(null, step?.preferredPlacement);

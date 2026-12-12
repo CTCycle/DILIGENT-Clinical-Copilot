@@ -6,7 +6,6 @@ import { ApiResult } from "../models/types";
 import { isRecord } from "../utils";
 import { getDesktopSessionToken } from "./desktop-session";
 
-export const HTTP_TIMEOUT = HTTP_TIMEOUT_SECONDS;
 export const GENERIC_REQUEST_ERROR = "[ERROR] Request could not be completed. Please try again.";
 export const TIMEOUT_REQUEST_ERROR = "[ERROR] Request timed out. Please retry.";
 export const NETWORK_REQUEST_ERROR =
@@ -155,7 +154,7 @@ function extractTextFromResult(data: unknown): string {
 export async function fetchWithTimeout(
   url: string,
   options: RequestInit,
-  timeoutSeconds: number = HTTP_TIMEOUT,
+  timeoutSeconds: number = HTTP_TIMEOUT_SECONDS,
 ): Promise<Response> {
   // The signal outlives this call, so a stalled response body times out too.
   const timeout = AbortSignal.timeout(Math.max(timeoutSeconds, 1) * 1000);
@@ -227,7 +226,7 @@ export async function parseApiResponse(response: Response): Promise<ApiResult> {
 export async function requestJson<T>(
   url: string,
   options: RequestInit,
-  timeoutSeconds: number = HTTP_TIMEOUT,
+  timeoutSeconds: number = HTTP_TIMEOUT_SECONDS,
 ): Promise<T> {
   const response = await fetchWithTimeout(url, options, timeoutSeconds);
   let result: ApiResult;

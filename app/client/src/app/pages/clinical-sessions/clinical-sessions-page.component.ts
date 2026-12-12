@@ -30,8 +30,6 @@ import {
 } from '../../core/services/clinical-sessions-api';
 import { ApiHttpError } from '../../core/services/http-api';
 import {
-} from '../../core/services/knowledge-catalog-api';
-import {
   cancelSessionRevisionJob,
   fetchRevisionArtifacts,
   fetchRevisionPipelineSteps,
@@ -57,7 +55,7 @@ import { JobMonitorService, isActiveJob } from '../../core/services/job-monitor.
 import { UnsavedChangesService } from '../../core/services/unsaved-changes.service';
 import { JobSummary } from '../../core/services/jobs-api';
 import { AgentsStateService, mayReflectAgentChange } from '../../core/state/agents-state.service';
-import { formatErrorMessage, formatUnknownError, isRecord } from '../../core/utils';
+import { formatUnknownError, isRecord } from '../../core/utils';
 import {
   DEFAULT_CLINICAL_SESSION_METADATA_TEXT,
   normalizeClinicalSessionMetadata,
@@ -89,7 +87,6 @@ import {
 import { TerminologyCandidate } from '../../core/models/inspection-types';
 import { decideTerminologyAlias } from '../../core/services/terminology-api';
 import {
-  isActiveSessionStatus,
   sessionStatusLabel,
   sessionStatusTone,
 } from '../../core/utils/session-status';
@@ -169,7 +166,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
   readonly sessions = this.store.visible;
   readonly statusLabel = sessionStatusLabel;
   readonly statusTone = sessionStatusTone;
-  readonly isActiveStatus = isActiveSessionStatus;
   readonly selectedIsInFlight = computed(() => {
     const status = this.selected()?.status;
     return status === 'draft' || status === 'queued' || status === 'running';
@@ -197,7 +193,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
   readonly renderedEditorHtml = computed(() => this.markdownRenderer.render(this.editorText()).html);
   private editorUndoStack: string[] = [];
   private editorRedoStack: string[] = [];
-  readonly manualEditReviewerNote = signal('');
   readonly manualEditEditedBy = signal('');
   readonly metadataText = signal(DEFAULT_CLINICAL_SESSION_METADATA_TEXT);
   readonly metadataSaveStatus = signal('');
@@ -408,7 +403,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
         this.editorUndoStack = [];
         this.editorRedoStack = [];
         this.editorViewMode.set('source');
-        this.manualEditReviewerNote.set('');
         this.staleEditDetected.set(false);
         this.manualEditEditedBy.set(this.defaultReviewerLabel(detail));
         this.metadataText.set(metadataJson);
@@ -484,7 +478,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     this.editorText.set('');
     this.editorBaseline.set('');
     this.metadataBaseline.set(DEFAULT_CLINICAL_SESSION_METADATA_TEXT);
-    this.manualEditReviewerNote.set('');
     this.manualEditEditedBy.set('');
     this.metadataText.set(DEFAULT_CLINICAL_SESSION_METADATA_TEXT);
     this.attachments.set([]);
@@ -554,12 +547,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       element.focus();
       element.setSelectionRange(edit.selectionStart, edit.selectionEnd);
     });
-  }
-
-  onEditorInput(event: Event): void {
-    const target = event.target as HTMLTextAreaElement | null;
-    if (!target) return;
-    this.updateEditorText(target.value);
   }
 
   onEditorKeydown(event: KeyboardEvent): void {
@@ -920,14 +907,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     }[this.activeSection()];
   }
 
-  updateManualEditReviewerNote(value: string): void {
-    this.manualEditReviewerNote.set(value);
-  }
-
-  updateManualEditEditedBy(value: string): void {
-    this.manualEditEditedBy.set(value);
-  }
-
   setSection(section: ClinicalSessionSection): void {
     this.activeSection.set(section);
     this.syncQueryParams(true);
@@ -947,7 +926,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
         report_text: persistedEditorValue,
         expected_version: detail.version,
         edited_fields: ['report_text'],
-        reviewer_note: this.manualEditReviewerNote().trim() || null,
         edited_by: this.manualEditEditedBy().trim() || null,
       });
       this.store.patch(response.session.session_id, { version: response.session.version });
@@ -955,7 +933,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       this.selected.set(response.session);
       // Text typed while saving stays in the editor and keeps it dirty.
       this.editorBaseline.set(persistedEditorValue);
-      this.manualEditReviewerNote.set('');
       const revisionLoadGeneration = ++this.revisionLoadGeneration;
       this.revisionInstruction.set('');
       this.revisionStatus.set('');
