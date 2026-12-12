@@ -67,12 +67,8 @@
   }
 
   &.is-loading svg {
-    animation: filters-spin 1s linear infinite;
+    animation: spin 1s linear infinite;
   }
-}
-
-@keyframes filters-spin {
-  to { transform: rotate(360deg); }
 }
 
 .filters-bar {

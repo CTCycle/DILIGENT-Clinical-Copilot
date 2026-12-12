@@ -22,6 +22,18 @@
 .access-key-input {
   width: 100%;
   min-height: var(--control-height-md);
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--color-text-primary);
+  font-size: var(--font-sm);
+}
+
+.access-key-input:focus {
+  outline: none;
+  border-color: var(--color-brand-light);
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.15);
 }
 
 .access-key-add-btn {
@@ -31,8 +43,16 @@
 .access-key-empty {
   margin: 0;
   padding: var(--space-sm);
+  border: 1px dashed rgba(148, 163, 184, 0.4);
+  border-radius: var(--radius-sm);
+  background: rgba(248, 250, 252, 0.8);
   color: var(--color-text-secondary);
   font-size: var(--font-sm);
+}
+
+:root[data-theme="dark"] .access-key-empty {
+  border-color: var(--color-border-subtle);
+  background: var(--color-surface-alt);
 }
 
 .access-key-list {

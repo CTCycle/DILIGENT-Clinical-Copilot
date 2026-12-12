@@ -197,13 +197,7 @@ svg {
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: timetable-spin 0.8s linear infinite;
-}
-
-@keyframes timetable-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  animation: spin 0.8s linear infinite;
 }
 
 /* Panels separate the page into clearly bounded sections in both themes. */

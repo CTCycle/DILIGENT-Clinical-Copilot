@@ -41,7 +41,7 @@
 .report-activity-spinner {
   border: 2px solid color-mix(in srgb, var(--activity-color) 25%, transparent);
   border-top-color: var(--activity-color);
-  animation: report-activity-spin 0.8s linear infinite;
+  animation: spin 0.8s linear infinite;
 }
 
 .report-activity-dot {
@@ -59,12 +59,6 @@
 .report-activity-detail {
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
-}
-
-@keyframes report-activity-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
