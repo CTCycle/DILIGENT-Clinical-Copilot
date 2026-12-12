@@ -50,7 +50,7 @@
   font-size: var(--font-sm);
 }
 
-:root[data-theme="dark"] .access-key-empty {
+:host-context([data-theme="dark"]) .access-key-empty {
   border-color: var(--color-border-subtle);
   background: var(--color-surface-alt);
 }
