@@ -12,16 +12,9 @@ from typing import Any, cast
 from common.prompts.clinical_assessment import (
     EXTERNAL_EVIDENCE_CLINICAL_SYSTEM_PROMPT,
     EXTERNAL_EVIDENCE_CLINICAL_USER_PROMPT,
-    EXTERNAL_EVIDENCE_REVISION_SYSTEM_PROMPT,
-    EXTERNAL_EVIDENCE_REVISION_USER_PROMPT,
     LIVERTOX_CLINICAL_SYSTEM_PROMPT,
     LIVERTOX_CLINICAL_USER_PROMPT,
-    LIVERTOX_REVISION_CLINICAL_SYSTEM_PROMPT,
-    LIVERTOX_REVISION_CLINICAL_USER_PROMPT,
     LIVERTOX_CONCLUSION_SYSTEM_PROMPT,
-    LIVERTOX_CONCLUSION_USER_PROMPT,
-    LIVERTOX_REVISION_CONCLUSION_SYSTEM_PROMPT,
-    LIVERTOX_REVISION_CONCLUSION_USER_PROMPT,
 )
 from common.prompts.clinical_assessment_builders import (
     build_livertox_conclusion_user_prompt,
@@ -280,56 +273,6 @@ class DrugAnalysisService:
         )
 
     # -------------------------------------------------------------------------
-    async def request_revision_drug_analysis(
-        self,
-        *,
-        drug_name: str,
-        canonical_name: str,
-        origins: list[str],
-        extraction_metadata: list[dict[str, Any]],
-        livertox_status: str,
-        excerpt: str,
-        rag_context: str | None,
-        clinical_context: str,
-        suspension: DrugSuspensionContext,
-        visit_date: date | None,
-        pattern_summary: str,
-        metadata: dict[str, Any] | None,
-        rucam: DrugRucamAssessment | None,
-        knowledge_prompt: str = "No supplemental knowledge prompt available.",
-        report_language: str = "en",
-    ) -> str:
-        return await self._build_and_run_drug_analysis(
-            drug_name=drug_name,
-            canonical_name=canonical_name,
-            origins=origins,
-            extraction_metadata=extraction_metadata,
-            livertox_status=livertox_status,
-            excerpt=excerpt,
-            rag_context=rag_context,
-            clinical_context=clinical_context,
-            suspension=suspension,
-            visit_date=visit_date,
-            pattern_summary=pattern_summary,
-            metadata=metadata,
-            rucam=rucam,
-            knowledge_prompt=self.resolve_knowledge_prompt(
-                knowledge_prompt, livertox_status
-            ),
-            report_language=report_language,
-            system_template=(
-                EXTERNAL_EVIDENCE_REVISION_SYSTEM_PROMPT
-                if livertox_status == LIVERTOX_NOT_SELECTED
-                else LIVERTOX_REVISION_CLINICAL_SYSTEM_PROMPT
-            ),
-            user_template=(
-                EXTERNAL_EVIDENCE_REVISION_USER_PROMPT
-                if livertox_status == LIVERTOX_NOT_SELECTED
-                else LIVERTOX_REVISION_CLINICAL_USER_PROMPT
-            ),
-        )
-
-    # -------------------------------------------------------------------------
     @staticmethod
     def resolve_knowledge_prompt(knowledge_prompt: str, livertox_status: str) -> str:
         if livertox_status == LIVERTOX_NOT_SELECTED and not knowledge_prompt.strip():
@@ -424,15 +367,13 @@ class DrugAnalysisService:
         multi_drug_report: str,
         report_language: str,
         system_template: str,
-        user_template: str,
     ) -> str | None:
         report_body = multi_drug_report.strip()
         if not report_body:
             return None
         context_body = clinical_context.strip() or "No clinical context was provided."
         user_prompt = build_livertox_conclusion_user_prompt(
-            revision=user_template == LIVERTOX_REVISION_CONCLUSION_USER_PROMPT,
-            report_language=self.escape_braces(report_language),
+                report_language=self.escape_braces(report_language),
             clinical_context=self.escape_braces(context_body),
             multi_drug_report=self.escape_braces(report_body),
         )
@@ -480,15 +421,6 @@ class DrugAnalysisService:
         return await self._run_conclusion(
             **kwargs,
             system_template=LIVERTOX_CONCLUSION_SYSTEM_PROMPT,
-            user_template=LIVERTOX_CONCLUSION_USER_PROMPT,
-        )
-
-    # -------------------------------------------------------------------------
-    async def generate_revision_conclusion(self, **kwargs: Any) -> str | None:
-        return await self._run_conclusion(
-            **kwargs,
-            system_template=LIVERTOX_REVISION_CONCLUSION_SYSTEM_PROMPT,
-            user_template=LIVERTOX_REVISION_CONCLUSION_USER_PROMPT,
         )
 
     # -------------------------------------------------------------------------

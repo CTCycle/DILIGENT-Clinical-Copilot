@@ -6,13 +6,9 @@ from pydantic import ValidationError
 from common.prompts.clinical_assessment import (
     EXTERNAL_EVIDENCE_CLINICAL_SYSTEM_PROMPT,
     EXTERNAL_EVIDENCE_CLINICAL_USER_PROMPT,
-    EXTERNAL_EVIDENCE_REVISION_SYSTEM_PROMPT,
     LIVERTOX_CLINICAL_SYSTEM_PROMPT,
     LIVERTOX_CLINICAL_USER_PROMPT,
     LIVERTOX_CONCLUSION_SYSTEM_PROMPT,
-    LIVERTOX_REVISION_CLINICAL_SYSTEM_PROMPT,
-    LIVERTOX_REVISION_CLINICAL_USER_PROMPT,
-    LIVERTOX_REVISION_CONCLUSION_SYSTEM_PROMPT,
 )
 from common.prompts.report_template import (
     apply_template_to_conclusion_system_prompt,
@@ -25,9 +21,7 @@ TEMPLATE = "# Report\n## Key findings {x}\n- bullet"
 
 DRUG_SYSTEMS = (
     LIVERTOX_CLINICAL_SYSTEM_PROMPT,
-    LIVERTOX_REVISION_CLINICAL_SYSTEM_PROMPT,
     EXTERNAL_EVIDENCE_CLINICAL_SYSTEM_PROMPT,
-    EXTERNAL_EVIDENCE_REVISION_SYSTEM_PROMPT,
 )
 CONFLICTING_DEFAULTS = (
     "No wrapper headings",
@@ -59,7 +53,7 @@ def test_template_replaces_default_drug_format_rules_and_keeps_safety_rules(
 
 ###############################################################################
 @pytest.mark.parametrize(
-    "user", (LIVERTOX_CLINICAL_USER_PROMPT, LIVERTOX_REVISION_CLINICAL_USER_PROMPT, EXTERNAL_EVIDENCE_CLINICAL_USER_PROMPT)
+    "user", (LIVERTOX_CLINICAL_USER_PROMPT, EXTERNAL_EVIDENCE_CLINICAL_USER_PROMPT)
 )
 def test_template_drops_user_prompt_format_caps_but_keeps_evidence_rules(
     user: str,
@@ -74,13 +68,9 @@ def test_template_drops_user_prompt_format_caps_but_keeps_evidence_rules(
 
 
 ###############################################################################
-@pytest.mark.parametrize(
-    "system",
-    (LIVERTOX_CONCLUSION_SYSTEM_PROMPT, LIVERTOX_REVISION_CONCLUSION_SYSTEM_PROMPT),
-)
-def test_template_replaces_conclusion_word_cap(system: str) -> None:
+def test_template_replaces_conclusion_word_cap() -> None:
     result = apply_template_to_conclusion_system_prompt(
-        system, template_format="txt", content=TEMPLATE
+        LIVERTOX_CONCLUSION_SYSTEM_PROMPT, template_format="txt", content=TEMPLATE
     )
     assert "<=500 words" not in result
     assert "rechallenge" in result and "Hy's Law" in result

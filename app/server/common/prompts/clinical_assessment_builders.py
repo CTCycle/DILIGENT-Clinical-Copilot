@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from common.prompts.clinical_assessment import (
     LIVERTOX_CONCLUSION_USER_PROMPT,
-    LIVERTOX_REVISION_CONCLUSION_USER_PROMPT,
 )
 
 
@@ -57,17 +56,11 @@ def build_livertox_drug_assessment_user_prompt(
 ###############################################################################
 def build_livertox_conclusion_user_prompt(
     *,
-    revision: bool,
     report_language: str,
     clinical_context: str,
     multi_drug_report: str,
 ) -> str:
-    template = (
-        LIVERTOX_REVISION_CONCLUSION_USER_PROMPT
-        if revision
-        else LIVERTOX_CONCLUSION_USER_PROMPT
-    )
-    return template.format(
+    return LIVERTOX_CONCLUSION_USER_PROMPT.format(
         report_language=report_language,
         clinical_context=clinical_context,
         multi_drug_report=multi_drug_report,

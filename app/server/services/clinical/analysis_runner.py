@@ -325,74 +325,6 @@ class AnalysisRunner:
             pattern_prompt.strip()
             or "Hepatotoxicity pattern classification was unavailable; weigh pattern matches qualitatively."
         )
-        return await self._build_clinical_assessment(
-            resolved_drugs,
-            normalized_context=normalized_context,
-            visit_date=visit_date,
-            report_language=report_language,
-            pattern_summary=pattern_summary,
-            rag_query=rag_query,
-            rucam_bundle=rucam_bundle,
-            progress_callback=progress_callback,
-            prepare_fn=self.prepare_drug_assessment,
-            finalize_fn=self.report_finalizer.finalize_report,
-            generate_conclusion=self.drug_analysis.generate_conclusion,
-        )
-
-    # -------------------------------------------------------------------------
-    async def compile_revision_clinical_assessment(
-        self,
-        resolved_drugs: dict[str, dict[str, Any]],
-        *,
-        clinical_context: str | None,
-        visit_date: date | None,
-        report_language: str,
-        pattern_prompt: str,
-        rag_query: dict[str, str] | None = None,
-        rucam_bundle: PatientRucamAssessmentBundle | None = None,
-        progress_callback: Callable[[str, float], None] | None = None,
-    ) -> PatientDrugClinicalReport:
-        normalized_context = clinical_context.strip() if clinical_context else ""
-        if normalized_context:
-            normalized_context = (
-                normalized_context
-                + "\n\nRevision synthesis mode:\n"
-                + "Prior report content is comparison-only context. Prefer revised structured evidence and current source evidence."
-            )
-        pattern_summary = (
-            pattern_prompt.strip()
-            or "Hepatotoxicity pattern classification was unavailable; weigh pattern matches qualitatively."
-        )
-        return await self._build_clinical_assessment(
-            resolved_drugs,
-            normalized_context=normalized_context,
-            visit_date=visit_date,
-            report_language=report_language,
-            pattern_summary=pattern_summary,
-            rag_query=rag_query,
-            rucam_bundle=rucam_bundle,
-            progress_callback=progress_callback,
-            prepare_fn=self.prepare_revision_drug_assessment,
-            finalize_fn=self.report_finalizer.finalize_report,
-            generate_conclusion=self.drug_analysis.generate_revision_conclusion,
-        )
-
-    # -------------------------------------------------------------------------
-    async def _build_clinical_assessment(
-        self,
-        resolved_drugs: dict[str, dict[str, Any]],
-        *,
-        normalized_context: str,
-        visit_date: date | None,
-        report_language: str,
-        pattern_summary: str,
-        rag_query: dict[str, str] | None,
-        rucam_bundle: PatientRucamAssessmentBundle | None,
-        progress_callback: Callable[[str, float], None] | None,
-        prepare_fn,
-        finalize_fn,
-        generate_conclusion,
-    ) -> PatientDrugClinicalReport:
         entries: list[DrugClinicalAssessment] = []
         llm_jobs: list[tuple[int, Any]] = []
         rucam_by_key: dict[str, DrugRucamAssessment] = {}
@@ -404,7 +336,7 @@ class AnalysisRunner:
 
         prepare_item = partial(
             _prepare_indexed_item,
-            prepare_fn=prepare_fn,
+            prepare_fn=self.prepare_drug_assessment,
             resolved_drugs=resolved_drugs,
             visit_date=visit_date,
             report_language=report_language,
@@ -480,12 +412,12 @@ class AnalysisRunner:
         logger.info("Composing final clinical report for current patient")
         self.emit_progress(progress_callback, stage="report_composition", fraction=0.0)
         async def tracked_conclusion(**kwargs: Any) -> str | None:
-            conclusion: str | None = await generate_conclusion(**kwargs)
+            conclusion: str | None = await self.drug_analysis.generate_conclusion(**kwargs)
             if not conclusion:
                 incomplete_sections.append("global synthesis")
             return conclusion
 
-        final_report = await finalize_fn(
+        final_report = await self.report_finalizer.finalize_report(
             entries,
             clinical_context=normalized_context,
             report_language=report_language,
@@ -755,66 +687,6 @@ class AnalysisRunner:
             list(rag_bundle.references) if rag_bundle is not None else []
         )
         job = self.drug_analysis.request_drug_analysis(
-            drug_name=drug_entry.name,
-            canonical_name=entry.canonical_name or drug_entry.name,
-            origins=entry.origins,
-            extraction_metadata=entry.extraction_metadata,
-            livertox_status=livertox_status,
-            excerpt=excerpt,
-            rag_context=rag_context,
-            clinical_context=normalized_context,
-            suspension=entry.suspension,
-            visit_date=visit_date,
-            pattern_summary=pattern_summary,
-            metadata=entry.matched_livertox_row,
-            rucam=entry.rucam,
-            knowledge_prompt=knowledge_prompt,
-            report_language=report_language,
-        )
-        return entry, (idx, job)
-
-    # -------------------------------------------------------------------------
-    async def prepare_revision_drug_assessment(
-        self,
-        *,
-        idx: int,
-        drug_entry: DrugEntry,
-        resolved_drugs: dict[str, dict[str, Any]],
-        visit_date: date | None,
-        report_language: str,
-        normalized_context: str,
-        pattern_summary: str,
-        rag_query: dict[str, str] | None,
-        rucam_by_key: dict[str, DrugRucamAssessment],
-    ) -> tuple[DrugClinicalAssessment, tuple[int, Any] | None]:
-        entry, knowledge_prompt, excerpts_list = await self.build_drug_assessment_base(
-            drug_entry=drug_entry,
-            resolved_drugs=resolved_drugs,
-            visit_date=visit_date,
-            pattern_summary=pattern_summary,
-            rucam_by_key=rucam_by_key,
-            resolve_livertox_data_for_entry=self.resolve_livertox_data_for_entry,
-            exposure_timeline=self.exposure_timeline,
-            rag_support=self.rag_support,
-        )
-        if entry.paragraph:
-            return entry, None
-        llm_evidence = self.resolve_llm_evidence(entry, excerpts_list)
-        if llm_evidence is None:
-            entry.missing_livertox = True
-            entry.paragraph = self.report_finalizer.build_missing_excerpt_paragraph(
-                entry
-            )
-            return entry, None
-        excerpt, livertox_status = llm_evidence
-        rag_bundle = await self.rag_support.fetch_rag_documents(
-            rag_query, drug_entry.name or ""
-        )
-        rag_context = rag_bundle.context_text if rag_bundle is not None else None
-        entry.rag_references = (
-            list(rag_bundle.references) if rag_bundle is not None else []
-        )
-        job = self.drug_analysis.request_revision_drug_analysis(
             drug_name=drug_entry.name,
             canonical_name=entry.canonical_name or drug_entry.name,
             origins=entry.origins,

@@ -280,19 +280,14 @@ def test_empty_model_output_uses_fallback_text_and_flags_the_report() -> None:
         )
         return entry, (idx, empty_analysis())
 
+    runner.prepare_drug_assessment = prepare  # type: ignore[method-assign]
     result = asyncio.run(
-        runner._build_clinical_assessment(
+        runner.compile_clinical_assessment(
             {},
-            normalized_context="Clinical context",
+            clinical_context="Clinical context",
             visit_date=None,
             report_language="en",
-            pattern_summary="Hepatocellular pattern.",
-            rag_query=None,
-            rucam_bundle=None,
-            progress_callback=None,
-            prepare_fn=prepare,
-            finalize_fn=runner.report_finalizer.finalize_report,
-            generate_conclusion=drug_analysis.generate_conclusion,
+            pattern_prompt="Hepatocellular pattern.",
         )
     )
 
