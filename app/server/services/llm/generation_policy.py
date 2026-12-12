@@ -21,7 +21,6 @@ class GenerationPurpose(StrEnum):
     STRUCTURED_EXTRACTION = "structured_extraction"
     CLINICAL_SYNTHESIS = "clinical_synthesis"
     FAITHFUL_REWRITE = "faithful_rewrite"
-    REVISION_SCAN = "revision_scan"
     REVISION_PLANNING = "revision_planning"
     REVISION_TOOL_SELECTION = "revision_tool_selection"
     REVISION_EDITING = "revision_editing"
@@ -89,7 +88,6 @@ _REASONING_OFF_PURPOSES = frozenset(
 )
 _REVISION_PURPOSES = frozenset(
     {
-        GenerationPurpose.REVISION_SCAN,
         GenerationPurpose.REVISION_PLANNING,
         GenerationPurpose.REVISION_TOOL_SELECTION,
         GenerationPurpose.REVISION_EDITING,
@@ -175,7 +173,6 @@ def _requirements(
         ),
         GenerationPurpose.STRUCTURED_EXTRACTION: (3072, 0, 256, 128, "current_source"),
         GenerationPurpose.FAITHFUL_REWRITE: (2048, 0, 256, 128, "source_faithful"),
-        GenerationPurpose.REVISION_SCAN: (1024, 0, 256, 128, "revision_priority"),
         GenerationPurpose.REVISION_PLANNING: (1536, 256, 256, 128, "revision_priority"),
         GenerationPurpose.REVISION_TOOL_SELECTION: (
             768,

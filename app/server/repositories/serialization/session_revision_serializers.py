@@ -9,13 +9,6 @@ import hashlib
 import json
 from typing import Any
 
-from domain.clinical.revision import (
-    RevisedDiliAssessment,
-    RevisedDiseasePayload,
-    RevisedDrugPayload,
-    RevisedLabPayload,
-    RevisionLiverToxDecision,
-)
 from repositories import values as repository_values
 from repositories.schemas.clinical import (
     ClinicalSessionRevisionArtifact,
@@ -29,12 +22,6 @@ from repositories.serialization.session_result_data import (
     serialize_json_payload,
 )
 
-REVISION_DRUG_SCHEMA_NAME = "revised_drug_entry"
-REVISION_DISEASE_SCHEMA_NAME = "revised_disease_entry"
-REVISION_LAB_SCHEMA_NAME = "revised_lab_entry"
-REVISION_LIVERTOX_DECISION_SCHEMA_NAME = "revision_livertox_decision"
-REVISION_DILI_ASSESSMENT_SCHEMA_NAME = "revised_dili_assessment"
-REVISION_ENTITY_SCHEMA_VERSION = "1"
 
 
 ###############################################################################
@@ -46,56 +33,6 @@ def build_text_hash(value: str) -> str:
 def build_payload_hash(payload: Any) -> str:
     serialized = json.dumps(payload, ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
-
-
-###############################################################################
-def normalize_text_key(value: str | None) -> str | None:
-    normalized = repository_values.normalize_string(value)
-    if normalized is None:
-        return None
-    return normalized.casefold()
-
-
-###############################################################################
-def default_version_status(*, is_latest: bool) -> str:
-    return "current" if is_latest else "superseded"
-
-
-###############################################################################
-def sync_preserved_version_status(
-    existing_status: str | None, *, is_latest_completed: bool
-) -> str:
-    normalized = repository_values.normalize_string(existing_status)
-    if normalized in {None, "current", "superseded"}:
-        return default_version_status(is_latest=is_latest_completed)
-    if normalized is None:
-        return default_version_status(is_latest=is_latest_completed)
-    return normalized
-
-
-###############################################################################
-def validate_revised_drug_payload(payload: Any) -> RevisedDrugPayload:
-    return RevisedDrugPayload.model_validate(payload)
-
-
-###############################################################################
-def validate_revised_disease_payload(payload: Any) -> RevisedDiseasePayload:
-    return RevisedDiseasePayload.model_validate(payload)
-
-
-###############################################################################
-def validate_revised_lab_payload(payload: Any) -> RevisedLabPayload:
-    return RevisedLabPayload.model_validate(payload)
-
-
-###############################################################################
-def validate_revision_livertox_decision(payload: Any) -> RevisionLiverToxDecision:
-    return RevisionLiverToxDecision.model_validate(payload)
-
-
-###############################################################################
-def validate_revised_dili_assessment(payload: Any) -> RevisedDiliAssessment:
-    return RevisedDiliAssessment.model_validate(payload)
 
 
 ###############################################################################
@@ -295,48 +232,3 @@ def create_revision_artifact_row(
     )
 
 
-###############################################################################
-def create_revision_entity_row(
-    *,
-    revision_version_id: int,
-    source_version_id: int | None,
-    pipeline_run_id: str,
-    step_name: str,
-    entity_type: str,
-    entity_revision_status: str = "active",
-    source_section: str,
-    original_entity_id: str | None,
-    original_name: str | None,
-    revised_name: str | None,
-    normalized_name: str | None,
-    requires_human_review: bool,
-    payload: dict[str, Any],
-    schema_name: str,
-) -> ClinicalSessionRevisionArtifact:
-    metadata = {
-        "source_version_id": source_version_id,
-        "step_name": step_name,
-        "entity_revision_status": entity_revision_status,
-        "source_section": repository_values.normalize_string(source_section),
-        "original_entity_id": repository_values.normalize_string(original_entity_id),
-        "original_name": repository_values.normalize_string(original_name),
-        "revised_name": repository_values.normalize_string(revised_name),
-        "normalized_name": repository_values.normalize_string(normalized_name),
-        "requires_human_review": bool(requires_human_review),
-        "human_review_status": "required" if requires_human_review else "not_required",
-        "schema_name": schema_name,
-        "schema_version": REVISION_ENTITY_SCHEMA_VERSION,
-        "output_hash": build_payload_hash(payload),
-    }
-    return create_revision_artifact_row(
-        revision_version_id=revision_version_id,
-        pipeline_run_id=pipeline_run_id,
-        artifact_kind="structured_case_entity",
-        artifact_key=repository_values.normalize_string(original_entity_id)
-        or f"{entity_type}:{normalized_name}",
-        status=entity_revision_status,
-        payload={"entity": metadata, "payload": payload},
-        entity_type=entity_type,
-        entity_name=revised_name,
-        schema_version=REVISION_ENTITY_SCHEMA_VERSION,
-    )

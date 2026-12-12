@@ -76,7 +76,7 @@ def test_deepseek_structured_repair_handles_schema_echo_before_valid_json() -> N
             system_prompt="Return the requested review object.",
             user_prompt="Review this synthetic revision.",
             schema=Payload,
-            purpose=GenerationPurpose.REVISION_SCAN,
+            purpose=GenerationPurpose.REVISION_PLANNING,
             max_repair_attempts=3,
         )
     )

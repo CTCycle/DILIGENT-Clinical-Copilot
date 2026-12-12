@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,7 +21,6 @@ from domain.inspection import (
     RevisionAgentToolCall,
     RevisionDraftResult,
     RevisionReportPatch,
-    RevisionIssueScanResult,
     SessionRevisionRequest,
 )
 from services.inspection.revision_clinical_safety import audit_revised_dili_report
@@ -34,7 +32,6 @@ from common.prompts.revision_agent import (
     QA_PROMPT_VERSION,
     REPAIR_PROMPT_VERSION,
     REVISION_AGENT_SYSTEM_PROMPT,
-    build_revision_issue_scan_user_prompt,
     editor_prompt,
     planner_prompt,
     qa_prompt,
@@ -53,20 +50,12 @@ from repositories.clinical_session_repository import ClinicalSessionRepository
 from repositories.knowledge_repository import KnowledgeRepository
 from repositories.session_revision_repository import SessionRevisionRepository
 
-REVISION_AGENT_PROMPT_VERSION = "revision-agent-issue-scan-v1"
-REVISION_AGENT_SCHEMA_NAME = "revision_issue_scan_result"
-REVISION_AGENT_SCHEMA_VERSION = "1"
-REVISION_AGENT_STEP_NAME = "revision_agent_issue_scan"
 REVISION_PROVIDER_MAX_RETRIES = 2
 # The fixed review pipeline owns its limits.
 REVISION_MAX_TASKS = 8
 REVISION_MAX_TOOL_ITERATIONS = 24
 MAX_QA_REPAIR_ATTEMPTS = 1
 
-
-MAX_TEXT_CHARS = 30000
-MAX_REPORT_CHARS = 20000
-MAX_JSON_CHARS = 30000
 
 StructuredCall = Callable[..., Any]
 StopCheck = Callable[[], bool]
@@ -179,15 +168,6 @@ def _clip_text(value: Any, limit: int) -> str:
 
 
 ###############################################################################
-def _safe_json(value: Any, limit: int = MAX_JSON_CHARS) -> str:
-    try:
-        serialized = json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
-    except TypeError:
-        serialized = json.dumps(str(value), ensure_ascii=False)
-    return _clip_text(serialized, limit)
-
-
-###############################################################################
 def _requested_append_sentence(instruction: str | None) -> str | None:
     text = str(instruction or "").strip()
     match = re.match(
@@ -247,68 +227,6 @@ def resolve_revision_agent_runtime() -> RevisionAgentRuntime:
     return RevisionAgentRuntime(
         provider=provider,
         model=model,
-    )
-
-
-###############################################################################
-def build_revision_agent_user_prompt(
-    *,
-    session: dict[str, Any],
-    request: SessionRevisionRequest,
-) -> str:
-    sections = (
-        session.get("sections") if isinstance(session.get("sections"), dict) else {}
-    )
-    result_payload = (
-        session.get("result_payload")
-        if isinstance(session.get("result_payload"), dict)
-        else {}
-    )
-    packet = {
-        "session_identity": {
-            "session_id": session.get("session_id"),
-            "patient_name": session.get("patient_name"),
-            "visit_date": session.get("visit_date"),
-            "session_timestamp": session.get("session_timestamp"),
-            "version": session.get("version"),
-            "status": session.get("status"),
-        },
-        "model_context": {
-            "text_extraction_model": session.get("text_extraction_model"),
-            "clinical_model": session.get("clinical_model"),
-        },
-        "original_clinical_input": {
-            "source_clinical_text": _clip_text(
-                session.get("source_clinical_text") or session.get("session_text"),
-                MAX_TEXT_CHARS,
-            ),
-            "sections": sections,
-        },
-        "generated_output_under_review": {
-            "report": _clip_text(
-                session.get("official_report_text") or session.get("report"),
-                MAX_REPORT_CHARS,
-            ),
-            "result_payload_json": _safe_json(result_payload, MAX_JSON_CHARS),
-        },
-        "user_revision_context": {
-            "selected_text": _clip_text(request.selected_text, MAX_TEXT_CHARS),
-            "revision_instruction": _clip_text(
-                request.revision_instruction,
-                4000,
-            ),
-            "metadata": request.metadata,
-        },
-        "tool_manifest_status": {
-            "available": False,
-            "instruction": "No tools are available in this implementation slice. Return proposed tool intents only.",
-        },
-    }
-    return build_revision_issue_scan_user_prompt(
-        packet_json=_safe_json(
-            packet,
-            MAX_TEXT_CHARS + MAX_REPORT_CHARS + MAX_JSON_CHARS,
-        )
     )
 
 
@@ -561,133 +479,6 @@ class RevisionAgentRunner:
                 "manual_review_required": True,
             }
         )
-
-    # -------------------------------------------------------------------------
-    def run_issue_scan(
-        self,
-        *,
-        job_id: str,
-        pipeline_run_id: str,
-        revision_version_id: int,
-        source_version_id: int | None,
-        session: dict[str, Any],
-        request: SessionRevisionRequest,
-        model_configuration: dict[str, Any],
-    ) -> dict[str, Any]:
-        del job_id
-        runtime = resolve_revision_agent_runtime()
-        user_prompt = build_revision_agent_user_prompt(
-            session=session,
-            request=request,
-        )
-        step = self.session_revision_repository.start_revision_step(
-            pipeline_run_id=pipeline_run_id,
-            step_name=REVISION_AGENT_STEP_NAME,
-            step_index=1,
-            step_count=1,
-            input_summary={
-                "session_id": session.get("session_id"),
-                "selected_text_provided": bool(
-                    str(request.selected_text or "").strip()
-                ),
-                "revision_instruction_provided": bool(
-                    str(request.revision_instruction or "").strip()
-                ),
-                "report_provided": bool(
-                    str(
-                        session.get("official_report_text")
-                        or session.get("report")
-                        or ""
-                    ).strip()
-                ),
-            },
-            input_payload={
-                "system_prompt": REVISION_AGENT_SYSTEM_PROMPT,
-                "user_prompt": user_prompt,
-            },
-            schema_name=REVISION_AGENT_SCHEMA_NAME,
-            schema_version=REVISION_AGENT_SCHEMA_VERSION,
-            prompt_version=REVISION_AGENT_PROMPT_VERSION,
-            parser_version="structured-llm-v1",
-            model_provider=runtime.provider,
-            model_name=runtime.model,
-        )
-        attempt_number = int(step["attempt_number"])
-        started = perf_counter()
-        try:
-            result = self._run_structured_scan(
-                runtime=runtime,
-                user_prompt=user_prompt,
-            )
-            payload = result.model_dump(mode="json")
-            latency_ms = int((perf_counter() - started) * 1000)
-            self.session_revision_repository.complete_revision_step(
-                pipeline_run_id=pipeline_run_id,
-                step_name=REVISION_AGENT_STEP_NAME,
-                attempt_number=attempt_number,
-                status="completed",
-                output_summary={
-                    "issue_count": len(result.issues),
-                    "tool_intent_count": len(result.tool_intents)
-                    + sum(len(issue.tool_intents) for issue in result.issues),
-                },
-                output_payload=payload,
-                latency_ms=latency_ms,
-            )
-            artifact = self.session_revision_repository.persist_revision_artifact(
-                pipeline_run_id=pipeline_run_id,
-                revision_version_id=revision_version_id,
-                artifact_key="revision_agent_issue_scan",
-                status="requires_human_review",
-                payload={
-                    **payload,
-                    "metadata": {
-                        "prompt_version": REVISION_AGENT_PROMPT_VERSION,
-                        "schema_name": REVISION_AGENT_SCHEMA_NAME,
-                        "schema_version": REVISION_AGENT_SCHEMA_VERSION,
-                        "model_provider": runtime.provider,
-                        "model_name": runtime.model,
-                        "source_version_id": source_version_id,
-                    },
-                },
-            )
-            completed_at = datetime.now(UTC)
-            self.session_revision_repository.create_or_update_revision_run(
-                pipeline_run_id=pipeline_run_id,
-                session_id=int(session["session_id"]),
-                root_session_id=int(model_configuration["root_session_id"]),
-                source_version_id=int(model_configuration["source_version_id"]),
-                target_revision_version_id=revision_version_id,
-                revision_mode="agent_issue_scan",
-                revision_kind="llm_assisted_revision",
-                configuration=model_configuration,
-                reviewer_note=request.revision_instruction,
-                status="completed",
-                completed_at=completed_at,
-                latency_ms=latency_ms,
-            )
-            return {
-                "pipeline_run_id": pipeline_run_id,
-                "revision_version_id": revision_version_id,
-                "step_name": REVISION_AGENT_STEP_NAME,
-                "issue_scan": payload,
-                "artifacts": artifact,
-            }
-        except Exception as exc:
-            latency_ms = int((perf_counter() - started) * 1000)
-            error = revision_error_payload(exc, runtime=runtime)
-            self.session_revision_repository.fail_revision_step(
-                pipeline_run_id=pipeline_run_id,
-                step_name=REVISION_AGENT_STEP_NAME,
-                attempt_number=attempt_number,
-                error=error,
-                latency_ms=latency_ms,
-            )
-            self.session_revision_repository.fail_revision_run(
-                pipeline_run_id=pipeline_run_id,
-                error=error,
-            )
-            raise
 
     # -------------------------------------------------------------------------
     def run_agentic(
@@ -1284,40 +1075,5 @@ class RevisionAgentRunner:
                 user_prompt=user_prompt,
                 schema=schema,
                 purpose=purpose,
-            )
-        )
-
-    # -------------------------------------------------------------------------
-    def _run_structured_scan(
-        self,
-        *,
-        runtime: RevisionAgentRuntime,
-        user_prompt: str,
-    ) -> RevisionIssueScanResult:
-        if self.structured_call is not None:
-            value = self.structured_call(
-                model=runtime.model,
-                system_prompt=REVISION_AGENT_SYSTEM_PROMPT,
-                user_prompt=user_prompt,
-                schema=RevisionIssueScanResult,
-                purpose=GenerationPurpose.REVISION_SCAN,
-            )
-            if isinstance(value, RevisionIssueScanResult):
-                return value
-            return RevisionIssueScanResult.model_validate(value)
-
-        client = select_llm_provider(
-            provider=runtime.provider,
-            default_model=runtime.model,
-            timeout_s=_revision_provider_timeout(runtime.provider),
-            max_retries=REVISION_PROVIDER_MAX_RETRIES,
-        )
-        return asyncio.run(
-            _structured_call_and_close(
-                client,
-                model=runtime.model,
-                user_prompt=user_prompt,
-                schema=RevisionIssueScanResult,
-                purpose=GenerationPurpose.REVISION_SCAN,
             )
         )

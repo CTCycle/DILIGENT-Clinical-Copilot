@@ -23,13 +23,9 @@ from repositories.schemas.clinical import (
     ClinicalSessionVersion,
 )
 from repositories.serialization.session_revision_serializers import (
-    REVISION_DISEASE_SCHEMA_NAME,
-    REVISION_DRUG_SCHEMA_NAME,
     build_payload_hash,
     build_text_hash,
     create_revision_artifact_row,
-    create_revision_entity_row,
-    normalize_text_key,
     serialize_revision_artifact_row,
     serialize_revision_entity_row,
     serialize_revision_review_row,
@@ -153,13 +149,6 @@ class SessionRevisionRepository:
                 .limit(1)
             ).scalar_one_or_none()
             return serialize_version_row(row) if row is not None else None
-
-    # -------------------------------------------------------------------------
-    def get_latest_version_record_for_session(
-        self, session_id: int
-    ) -> dict[str, Any] | None:
-        versions = self.list_session_versions(session_id)
-        return versions[-1] if versions else None
 
     # -------------------------------------------------------------------------
     def get_next_session_version(self, root_session_id: int) -> int:
@@ -937,48 +926,6 @@ class SessionRevisionRepository:
             return [serialize_revision_artifact_row(row)]
 
     # -------------------------------------------------------------------------
-    def persist_revision_artifacts(
-        self,
-        *,
-        pipeline_run_id: str,
-        revision_version_id: int,
-        result_payload: dict[str, Any],
-    ) -> list[dict[str, Any]]:
-        created: list[dict[str, Any]] = []
-        structured_case = result_payload.get("structured_case")
-        if isinstance(structured_case, dict):
-            for entity_type in (
-                "therapy_drugs",
-                "anamnesis_drugs",
-                "anamnesis_diseases",
-            ):
-                entries = structured_case.get(entity_type)
-                if isinstance(entries, list):
-                    for index, entry in enumerate(entries):
-                        if isinstance(entry, dict):
-                            created.extend(
-                                self.persist_revision_artifact(
-                                    pipeline_run_id=pipeline_run_id,
-                                    revision_version_id=revision_version_id,
-                                    artifact_key=f"{entity_type}:{index}",
-                                    payload=entry,
-                                )
-                            )
-        pipeline_artifacts = result_payload.get("pipeline_artifacts")
-        if isinstance(pipeline_artifacts, dict):
-            for key, value in pipeline_artifacts.items():
-                if isinstance(value, dict):
-                    created.extend(
-                        self.persist_revision_artifact(
-                            pipeline_run_id=pipeline_run_id,
-                            revision_version_id=revision_version_id,
-                            artifact_key=str(key),
-                            payload=value,
-                        )
-                    )
-        return created
-
-    # -------------------------------------------------------------------------
     def list_revision_artifacts_for_version(
         self, *, revision_version_id: int, include_superseded: bool = False
     ) -> list[dict[str, Any]]:
@@ -1002,56 +949,6 @@ class SessionRevisionRepository:
                 for row in rows
                 if include_superseded or row.status != "superseded"
             ]
-
-    # -------------------------------------------------------------------------
-    def persist_revision_entities(
-        self,
-        *,
-        pipeline_run_id: str,
-        revision_version_id: int,
-        source_version_id: int | None,
-        result_payload: dict[str, Any],
-    ) -> list[dict[str, Any]]:
-        created: list[dict[str, Any]] = []
-        structured_case = result_payload.get("structured_case")
-        if isinstance(structured_case, dict):
-            for section_name, entity_type, schema_name in (
-                ("therapy_drugs", "drug", REVISION_DRUG_SCHEMA_NAME),
-                ("anamnesis_drugs", "drug", REVISION_DRUG_SCHEMA_NAME),
-                ("anamnesis_diseases", "disease", REVISION_DISEASE_SCHEMA_NAME),
-            ):
-                entries = structured_case.get(section_name)
-                if not isinstance(entries, list):
-                    continue
-                for index, entry in enumerate(entries):
-                    if not isinstance(entry, dict):
-                        continue
-                    name = repository_values.normalize_string(
-                        entry.get("name") or entry.get("drug_name")
-                    )
-                    row = create_revision_entity_row(
-                        revision_version_id=int(revision_version_id),
-                        source_version_id=source_version_id,
-                        pipeline_run_id=str(pipeline_run_id),
-                        step_name="generate_revision",
-                        entity_type=entity_type,
-                        source_section="therapy"
-                        if section_name == "therapy_drugs"
-                        else "anamnesis",
-                        original_entity_id=f"{section_name}:{index}",
-                        original_name=name,
-                        revised_name=name,
-                        normalized_name=normalize_text_key(name),
-                        requires_human_review=not bool(name),
-                        payload=entry,
-                        schema_name=schema_name,
-                    )
-                    with self.session_factory() as db_session:
-                        db_session.add(row)
-                        db_session.commit()
-                        db_session.refresh(row)
-                    created.append(serialize_revision_entity_row(row))
-        return created
 
     # -------------------------------------------------------------------------
     def list_revision_entities_for_version(

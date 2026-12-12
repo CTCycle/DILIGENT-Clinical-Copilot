@@ -432,59 +432,6 @@ class ReviewerInstructionTrace(BaseModel):
 
 
 ###############################################################################
-RevisionIssueCategory = Literal[
-    "missing_context",
-    "mismatched_context",
-    "hallucination_risk",
-    "ambiguity",
-    "unsupported_claim",
-    "chronology_gap",
-    "tool_needed",
-    "other",
-]
-RevisionIssueSeverity = Literal["low", "medium", "high", "critical"]
-RevisionIssueEvidenceStatus = Literal[
-    "supported_by_source",
-    "missing_from_source",
-    "conflicts_with_source",
-    "report_only",
-    "unclear",
-]
-
-
-###############################################################################
-class RevisionToolIntent(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    tool_name: str
-    reason: str
-    target: str | None = None
-    proposed_inputs: dict[str, Any] = Field(default_factory=dict)
-
-
-###############################################################################
-class RevisionIssueFinding(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    category: RevisionIssueCategory
-    severity: RevisionIssueSeverity
-    affected_report_area: str
-    evidence_status: RevisionIssueEvidenceStatus
-    source_evidence: str | None = None
-    missing_evidence_statement: str | None = None
-    rationale: str
-    recommended_next_action: str
-    tool_intents: list[RevisionToolIntent] = Field(default_factory=list)
-
-
-###############################################################################
-class RevisionIssueScanResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    summary: str
-    issues: list[RevisionIssueFinding] = Field(default_factory=list)
-    tool_intents: list[RevisionToolIntent] = Field(default_factory=list)
-    limits: list[str] = Field(default_factory=list)
-
-
-###############################################################################
 class RevisionArtifactResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     revision_version_id: int
@@ -967,17 +914,4 @@ class RevisionAgentQaResult(BaseModel):
     blocking_issues: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     supported_claim_count: int = Field(default=0, ge=0)
-    manual_review_required: bool = True
-
-
-###############################################################################
-class RevisionAgentFinalResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    pipeline_run_id: str
-    revision_version_id: int
-    revised_session_id: int | None = None
-    revision_status: str
-    task_count: int = 0
-    tool_call_count: int = 0
-    blocking_issue_count: int = 0
     manual_review_required: bool = True

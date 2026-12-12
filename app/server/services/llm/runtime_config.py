@@ -46,7 +46,6 @@ GENERATION_PURPOSE_ROLES: dict[GenerationPurpose, RolePurpose] = {
     GenerationPurpose.STRUCTURED_EXTRACTION: "parser",
     GenerationPurpose.CLINICAL_SYNTHESIS: "clinical",
     GenerationPurpose.FAITHFUL_REWRITE: "clinical",
-    GenerationPurpose.REVISION_SCAN: "revision",
     GenerationPurpose.REVISION_PLANNING: "revision",
     GenerationPurpose.REVISION_TOOL_SELECTION: "revision",
     GenerationPurpose.REVISION_EDITING: "revision",

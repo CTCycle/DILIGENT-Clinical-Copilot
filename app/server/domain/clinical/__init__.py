@@ -52,13 +52,6 @@ from domain.clinical.drug_resolution import (
     NormalizedDrugMention,
 )
 from domain.clinical.language import LanguageDetectionResult
-from domain.clinical.revision import (
-    RevisedDiliAssessment,
-    RevisedDiseasePayload,
-    RevisedDrugPayload,
-    RevisedLabPayload,
-    RevisionLiverToxDecision,
-)
 from domain.clinical.rucam import RucamAnchor
 from domain.clinical.validation import ValidationMessageBundle
 from domain.clinical.dili import (
@@ -128,11 +121,6 @@ __all__ = [
     "LiverToxResolutionCandidate",
     "NormalizedDrugMention",
     "LlmClinicalSectionTextDraft",
-    "RevisedDiliAssessment",
-    "RevisedDiseasePayload",
-    "RevisedDrugPayload",
-    "RevisedLabPayload",
-    "RevisionLiverToxDecision",
     "create_drug_suspension_context",
     "ClinicalDataCompleteness",
     "DiliAcceptanceQuestion",

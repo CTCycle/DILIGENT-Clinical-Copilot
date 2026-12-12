@@ -17,7 +17,6 @@ from domain.inspection import (
     RevisionAgentQaResult,
     RevisionAgentToolCall,
     RevisionDraftResult,
-    RevisionIssueScanResult,
     SessionRevisionRequest,
 )
 from pydantic import ValidationError
@@ -26,11 +25,9 @@ from domain.agents import AgentConfig
 from repositories.agent_seed import default_agent_config, ensure_default_agent
 from repository_fixtures import agent_test_config, build_repository_graph
 from services.inspection.revision_agent import (
-    REVISION_PROVIDER_MAX_RETRIES,
     RevisionAgentRunner,
     RevisionAgentRuntime,
     _requested_append_sentence,
-    build_revision_agent_user_prompt,
     revision_error_payload,
 )
 from services.inspection.revision_context import build_revision_context
@@ -113,7 +110,7 @@ def build_runner(serializer: Any, **kwargs: Any) -> RevisionAgentRunner:
 
 
 ###############################################################################
-def fake_issue_scan_call(**kwargs: Any) -> dict[str, Any]:
+def fake_revision_call(**kwargs: Any) -> dict[str, Any]:
     schema_name = kwargs["schema"].__name__
     if schema_name == "RevisionAgentPlan":
         return {
@@ -155,15 +152,13 @@ def fake_issue_scan_call(**kwargs: Any) -> dict[str, Any]:
             "supported_claim_count": 0,
             "manual_review_required": True,
         }
-    if schema_name == "RevisionIssueScanResult":
-        return {"summary": "No issues detected."}
     raise AssertionError(f"Unexpected schema: {schema_name}")
 
 
 ###############################################################################
 def fake_mismatched_patch_call(**kwargs: Any) -> dict[str, Any]:
     if kwargs["schema"].__name__ != "RevisionDraftResult":
-        return fake_issue_scan_call(**kwargs)
+        return fake_revision_call(**kwargs)
     source = "Possible DILI from amoxicillin."
     replacement = "Clinician review required: Possible DILI from amoxicillin."
     return {
@@ -188,7 +183,7 @@ def fake_mismatched_patch_call(**kwargs: Any) -> dict[str, Any]:
 ###############################################################################
 def fake_unsafe_revision_call(**kwargs: Any) -> dict[str, Any]:
     if kwargs["schema"].__name__ != "RevisionDraftResult":
-        return fake_issue_scan_call(**kwargs)
+        return fake_revision_call(**kwargs)
     source = "Possible DILI from amoxicillin."
     replacement = "A cautious rechallenge under observation may be considered."
     return {
@@ -233,33 +228,6 @@ def test_revision_request_rejects_active_model_overrides() -> None:
         )
 
 
-###############################################################################
-def test_revision_prompt_merges_session_report_and_user_instruction() -> None:
-    prompt = build_revision_agent_user_prompt(
-        session={
-            "session_id": 10,
-            "patient_name": "Prompt Patient",
-            "source_clinical_text": "Original clinical text",
-            "sections": {"anamnesis": "Section anamnesis"},
-            "official_report_text": "Generated clinical report",
-            "result_payload": {"pipeline_artifacts": {"fact": "value"}},
-        },
-        request=SessionRevisionRequest(
-            selected_text="Selected report sentence",
-            revision_instruction="Check hallucinations around dechallenge.",
-            metadata={"reviewer": "unit-test"},
-        ),
-    )
-
-    assert "Original clinical text" in prompt
-    assert "Generated clinical report" in prompt
-    assert "Selected report sentence" in prompt
-    assert "Check hallucinations around dechallenge." in prompt
-    assert "may steer review focus but is not clinical evidence" in prompt
-    assert "No tools are available" in prompt
-
-
-###############################################################################
 ###############################################################################
 def test_revision_prompts_serialize_context_as_strict_json() -> None:
     prompt = planner_prompt(
@@ -511,7 +479,7 @@ def test_revision_agent_assigns_stage_specific_generation_purposes(
 
     def structured_call(**kwargs: Any) -> dict[str, Any]:
         calls.append(kwargs["purpose"])
-        return fake_issue_scan_call(**kwargs)
+        return fake_revision_call(**kwargs)
 
     runner = build_runner(serializer, structured_call=structured_call)
     runtime = RevisionAgentRuntime(provider="ollama", model="revision-model")
@@ -523,65 +491,23 @@ def test_revision_agent_assigns_stage_specific_generation_purposes(
     ):
         runner._call_schema(runtime, "{}", schema, purpose=purpose)
 
-    runner._run_structured_scan(runtime=runtime, user_prompt="{}")
-
     assert calls == [
         GenerationPurpose.REVISION_PLANNING,
         GenerationPurpose.REVISION_TOOL_SELECTION,
         GenerationPurpose.REVISION_EDITING,
         GenerationPurpose.REVISION_QA,
-        GenerationPurpose.REVISION_SCAN,
     ]
 
 
 ###############################################################################
-def test_revision_issue_scan_allows_bounded_provider_repair_retries(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    captured: dict[str, object] = {}
-    provider_factory: dict[str, object] = {}
-
-
-    ###############################################################################
-    class FakeProvider:
-
-        # -------------------------------------------------------------------------
-        async def llm_structured_call(self, **kwargs: object) -> RevisionIssueScanResult:
-            captured.update(kwargs)
-            return RevisionIssueScanResult(summary="No issues detected.")
-
-    monkeypatch.setattr(
-        revision_agent_module,
-        "select_llm_provider",
-        lambda **kwargs: (provider_factory.update(kwargs) or FakeProvider()),
-    )
-    runner = object.__new__(RevisionAgentRunner)
-    runner.structured_call = None
-
-    result = runner._run_structured_scan(
-        runtime=RevisionAgentRuntime(
-            provider="opencode_go",
-            model="deepseek-v4-flash",
-        ),
-        user_prompt="{}",
-    )
-
-    assert result.summary == "No issues detected."
-    assert captured["max_repair_attempts"] == 3
-    assert captured["purpose"] is GenerationPurpose.REVISION_SCAN
-    assert REVISION_PROVIDER_MAX_RETRIES == 2
-    assert provider_factory["max_retries"] == 2
-
-
-###############################################################################
-def test_revision_job_persists_issue_scan_step_and_artifact(tmp_path: Path) -> None:
+def test_revision_job_persists_steps_and_artifacts(tmp_path: Path) -> None:
     serializer = build_file_serializer(tmp_path)
     session_id = save_revision_source_session(serializer)
     jobs = JobManager()
     service = build_service(serializer, jobs)
     service.revision_agent_runner = build_runner(
         serializer,
-        structured_call=fake_issue_scan_call,
+        structured_call=fake_revision_call,
     )
 
     started = service.start_revision_job(
@@ -681,7 +607,7 @@ def test_revision_job_persists_job_identity_before_worker_start(
     service = build_service(serializer, jobs)
     service.revision_agent_runner = build_runner(
         serializer,
-        structured_call=fake_issue_scan_call,
+        structured_call=fake_revision_call,
     )
 
     started = service.start_revision_job(session_id, SessionRevisionRequest())
@@ -712,10 +638,10 @@ def test_revision_repairs_noop_draft_once_before_accepting_validated_patch(
     def structured_call(**kwargs: Any) -> dict[str, Any]:
         nonlocal draft_calls
         if kwargs["schema"].__name__ != "RevisionDraftResult":
-            return fake_issue_scan_call(**kwargs)
+            return fake_revision_call(**kwargs)
         draft_calls += 1
         if draft_calls == 1:
-            return fake_issue_scan_call(**kwargs)
+            return fake_revision_call(**kwargs)
         source = "Possible DILI from amoxicillin."
         replacement = "Clinician review required: Possible DILI from amoxicillin."
         return {
@@ -846,7 +772,7 @@ def test_accepted_revision_reload_and_subsequent_revision_preserve_lineage(
     def patch_call(source: str, replacement: str) -> Any:
         def structured_call(**kwargs: Any) -> dict[str, Any]:
             if kwargs["schema"].__name__ != "RevisionDraftResult":
-                return fake_issue_scan_call(**kwargs)
+                return fake_revision_call(**kwargs)
             return {
                 "revised_report_text": "",
                 "patches": [
@@ -981,7 +907,7 @@ def test_revision_agent_recovers_from_invalid_tool_arguments(tmp_path: Path) -> 
     def structured_call(**kwargs: Any) -> dict[str, Any]:
         nonlocal tool_decisions
         if kwargs["schema"].__name__ != "RevisionAgentToolCall":
-            return fake_issue_scan_call(**kwargs)
+            return fake_revision_call(**kwargs)
         tool_decisions += 1
         if tool_decisions == 1:
             return {
@@ -1051,7 +977,7 @@ def test_revision_uses_latest_manual_edit_version(tmp_path: Path) -> None:
     service = build_service(serializer, JobManager())
     service.revision_agent_runner = build_runner(
         serializer,
-        structured_call=fake_issue_scan_call,
+        structured_call=fake_revision_call,
     )
 
     started = service.start_revision_job(session_id, SessionRevisionRequest())
@@ -1354,7 +1280,7 @@ def test_service_cancellation_preserves_source_and_allows_retry_after_worker_exi
             planner_started.set()
             if not release_planner.wait(timeout=5):
                 raise RuntimeError("Synthetic planner release was not signalled")
-        return fake_issue_scan_call(**kwargs)
+        return fake_revision_call(**kwargs)
 
     service = build_service(serializer, JobManager())
     service.revision_agent_runner = build_runner(
@@ -1636,7 +1562,7 @@ def test_revision_tool_failure_fails_closed_without_leaking_detail(
                 "rationale": "Read the session evidence before editing.",
                 "task_complete": False,
             }
-        return fake_issue_scan_call(**kwargs)
+        return fake_revision_call(**kwargs)
 
     service = build_service(serializer, JobManager())
     service.revision_agent_runner = build_runner(
@@ -1999,7 +1925,7 @@ def test_revision_job_keeps_runtime_frozen_at_creation(
                 schema_version=parsed.schema_version,
             )
         observed.append(LLMRuntimeConfig.resolve_provider_and_model("revision"))
-        return fake_issue_scan_call(**kwargs)
+        return fake_revision_call(**kwargs)
 
     session_id = save_revision_source_session(serializer)
     jobs = JobManager()
@@ -2046,7 +1972,7 @@ def test_revision_job_keeps_request_limits_and_retry_reuses_agent_revision(
     jobs = JobManager()
     service = build_service(serializer, jobs)
     service.revision_agent_runner = build_runner(
-        serializer, structured_call=fake_issue_scan_call
+        serializer, structured_call=fake_revision_call
     )
     agent = service.agent_service.resolve_for_execution(capability="revision")
     limited = service.agent_service.get_agent(agent.agent_id)
@@ -2094,7 +2020,7 @@ def test_revision_retry_keeps_selected_text(tmp_path: Path) -> None:
     session_id = save_revision_source_session(serializer)
     service = build_service(serializer, JobManager())
     service.revision_agent_runner = build_runner(
-        serializer, structured_call=fake_issue_scan_call
+        serializer, structured_call=fake_revision_call
     )
 
     started = service.start_revision_job(

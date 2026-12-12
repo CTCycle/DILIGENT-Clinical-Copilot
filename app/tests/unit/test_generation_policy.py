@@ -163,7 +163,6 @@ def test_policy_is_immutable_and_catalog_validates() -> None:
             ["off", "low", "low", "low"],
         ),
         (GenerationPurpose.FAITHFUL_REWRITE, "moderate", ["off", "low", "low", "low"]),
-        (GenerationPurpose.REVISION_SCAN, "moderate", ["off", "low", "low", "medium"]),
         (
             GenerationPurpose.REVISION_EDITING,
             "moderate",
