@@ -214,16 +214,6 @@
   word-break: break-word;
 }
 
-.inspection-edit-modal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.inspection-edit-modal .field-input {
-  width: 100%;
-}
-
 .inspection-update-actions {
   display: flex;
   justify-content: flex-end;
