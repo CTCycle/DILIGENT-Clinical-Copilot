@@ -254,41 +254,6 @@ def get_route_owner(router: Any, route_path: str) -> Any:
 
 
 ###############################################################################
-class JobManagerStub:
-
-    # -------------------------------------------------------------------------
-    def __init__(self) -> None:
-        self.job_type: str | None = None
-
-    # -------------------------------------------------------------------------
-    def start_job(
-        self,
-        job_type: str,
-        runner: Any,
-        args: tuple[Any, ...] = (),
-        kwargs: dict[str, Any] | None = None,
-        scope_key: str | None = None,
-        exclusive_types: tuple[str, ...] = (),
-    ) -> str:
-        _ = scope_key, exclusive_types
-        self.job_type = job_type
-        return "job-1234"
-
-    # -------------------------------------------------------------------------
-    def get_job_status(self, job_id: str) -> dict[str, Any] | None:
-        if self.job_type is None:
-            return None
-        return {
-            "job_id": job_id,
-            "job_type": self.job_type,
-            "status": "running",
-            "progress": 0.0,
-            "result": None,
-            "error": None,
-        }
-
-
-###############################################################################
 ###############################################################################
 def test_clinical_progress_callback_raises_when_stop_requested(monkeypatch) -> None:
 

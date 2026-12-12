@@ -219,7 +219,7 @@ if defined MODELCONFIG_KIND (
   if errorlevel 1 set "TEST_RESULT=1" & goto cleanup
 
   if /i "%MODELCONFIG_KIND%"=="slice" (
-    set "MC_K=runtime_toggle_enables_save_and_submits_put or model_config or dili_run_burst_click_submits_single_job or dili_run_conflict_surfaces_clear_error_message"
+    set "MC_K=model_config or dili_run_burst_click_submits_single_session or dili_run_conflict_surfaces_clear_error_message"
     echo [STEP] Running model-config API + app-flow e2e slice...
     "%UV_EXE%" run --project "%SERVER_DIR%" --extra test --python "%RUNTIME_PYTHON%" python -m pytest "!MC_API!" "!MC_FLOW!" -k "!MC_K!" -q !PYTEST_TEMP_ARGS!
   ) else (

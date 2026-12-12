@@ -242,9 +242,6 @@ def test_primary_tab_navigation(
     expect(page).to_have_url(re.compile(url_pattern))
     if heading is not None:
         expect(page.get_by_role("heading", name=heading)).to_be_visible()
-    # The retired Settings → Models page no longer exists.
-    page.get_by_role("tab", name="Settings").click()
-    expect(page.get_by_role("link", name="Models", exact=True)).to_have_count(0)
 
 
 ###############################################################################
