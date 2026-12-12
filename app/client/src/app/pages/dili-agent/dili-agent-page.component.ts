@@ -12,7 +12,7 @@ import {
   DraftNotEditableError,
 } from '../../core/services/clinical-session-draft.service';
 import { AppStateService } from '../../core/state/app-state.service';
-import { formatUnknownError, normalizeVisitDateInput } from '../../core/utils';
+import { formatUnknownError, normalizeVisitDateInput, parsePositiveId } from '../../core/utils';
 import { AnalysisWizardComponent } from './components/analysis-wizard/analysis-wizard.component';
 import { SourceSelection } from './components/analysis-wizard/section-preview';
 
@@ -25,11 +25,6 @@ Relevant imaging or procedures:
 Comorbidities / liver risk factors:
 Timeline of symptoms and treatment changes:
 Working clinical question:`;
-
-function parseDraftId(value: string | null): number | null {
-  const parsed = Number(value);
-  return value !== null && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-}
 
 @Component({
   selector: 'app-dili-agent-page',
@@ -60,7 +55,7 @@ export class DiliAgentPageComponent {
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        const requested = parseDraftId(params.get('session'));
+        const requested = parsePositiveId(params.get('session'));
         if (requested !== null && requested !== this.vm.draftSessionId) {
           if (this.vm.isDirty && !globalThis.confirm('Open this draft? Unsaved changes in the current case will be discarded.')) {
             // Stay on the current case: put its id (or none) back in the URL.
@@ -78,7 +73,7 @@ export class DiliAgentPageComponent {
     effect(() => {
       const draftId = this.stateService.state().diliAgent.draftSessionId;
       untracked(() => {
-        const current = parseDraftId(this.route.snapshot.queryParamMap.get('session'));
+        const current = parsePositiveId(this.route.snapshot.queryParamMap.get('session'));
         if (draftId !== current && !this.loadingDraft()) {
           void this.router.navigate([], {
             queryParams: { session: draftId },

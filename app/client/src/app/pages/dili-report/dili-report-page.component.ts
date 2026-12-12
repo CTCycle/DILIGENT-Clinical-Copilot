@@ -22,19 +22,11 @@ import { ClinicalSessionPoller, PollConnection } from '../../core/services/clini
 import { fetchClinicalSessionDetail } from '../../core/services/clinical-sessions-api';
 import { isNotFoundError } from '../../core/services/http-api';
 import { MarkdownRendererService } from '../../core/services/markdown-renderer.service';
-import { createDownloadUrl, formatUnknownError } from '../../core/utils';
+import { createDownloadUrl, formatUnknownError, parsePositiveId } from '../../core/utils';
 import { isActiveSessionStatus, isInterruptedSession, sessionStatusLabel, sessionStatusTone } from '../../core/utils/session-status';
 import { previewReport } from '../clinical-sessions/clinical-session-preview';
 
 type CancelStep = 'idle' | 'confirming' | 'requesting';
-
-function parseSessionId(value: string | null): number | null {
-  if (value === null) {
-    return null;
-  }
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-}
 
 @Component({
   selector: 'app-dili-report-page',
@@ -48,8 +40,8 @@ export class DiliReportPageComponent {
   private readonly markdownRenderer = inject(MarkdownRendererService);
 
   readonly sessionId = toSignal(
-    this.route.paramMap.pipe(map((params) => parseSessionId(params.get('sessionId')))),
-    { initialValue: parseSessionId(this.route.snapshot.paramMap.get('sessionId')) },
+    this.route.paramMap.pipe(map((params) => parsePositiveId(params.get('sessionId')))),
+    { initialValue: parsePositiveId(this.route.snapshot.paramMap.get('sessionId')) },
   );
   private loadGeneration = 0;
   private stopPolling: (() => void) | null = null;

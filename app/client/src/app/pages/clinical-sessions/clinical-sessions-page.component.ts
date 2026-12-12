@@ -55,7 +55,7 @@ import { JobMonitorService, isActiveJob } from '../../core/services/job-monitor.
 import { UnsavedChangesService } from '../../core/services/unsaved-changes.service';
 import { JobSummary } from '../../core/services/jobs-api';
 import { AgentsStateService, mayReflectAgentChange } from '../../core/state/agents-state.service';
-import { formatUnknownError, isRecord } from '../../core/utils';
+import { formatUnknownError, isRecord, parsePositiveId } from '../../core/utils';
 import {
   DEFAULT_CLINICAL_SESSION_METADATA_TEXT,
   normalizeClinicalSessionMetadata,
@@ -119,11 +119,6 @@ const DISCARD_EDITS_PROMPT = 'Discard unsaved report or metadata edits for this 
 const ACTIVE_REFRESH_MS = 3000;
 const REVISION_STOPPING_LABEL = 'Stopping revision. Start revision becomes available once the agent has stopped.';
 const SECTIONS: readonly ClinicalSessionSection[] = ['preview', 'editor', 'metadata', 'revision', 'timeline'];
-
-function parseQueryId(value: string | null): number | null {
-  const parsed = Number(value);
-  return value !== null && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-}
 
 function parseSection(value: string | null): ClinicalSessionSection | null {
   return SECTIONS.find((section) => section === value) ?? null;
@@ -289,7 +284,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.deepLinkPending = parseQueryId(this.route.snapshot.queryParamMap.get('session')) !== null;
+    this.deepLinkPending = parsePositiveId(this.route.snapshot.queryParamMap.get('session')) !== null;
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => this.applyQueryParams(params));
@@ -303,7 +298,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
   }
 
   private applyQueryParams(params: ParamMap): void {
-    const sessionId = parseQueryId(params.get('session'));
+    const sessionId = parsePositiveId(params.get('session'));
     const tab = parseSection(params.get('tab'));
     if (sessionId !== null && sessionId !== this.requestedSessionId) {
       void this.openSession(sessionId, tab ?? 'preview', false);
@@ -377,7 +372,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     const keepDrafts = sameSession && this.hasUnsavedEdits();
     this.requestedSessionId = sessionId;
     const detailLoadGeneration = ++this.detailLoadGeneration;
-    const isCurrentLoad = (): boolean => detailLoadGeneration === this.detailLoadGeneration;
     const revisionLoadGeneration = ++this.revisionLoadGeneration;
     this.revisionInstruction.set('');
     this.revisionStatus.set('');
@@ -393,7 +387,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     this.detailError.set(null);
     try {
       const detail = await fetchClinicalSessionDetail(sessionId);
-      if (!isCurrentLoad()) return;
+      if (!this.isCurrentDetailLoad(detailLoadGeneration)) return;
       this.selected.set(detail);
       const metadataJson = JSON.stringify(normalizeClinicalSessionMetadata(detail.metadata || {}), null, 2);
       this.metadataBaseline.set(metadataJson);
@@ -416,11 +410,11 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       void this.loadPersistedRevision(detail.session_id, revisionLoadGeneration);
       if (updateUrl) this.syncQueryParams();
     } catch (error) {
-      if (isCurrentLoad()) {
+      if (this.isCurrentDetailLoad(detailLoadGeneration)) {
         this.detailError.set(formatUnknownError(error, 'Failed to open session.'));
       }
     } finally {
-      if (isCurrentLoad()) this.detailLoading.set(false);
+      if (this.isCurrentDetailLoad(detailLoadGeneration)) this.detailLoading.set(false);
     }
   }
 
@@ -623,10 +617,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     const detail = this.selected();
     if (!detail || this.revisionRunning()) return;
     const revisionLoadGeneration = ++this.revisionLoadGeneration;
-    const isCurrentLoad = (): boolean => (
-      revisionLoadGeneration === this.revisionLoadGeneration
-      && this.selected()?.session_id === detail.session_id
-    );
     this.revisionVersionId.set(null);
     this.revisionVersionStatus.set(null);
     this.revisionSteps.set([]);
@@ -645,10 +635,10 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       });
       // The store keeps following the job even after the user moves to another session.
       this.jobs.track(started, { sessionId: detail.session_id, resourceKey: `revision:${detail.session_id}` });
-      if (isCurrentLoad()) this.revisionJobId.set(started.job_id);
+      if (this.isCurrentRevisionLoad(revisionLoadGeneration, detail.session_id)) this.revisionJobId.set(started.job_id);
     } catch (error) {
       await this.jobs.refresh();
-      if (isCurrentLoad() && !this.activeRevisionJob()) {
+      if (this.isCurrentRevisionLoad(revisionLoadGeneration, detail.session_id) && !this.activeRevisionJob()) {
         this.revisionStatus.set(formatUnknownError(error, 'Failed to start revision agent.'));
         this.revisionRunning.set(false);
         this.revisionStopping.set(false);
@@ -662,10 +652,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     const jobId = this.revisionJobId();
     const detail = this.selected();
     const revisionLoadGeneration = this.revisionLoadGeneration;
-    const isCurrentLoad = (): boolean => (
-      revisionLoadGeneration === this.revisionLoadGeneration
-      && (!detail || this.selected()?.session_id === detail.session_id)
-    );
     if (!jobId || this.revisionStopping()) return;
     // Cancellation is cooperative: the running poll keeps the revision busy until the
     // worker reaches a terminal state and releases its slot for a new run.
@@ -675,7 +661,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       await cancelSessionRevisionJob(jobId);
       await this.jobs.refresh();
     } catch (error) {
-      if (isCurrentLoad()) {
+      if (this.isCurrentRevisionLoad(revisionLoadGeneration, detail?.session_id)) {
         this.revisionStopping.set(false);
         this.revisionStatus.set(formatUnknownError(error, 'Failed to cancel revision.'));
       }
@@ -687,10 +673,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     const versionId = this.revisionVersionId();
     if (!detail || versionId === null || this.reviewPending()) return;
     const revisionLoadGeneration = this.revisionLoadGeneration;
-    const isCurrentLoad = (): boolean => (
-      revisionLoadGeneration === this.revisionLoadGeneration
-      && this.selected()?.session_id === detail.session_id
-    );
     this.reviewPending.set(true);
     try {
       await updateRevisionClinicalReview(detail.session_id, versionId, {
@@ -698,9 +680,9 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
         reviewed_by: this.manualEditEditedBy().trim() || null,
         reviewer_note: this.revisionInstruction().trim() || null,
       });
-      if (isCurrentLoad()) this.revisionStatus.set(`Draft ${status} by human reviewer.`);
+      if (this.isCurrentRevisionLoad(revisionLoadGeneration, detail.session_id)) this.revisionStatus.set(`Draft ${status} by human reviewer.`);
     } catch (error) {
-      if (isCurrentLoad()) {
+      if (this.isCurrentRevisionLoad(revisionLoadGeneration, detail.session_id)) {
         this.revisionStatus.set(formatUnknownError(error, 'Failed to record clinical review.'));
       }
     } finally {
@@ -726,11 +708,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     revisionLoadGeneration: number,
     job: Pick<JobSummary, 'status' | 'error' | 'result'>,
   ): Promise<void> {
-    const isCurrentLoad = (): boolean => (
-      revisionLoadGeneration === this.revisionLoadGeneration
-      && this.selected()?.session_id === sessionId
-    );
-    if (!isCurrentLoad()) return;
+    if (!this.isCurrentRevisionLoad(revisionLoadGeneration, sessionId)) return;
     const result = (job.result ?? {}) as RevisionJobResult;
     const interrupted = job.status === 'interrupted';
     const failed = job.status === 'failed' || interrupted;
@@ -749,18 +727,18 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     try {
       if (pipelineRunId) {
         const steps = (await fetchRevisionPipelineSteps(pipelineRunId)).items;
-        if (!isCurrentLoad()) return;
+        if (!this.isCurrentRevisionLoad(revisionLoadGeneration, sessionId)) return;
         this.revisionSteps.set(steps);
         if (failed) this.revisionStatus.set(formatRevisionFailure(steps, error));
       }
       if (versionId) {
         const artifacts = (await fetchRevisionArtifacts(sessionId, versionId)).items;
-        if (!isCurrentLoad()) return;
+        if (!this.isCurrentRevisionLoad(revisionLoadGeneration, sessionId)) return;
         this.revisionArtifacts.set(artifacts);
         this.applyRevisionDraftArtifact(artifacts);
       }
     } catch (loadError) {
-      if (!failed && isCurrentLoad()) {
+      if (!failed && this.isCurrentRevisionLoad(revisionLoadGeneration, sessionId)) {
         this.revisionStatus.set(formatUnknownError(loadError, 'Unable to load the revision result.'));
       }
     }
@@ -795,16 +773,29 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  private isSessionOpen(sessionId: number): boolean {
+    return this.selected()?.session_id === sessionId;
+  }
+
+  private isCurrentDetailLoad(generation: number): boolean {
+    return generation === this.detailLoadGeneration;
+  }
+
+  /** True while the revision state still belongs to the load that started the work. */
+  private isCurrentRevisionLoad(generation: number, sessionId?: number): boolean {
+    return (
+      generation === this.revisionLoadGeneration
+      && (sessionId === undefined || this.selected()?.session_id === sessionId)
+    );
+  }
+
   private async loadPersistedRevision(sessionId: number, revisionLoadGeneration: number): Promise<void> {
-    const isCurrentLoad = (): boolean =>
-      revisionLoadGeneration === this.revisionLoadGeneration
-      && this.selected()?.session_id === sessionId;
     try {
       const latest = selectPersistedRevision(
         (await fetchSessionVersions(sessionId)).items,
         sessionId,
       );
-      if (!latest || !isCurrentLoad()) return;
+      if (!latest || !this.isCurrentRevisionLoad(revisionLoadGeneration, sessionId)) return;
       this.revisionVersionId.set(latest.version_id);
       this.revisionVersionStatus.set(latest.version_status);
       const configuration = latest.model_configuration || {};
@@ -812,17 +803,17 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       const pipelineRunId = latest.pipeline_run_id;
       if (pipelineRunId) {
         const steps = (await fetchRevisionPipelineSteps(pipelineRunId)).items;
-        if (!isCurrentLoad()) return;
+        if (!this.isCurrentRevisionLoad(revisionLoadGeneration, sessionId)) return;
         this.revisionSteps.set(steps);
       }
       const artifacts = (await fetchRevisionArtifacts(sessionId, latest.version_id)).items;
-      if (!isCurrentLoad()) return;
+      if (!this.isCurrentRevisionLoad(revisionLoadGeneration, sessionId)) return;
       this.revisionArtifacts.set(artifacts);
       this.applyRevisionDraftArtifact(artifacts);
       const jobId = typeof configuration['job_id'] === 'string' ? configuration['job_id'] : null;
       if (jobId && ['draft_revision', 'pending_qa'].includes(latest.version_status)) {
         await this.jobs.refresh();
-        if (!isCurrentLoad()) return;
+        if (!this.isCurrentRevisionLoad(revisionLoadGeneration, sessionId)) return;
         // A running job is shown by the job store; one that is gone is settled from its saved run.
         if (!this.activeRevisionJob()) {
           const saved = await fetchSessionRevisionJobStatus(jobId);
@@ -830,12 +821,12 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
         }
         return;
       }
-      if (!isCurrentLoad()) return;
+      if (!this.isCurrentRevisionLoad(revisionLoadGeneration, sessionId)) return;
       this.revisionStatus.set(
         this.revisionVersionStatusLabel(latest.version_status),
       );
     } catch (error) {
-      if (isCurrentLoad()) {
+      if (this.isCurrentRevisionLoad(revisionLoadGeneration, sessionId)) {
         this.revisionRunning.set(false);
         this.revisionStopping.set(false);
         this.revisionStatus.set(formatUnknownError(error, 'Unable to restore the saved revision draft.'));
@@ -917,7 +908,6 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     if (!detail || this.manualSaving()) return;
     const sessionId = detail.session_id;
     // The user may open another session while the request runs; only that one's view is updated.
-    const isStillOpen = (): boolean => this.selected()?.session_id === sessionId;
     this.manualSaving.set(true);
     this.saveStatus.set('Saving manual report edit...');
     const persistedEditorValue = this.editorText();
@@ -929,7 +919,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
         edited_by: this.manualEditEditedBy().trim() || null,
       });
       this.store.patch(response.session.session_id, { version: response.session.version });
-      if (!isStillOpen()) return;
+      if (!this.isSessionOpen(sessionId)) return;
       this.selected.set(response.session);
       // Text typed while saving stays in the editor and keeps it dirty.
       this.editorBaseline.set(persistedEditorValue);
@@ -948,7 +938,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       this.staleEditDetected.set(false);
       this.saveStatus.set('Manual report edit saved.');
     } catch (error) {
-      if (!isStillOpen()) return;
+      if (!this.isSessionOpen(sessionId)) return;
       if (error instanceof ApiHttpError && error.statusCode === 409) {
         this.staleEditDetected.set(true);
         this.saveStatus.set(
@@ -995,18 +985,17 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
       return;
     }
     const sessionId = detail.session_id;
-    const isStillOpen = (): boolean => this.selected()?.session_id === sessionId;
     const savedText = this.metadataText();
     this.metadataSaving.set(true);
     this.metadataSaveStatus.set('Saving metadata...');
     try {
       const updated = await updateClinicalSession(sessionId, { metadata });
-      if (!isStillOpen()) return;
+      if (!this.isSessionOpen(sessionId)) return;
       this.selected.set(updated);
       this.metadataBaseline.set(savedText);
       this.metadataSaveStatus.set('Metadata saved.');
     } catch (error) {
-      if (isStillOpen()) this.metadataSaveStatus.set(formatUnknownError(error, 'Failed to save metadata.'));
+      if (this.isSessionOpen(sessionId)) this.metadataSaveStatus.set(formatUnknownError(error, 'Failed to save metadata.'));
     } finally {
       this.metadataSaving.set(false);
     }
@@ -1122,17 +1111,16 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
     if (input) input.value = '';
     if (!files.length || !detail) return;
     const generation = this.detailLoadGeneration;
-    const isStillOpen = (): boolean => generation === this.detailLoadGeneration;
     this.metadataSaveStatus.set(`Uploading ${files.length} file(s)...`);
     try {
       for (const file of files) {
         await uploadSessionAttachment(detail.session_id, file);
       }
-      if (!isStillOpen()) return;
+      if (!this.isCurrentDetailLoad(generation)) return;
       await this.loadAttachments(detail.session_id, generation);
-      if (isStillOpen()) this.metadataSaveStatus.set('Attachments saved.');
+      if (this.isCurrentDetailLoad(generation)) this.metadataSaveStatus.set('Attachments saved.');
     } catch (error) {
-      if (isStillOpen()) this.metadataSaveStatus.set(formatUnknownError(error, 'Failed to upload attachment.'));
+      if (this.isCurrentDetailLoad(generation)) this.metadataSaveStatus.set(formatUnknownError(error, 'Failed to upload attachment.'));
     }
   }
 

@@ -263,6 +263,13 @@ export class PatientTimetablePageComponent implements OnInit {
   readonly isEventUncertain = isEventUncertain;
   readonly categoryLabel = (event: InspectionTimelineEvent): string => TIMELINE_CATEGORY_LABELS[eventCategory(event)];
 
+  private isCurrentRoute(loadGeneration: number, sessionId: number | null): boolean {
+    return (
+      loadGeneration === this.routeLoadGeneration
+      && this.sessionId() === sessionId
+    );
+  }
+
   async ngOnInit(): Promise<void> {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -279,20 +286,16 @@ export class PatientTimetablePageComponent implements OnInit {
     timelineId: number | null,
     loadGeneration = ++this.routeLoadGeneration,
   ): Promise<void> {
-    const isCurrentLoad = (): boolean => (
-      loadGeneration === this.routeLoadGeneration
-      && this.sessionId() === sessionId
-    );
     this.loading.set(true);
     this.error.set(null);
     try {
       const { timeline: payload, isStale } = await this.fetchTimeline(sessionId, timelineId);
-      if (!isCurrentLoad()) return;
+      if (!this.isCurrentRoute(loadGeneration, sessionId)) return;
       this.applyTimeline(payload);
       this.timelineId.set(payload.timeline_id ?? timelineId ?? null);
       this.isStale.set(isStale);
     } catch (error) {
-      if (!isCurrentLoad()) return;
+      if (!this.isCurrentRoute(loadGeneration, sessionId)) return;
       this.timeline.set(null);
       if (this.isNotFoundError(error)) {
         this.error.set(
@@ -304,23 +307,19 @@ export class PatientTimetablePageComponent implements OnInit {
         this.error.set(error instanceof Error ? error.message : 'Failed to load timetable.');
       }
     } finally {
-      if (isCurrentLoad()) this.loading.set(false);
+      if (this.isCurrentRoute(loadGeneration, sessionId)) this.loading.set(false);
     }
   }
 
   async regenerate(): Promise<void> {
     const id = this.sessionId();
     const loadGeneration = this.routeLoadGeneration;
-    const isCurrentGeneration = (): boolean => (
-      loadGeneration === this.routeLoadGeneration
-      && this.sessionId() === id
-    );
     if (!id || this.loading()) return;
     this.loading.set(true);
     this.error.set(null);
     try {
       const agent = await this.timelineAgent();
-      if (!isCurrentGeneration()) return;
+      if (!this.isCurrentRoute(loadGeneration, id)) return;
       let jobId: string;
       try {
         const started = await startInspectionSessionTimelineJob(id, {
@@ -337,33 +336,29 @@ export class PatientTimetablePageComponent implements OnInit {
         if (!running) throw startError;
         jobId = running.job_id;
       }
-      if (!isCurrentGeneration()) return;
+      if (!this.isCurrentRoute(loadGeneration, id)) return;
       await this.completeGeneration(id, jobId, loadGeneration);
     } catch (error) {
-      if (!this.destroyRef.destroyed && isCurrentGeneration()) {
+      if (!this.destroyRef.destroyed && this.isCurrentRoute(loadGeneration, id)) {
         this.error.set(error instanceof Error ? error.message : 'Failed to regenerate timetable.');
       }
       if (mayReflectAgentChange(error)) void this.agents.load({ force: true }).catch(() => undefined);
     } finally {
-      if (!this.destroyRef.destroyed && isCurrentGeneration()) this.loading.set(false);
+      if (!this.destroyRef.destroyed && this.isCurrentRoute(loadGeneration, id)) this.loading.set(false);
     }
   }
 
   /** Shows the page as busy until an already running generation settles, then loads its result. */
   private async followGeneration(sessionId: number, jobId: string, loadGeneration: number): Promise<void> {
-    const isCurrentGeneration = (): boolean => (
-      loadGeneration === this.routeLoadGeneration
-      && this.sessionId() === sessionId
-    );
     this.loading.set(true);
     try {
       await this.completeGeneration(sessionId, jobId, loadGeneration);
     } catch (error) {
-      if (!this.destroyRef.destroyed && isCurrentGeneration()) {
+      if (!this.destroyRef.destroyed && this.isCurrentRoute(loadGeneration, sessionId)) {
         this.error.set(error instanceof Error ? error.message : 'Failed to regenerate timetable.');
       }
     } finally {
-      if (!this.destroyRef.destroyed && isCurrentGeneration()) this.loading.set(false);
+      if (!this.destroyRef.destroyed && this.isCurrentRoute(loadGeneration, sessionId)) this.loading.set(false);
     }
   }
 
@@ -374,13 +369,9 @@ export class PatientTimetablePageComponent implements OnInit {
 
   /** Waits for the job in the shared store and loads the timeline it saved. */
   private async completeGeneration(id: number, jobId: string, loadGeneration: number): Promise<void> {
-    const isCurrentGeneration = (): boolean => (
-      loadGeneration === this.routeLoadGeneration
-      && this.sessionId() === id
-    );
     const job = await this.settledJob(jobId);
     if (!job) return;
-    if (!isCurrentGeneration()) return;
+    if (!this.isCurrentRoute(loadGeneration, id)) return;
     if (job.status !== 'completed') {
       throw new Error(
         job.status === 'interrupted'
@@ -395,12 +386,12 @@ export class PatientTimetablePageComponent implements OnInit {
       id,
       typeof generatedTimelineId === 'number' ? generatedTimelineId : null,
     );
-    if (!isCurrentGeneration()) return;
+    if (!this.isCurrentRoute(loadGeneration, id)) return;
     this.applyTimeline(payload);
     this.timelineId.set(payload.timeline_id ?? null);
     this.isStale.set(isStale);
     if (payload.timeline_id) {
-      if (!isCurrentGeneration()) return;
+      if (!this.isCurrentRoute(loadGeneration, id)) return;
       await this.router.navigate(['/sessions', id, 'timetable', payload.timeline_id], { replaceUrl: true });
     }
   }

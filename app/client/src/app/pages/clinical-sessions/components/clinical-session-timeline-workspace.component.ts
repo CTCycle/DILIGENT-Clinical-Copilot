@@ -100,6 +100,13 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     if (running) this.showRunning(running);
   }
 
+  private isCurrentTimeline(loadGeneration: number, sessionId: number): boolean {
+    return (
+      loadGeneration === this.timelineLoadGeneration
+      && this.session?.session_id === sessionId
+    );
+  }
+
   async loadDefaultAgent(): Promise<void> {
     try {
       await this.agents.load();
@@ -112,21 +119,17 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     sessionId = this.session?.session_id,
     loadGeneration = this.timelineLoadGeneration,
   ): Promise<void> {
-    const isCurrentLoad = (): boolean => (
-      loadGeneration === this.timelineLoadGeneration
-      && this.session?.session_id === sessionId
-    );
-    if (!sessionId || !isCurrentLoad()) return;
+    if (!sessionId || !this.isCurrentTimeline(loadGeneration, sessionId)) return;
     this.timelineListLoading.set(true); this.timelineListError.set(null);
     try {
       const payload = await fetchInspectionSessionTimelineList(sessionId);
-      if (isCurrentLoad()) this.timelinePreviews.set(payload.items);
+      if (this.isCurrentTimeline(loadGeneration, sessionId)) this.timelinePreviews.set(payload.items);
     } catch (error) {
-      if (isCurrentLoad()) {
+      if (this.isCurrentTimeline(loadGeneration, sessionId)) {
         this.timelineListError.set(formatUnknownError(error, 'Unable to load timeline history.'));
       }
     } finally {
-      if (isCurrentLoad()) this.timelineListLoading.set(false);
+      if (this.isCurrentTimeline(loadGeneration, sessionId)) this.timelineListLoading.set(false);
     }
   }
 
@@ -134,10 +137,6 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     if (!this.canGenerate()) return;
     const sessionId = this.session.session_id;
     const loadGeneration = this.timelineLoadGeneration;
-    const isCurrentGeneration = (): boolean => (
-      loadGeneration === this.timelineLoadGeneration
-      && this.session?.session_id === sessionId
-    );
     this.generationRunning.set(true); this.generationError.set(null); this.generationStatus.set('Starting timeline generation…'); this.generationProgress.set(0); this.generationProgressMessage.set('Preparing timeline generation');
     try {
       const agent = this.agent();
@@ -148,13 +147,13 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
       });
       // The store keeps following the job even after the user moves to another session.
       this.jobs.track(response, { sessionId, resourceKey: `session_timeline:${sessionId}` });
-      if (isCurrentGeneration()) {
+      if (this.isCurrentTimeline(loadGeneration, sessionId)) {
         this.generationJobId.set(response.job_id); this.generationCancellationState.set('idle'); this.generationStatus.set('Generating timeline…');
       }
     } catch (error) {
       // A refused start usually means a timeline already runs for this session: show that one.
       await this.jobs.refresh();
-      if (isCurrentGeneration() && !this.activeJob()) {
+      if (this.isCurrentTimeline(loadGeneration, sessionId) && !this.activeJob()) {
         this.generationRunning.set(false); this.generationStatus.set(null); this.generationCancellationState.set('idle'); this.generationError.set(formatUnknownError(error, 'Unable to start timeline generation.'));
       }
       // The agent may have changed or gone since it was loaded: refresh so a retry pins the current one.
@@ -168,22 +167,17 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     const loadGeneration = this.timelineLoadGeneration;
     if (!jobId || !sessionId || this.generationCancellationState() !== 'idle') return;
 
-    const isCurrentJob = (): boolean => (
-      loadGeneration === this.timelineLoadGeneration
-      && this.session?.session_id === sessionId
-      && this.generationJobId() === jobId
-    );
     this.generationCancellationState.set('requesting');
     this.generationError.set(null);
     this.generationStatus.set('Requesting timeline cancellation…');
     try {
       const response = await cancelInspectionSessionTimelineJob(sessionId, jobId);
-      if (!isCurrentJob()) return;
+      if (!this.isCurrentTimeline(loadGeneration, sessionId) && this.generationJobId() === jobId) return;
       if (!response.success) throw new Error(response.message || 'Cancellation was not accepted.');
       this.generationCancellationState.set('requested');
       this.generationStatus.set('Stopping timeline generation…');
     } catch (error) {
-      if (!isCurrentJob()) return;
+      if (!this.isCurrentTimeline(loadGeneration, sessionId) && this.generationJobId() === jobId) return;
       this.generationCancellationState.set('idle');
       this.generationStatus.set('Generating timeline…');
       this.generationError.set(formatUnknownError(error, 'Unable to stop timeline generation.'));

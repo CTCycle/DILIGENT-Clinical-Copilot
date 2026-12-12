@@ -143,6 +143,12 @@ export function buildSessionInputPayload(form: ClinicalFormState): ClinicalSessi
   };
 }
 
+/** Parses a route or query parameter into a positive integer id, or null. */
+export function parsePositiveId(value: string | null): number | null {
+  const parsed = Number(value);
+  return value !== null && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 export function createDownloadUrl(content: string): string {
   const blob = new Blob([content], { type: "text/markdown" });
   return URL.createObjectURL(blob);
