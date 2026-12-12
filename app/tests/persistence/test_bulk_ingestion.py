@@ -192,7 +192,7 @@ def test_session_drug_persistence_retains_terminology_and_source_provenance(
             "matched_drugs": [
                 {
                     "raw_drug_name": "Amoxicillin/clavulanate",
-                    "rxcui": "12345",
+                    "rxnorm_rxcui": "12345",
                     "accepted_rxnav_rxcui": "12345",
                     "terminology": {"status": "verified", "method": "exact_alias", "accepted": True},
                     "source_provenance": {

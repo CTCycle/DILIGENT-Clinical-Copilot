@@ -420,8 +420,7 @@ def test_session_inspection_mutations_and_timeline_errors(
 ) -> None:
     session_id, original_detail = _seed_session(api_context)
     original_report = (
-        original_detail.get("report")
-        or original_detail.get("official_report_text")
+        original_detail.get("official_report_text")
         or (original_detail.get("result_payload") or {}).get("report")
     )
     assert isinstance(original_report, str) and original_report.strip()
@@ -514,7 +513,7 @@ def test_session_inspection_mutations_and_timeline_errors(
         )
         assert report_update.status == 200, report_update.text()
         report_payload = report_update.json()
-        assert report_payload["session"]["report"] == edited_report
+        assert report_payload["session"]["official_report_text"] == edited_report
         assert (
             report_payload["audit"]["new_text_hash"]
             != report_payload["audit"]["previous_text_hash"]

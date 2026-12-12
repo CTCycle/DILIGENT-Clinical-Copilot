@@ -477,6 +477,3 @@ class LanceVectorDatabase:
     def to_json(self, limit: int | None = None) -> str:
         records = self.load_embeddings(limit=limit)
         return json.dumps(records, ensure_ascii=False, indent=2)
-
-
-VectorDatabase = LanceVectorDatabase

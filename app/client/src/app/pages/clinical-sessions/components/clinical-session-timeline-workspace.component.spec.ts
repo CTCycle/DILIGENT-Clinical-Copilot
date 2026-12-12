@@ -26,7 +26,6 @@ function session(sessionId: number): ClinicalSessionDetail {
     clinical_model: 'clinical',
     metadata: {},
     sections: {},
-    session_text: '',
     source_clinical_text: '',
     result_payload: {},
     official_report_text: null,

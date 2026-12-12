@@ -245,10 +245,7 @@ def test_session_report_and_text_use_result_payload_only() -> None:
             "anamnesis": "Original anamnesis",
             "drugs": "acetaminophen",
             "final_report": "Section report",
-            "session_result_payload": {
-                "report": "Payload report",
-                "original_session_text": "Payload session text",
-            },
+            "session_result_payload": {"report": "Payload report"},
         }
     )
     repository_graph.clinical_session_repository.save_clinical_session(
@@ -275,8 +272,7 @@ def test_session_report_and_text_use_result_payload_only() -> None:
         int(items_by_name["Payload Only"]["session_id"])
     )
     assert payload_detail is not None
-    assert payload_detail["report"] == "Payload report"
-    assert payload_detail["session_text"] == "Payload session text"
+    assert payload_detail["official_report_text"] == "Payload report"
 
     missing_text_detail = (
         repository_graph.clinical_session_repository.get_session_detail(
@@ -284,8 +280,7 @@ def test_session_report_and_text_use_result_payload_only() -> None:
         )
     )
     assert missing_text_detail is not None
-    assert missing_text_detail["report"] is None
-    assert missing_text_detail["session_text"] == ""
+    assert missing_text_detail["official_report_text"] is None
     assert missing_text_detail["sections"]["anamnesis"] == "Section anamnesis"
 
 

@@ -68,13 +68,7 @@ class HepatoxConsultation:
         self.max_parallel_analyses = max(
             1,
             min(
-                int(
-                    getattr(
-                        runtime_settings,
-                        "clinical_llm_max_concurrency",
-                        default_parallel_analyses,
-                    )
-                ),
+                default_parallel_analyses,
                 int(pipeline_settings.clinical_assessment_max_concurrency),
             ),
         )
@@ -87,17 +81,9 @@ class HepatoxConsultation:
         self.clinical_assessment_batch_size = max(
             int(pipeline_settings.clinical_assessment_batch_size), 1
         )
-        default_retry_attempts = 1
-        configured_retry_attempts = int(
-            getattr(
-                runtime_settings,
-                "clinical_llm_retry_attempts",
-                default_retry_attempts,
-            )
-        )
         # Keep consultation responsive when cloud providers are timing out.
         # One attempt is enough before falling back to deterministic outputs.
-        self.analysis_retry_attempts = max(1, min(configured_retry_attempts, 1))
+        self.analysis_retry_attempts = 1
 
         # Focused sub-services
         self.exposure_timeline = ExposureTimelineService()

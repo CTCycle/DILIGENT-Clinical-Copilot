@@ -34,7 +34,6 @@ CapabilitySource = Literal[
 ReasoningParameter = Literal[
     "none", "boolean", "level", "effort", "budget_tokens", "adaptive"
 ]
-ReasoningToggle = ReasoningToggleParameter
 
 
 ###############################################################################
@@ -44,7 +43,7 @@ class ModelCapabilities:
     output_token_limit: int | None
     supported_reasoning_levels: tuple[ReasoningLevel, ...]
     reasoning_parameter: ReasoningParameter
-    reasoning_toggle_parameter: ReasoningToggle
+    reasoning_toggle_parameter: ReasoningToggleParameter
     supports_temperature: bool
     supports_json_mode: bool
     supports_native_json_schema: bool
@@ -463,7 +462,7 @@ def _coerce_tool_call_mode(value: object) -> ToolCallMode:
 
 
 ###############################################################################
-def _coerce_reasoning_toggle(value: object) -> ReasoningToggle:
+def _coerce_reasoning_toggle(value: object) -> ReasoningToggleParameter:
     normalized = str(value or "provider_default").strip().lower()
     allowed = {"none", "thinking", "reasoning", "provider_default"}
     return normalized if normalized in allowed else "provider_default"  # type: ignore[return-value]

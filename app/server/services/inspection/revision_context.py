@@ -132,7 +132,7 @@ def build_revision_context(
     )
 
     source_text = _bounded(
-        session.get("source_clinical_text") or session.get("session_text"),
+        session.get("source_clinical_text"),
         16000,
     )
     sections = {
@@ -140,7 +140,7 @@ def build_revision_context(
         for key, value in (session.get("sections") or {}).items()
     }
     official_report_source = str(
-        session.get("official_report_text") or session.get("report") or ""
+        session.get("official_report_text") or ""
     )
     official_report = _bounded(
         official_report_source,

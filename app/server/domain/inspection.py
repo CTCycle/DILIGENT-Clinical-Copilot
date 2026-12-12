@@ -83,10 +83,8 @@ class SessionDetailResponse(BaseModel):
     clinical_model: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
     sections: dict[str, str] = Field(default_factory=dict)
-    session_text: str = ""
     source_clinical_text: str = ""
     result_payload: dict[str, Any] = Field(default_factory=dict)
-    report: str | None = None
     official_report_text: str | None = None
     manual_edit_history: list["ManualReportEditAudit"] = Field(default_factory=list)
 
@@ -122,12 +120,6 @@ class SessionAttachmentListResponse(BaseModel):
 ###############################################################################
 class SessionUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    session_text: str | None = Field(default=None, max_length=100000)
-    report_text: str | None = Field(default=None, max_length=200000)
-    expected_version: int | None = Field(default=None, ge=1)
-    edited_fields: list[str] = Field(default_factory=lambda: ["report_text"])
-    reviewer_note: str | None = Field(default=None, max_length=2000)
-    edited_by: str | None = Field(default=None, max_length=200)
     metadata: dict[str, Any] | None = None
 
 

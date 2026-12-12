@@ -516,7 +516,7 @@ class RevisionAgentRunner:
             agent_guidance=LLMRuntimeConfig.active_agent_instructions(),
         )
         source_report = str(
-            session.get("official_report_text") or session.get("report") or ""
+            session.get("official_report_text") or ""
         )
         canonical_report_editability = context["review_target"]["official_report"][
             "editability"
@@ -897,7 +897,7 @@ class RevisionAgentRunner:
                     "root_session_id": root_session_id,
                     "session_kind": "agentic_revision",
                     "session_status": "completed",
-                    "clinical_input": session.get("session_text"),
+                    "clinical_input": session.get("source_clinical_text"),
                     "anamnesis": sections.get("anamnesis"),
                     "drugs": sections.get("drugs"),
                     "laboratory_analysis": sections.get("laboratory_analysis"),

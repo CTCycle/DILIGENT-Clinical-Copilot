@@ -210,31 +210,8 @@ class DataInspectionService(
         self,
         session_id: int,
         *,
-        report_text: str | None = None,
-        edited_fields: list[str] | None = None,
-        reviewer_note: str | None = None,
-        edited_by: str | None = None,
-        expected_version: int | None = None,
         metadata: dict[str, Any] | None,
     ) -> dict[str, Any] | None:
-        resolved_report_text = str(report_text or "").strip() or None
-        if resolved_report_text is not None:
-            if expected_version is None:
-                raise ServiceConflictError(
-                    "The report version is required to edit a report."
-                )
-            updated = self._save_manual_report_edit(
-                session_id,
-                expected_version=expected_version,
-                report_text=resolved_report_text,
-                edited_fields=edited_fields,
-                reviewer_note=reviewer_note,
-                edited_by=edited_by,
-                metadata=metadata,
-            )
-            if updated is None:
-                return None
-            return self._session_detail_with_manual_edit_history(session_id)
         try:
             updated = self.clinical_session_repository.update_session_metadata(
                 session_id,

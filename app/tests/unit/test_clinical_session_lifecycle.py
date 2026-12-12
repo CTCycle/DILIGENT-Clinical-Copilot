@@ -243,7 +243,7 @@ def test_draft_edit_and_launch_reuse_one_session(client, analyses) -> None:
     assert final["progress"] == 100.0
     assert analyses.started.count("A") == 1
     detail = client.get(f"/api/inspection/sessions/{session_id}").json()
-    assert detail["report"] == "Report for A"
+    assert detail["official_report_text"] == "Report for A"
 
 
 ###############################################################################

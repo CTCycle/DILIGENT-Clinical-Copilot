@@ -134,9 +134,8 @@ class InspectionRevisionScaffoldMixin:
     # -------------------------------------------------------------------------
     @staticmethod
     def _session_has_revision_source(session: dict[str, Any]) -> bool:
-        for key in ("source_clinical_text", "session_text"):
-            if str(session.get(key) or "").strip():
-                return True
+        if str(session.get("source_clinical_text") or "").strip():
+            return True
         sections = session.get("sections")
         if not isinstance(sections, dict):
             return False
@@ -174,7 +173,7 @@ class InspectionRevisionScaffoldMixin:
         if session is None:
             raise SessionRevisionNotFoundError("Session not found.")
         if session.get("status") not in {"completed", "failed"} or not session.get(
-            "report"
+            "official_report_text"
         ):
             raise SessionRevisionConflictError(
                 "Revisions require a finished analysis with a report."

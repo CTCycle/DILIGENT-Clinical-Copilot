@@ -110,7 +110,6 @@ def build_single_matched_drug_row(
         "matched_drug_name": matched_row.get("drug_name"),
         "nbk_id": matched_row.get("nbk_id"),
         "rxnorm_rxcui": rxnorm_rxcui,
-        "rxcui": rxnorm_rxcui,
         "match_reason": resolved.get("match_reason"),
         "match_notes": match_notes,
         "match_status": resolved.get("match_status"),

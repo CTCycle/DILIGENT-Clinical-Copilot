@@ -51,17 +51,6 @@ class AccessKeySerializer:
         self.encryption_material_serializer = AccessKeyEncryptionMaterialSerializer()
 
     # -------------------------------------------------------------------------
-    def resolve_table(self, provider: ProviderName) -> type[AccessKey]:
-        return AccessKey
-
-    # -------------------------------------------------------------------------
-    def resolve_table_from_row(
-        self,
-        row: AccessKey,
-    ) -> type[AccessKey]:
-        return AccessKey
-
-    # -------------------------------------------------------------------------
     def get_key_by_id(
         self,
         db_session: Session,
@@ -70,11 +59,10 @@ class AccessKeySerializer:
         provider: str,
     ) -> AccessKey | None:
         normalized_provider = self.normalize_provider(provider)
-        table = self.resolve_table(normalized_provider)
         return db_session.execute(
-            select(table).where(
-                table.id == int(key_id),
-                table.provider == normalized_provider,
+            select(AccessKey).where(
+                AccessKey.id == int(key_id),
+                AccessKey.provider == normalized_provider,
             )
         ).scalar_one_or_none()
 
@@ -100,11 +88,10 @@ class AccessKeySerializer:
             items.sort(key=lambda item: item.id)
             return items
         normalized_provider = self.normalize_provider(provider)
-        table = self.resolve_table(normalized_provider)
         db_session = self.session_factory()
         try:
             stmt = AccessKeyRepositoryQueries.list_for_provider(
-                table, normalized_provider
+                AccessKey, normalized_provider
             )
             rows = db_session.execute(stmt).scalars().all()
             return [self._to_record(row) for row in rows]
@@ -115,12 +102,11 @@ class AccessKeySerializer:
     def create_key(self, provider: str, plaintext_key: str) -> AccessKeyRecord:
         normalized_provider = self.normalize_provider(provider)
         normalized_key = normalize_access_key(plaintext_key)
-        table = self.resolve_table(normalized_provider)
         active_material = self.encryption_material_serializer.get_active_material()
         ciphertext = encrypt_with_key_material(
             normalized_key, active_material.key_material
         )
-        row = table(
+        row = AccessKey(
             provider=normalized_provider,
             encrypted_value=ciphertext,
             encryption_key_version=int(active_material.key_version),
@@ -173,12 +159,11 @@ class AccessKeySerializer:
             )
             if target is None:
                 raise ValueError("Access key not found")
-            table = self.resolve_table_from_row(target)
 
             provider_rows = (
                 db_session.execute(
-                    select(table)
-                    .where(table.provider == target.provider)
+                    select(AccessKey)
+                    .where(AccessKey.provider == target.provider)
                     .with_for_update()
                 )
                 .scalars()
@@ -226,11 +211,10 @@ class AccessKeySerializer:
         mark_used: bool = False,
     ) -> AccessKey | None:
         normalized_provider = self.normalize_provider(provider)
-        table = self.resolve_table(normalized_provider)
         db_session = self.session_factory()
         try:
             stmt = AccessKeyRepositoryQueries.active_for_provider(
-                table, normalized_provider
+                AccessKey, normalized_provider
             )
             row = db_session.execute(stmt).scalars().first()
             if row is None:

@@ -67,7 +67,6 @@ def save_revision_source_session(serializer: Any) -> int:
             "final_report": "Possible DILI from amoxicillin.",
             "detected_drugs": ["Amoxicillin"],
             "session_result_payload": {
-                "original_session_text": "Patient has jaundice after antibiotic exposure.",
                 "report": "Possible DILI from amoxicillin.",
                 "pipeline_artifacts": {
                     "structured_dili_report": "Structured dossier text."
@@ -331,7 +330,7 @@ def test_structured_parse_failure_is_retryable_and_keeps_details_private() -> No
 def test_revision_context_exposes_exact_section_offsets_and_truncation_state() -> None:
     report = "# Summary\nSupported.\n\n## Global Conclusion\nReview required.\n\n# Follow-up\nPending."
     context = build_revision_context(
-        session={"session_id": 10, "report": report},
+        session={"session_id": 10, "official_report_text": report},
         manual_edits=[],
         lineage=[],
         selected_text=None,
@@ -358,7 +357,7 @@ def test_revision_context_exposes_exact_section_offsets_and_truncation_state() -
 
     truncated_report = "x" * 20001
     truncated_context = build_revision_context(
-        session={"session_id": 11, "report": truncated_report},
+        session={"session_id": 11, "official_report_text": truncated_report},
         manual_edits=[],
         lineage=[],
         selected_text=None,
@@ -375,7 +374,7 @@ def test_revision_context_exposes_exact_section_offsets_and_truncation_state() -
 @pytest.mark.parametrize("report", ["Canonical report.", ""])
 def test_revision_context_always_includes_report_editability(report: str) -> None:
     context = build_revision_context(
-        session={"session_id": 12, "report": report},
+        session={"session_id": 12, "official_report_text": report},
         manual_edits=[],
         lineage=[],
         selected_text=None,
@@ -454,7 +453,7 @@ def test_revision_context_preserves_long_canonical_report() -> None:
     context = build_revision_context(
         session={
             "session_id": 10,
-            "report": report,
+            "official_report_text": report,
             "result_payload": {"report": report},
         },
         manual_edits=[],
@@ -552,7 +551,7 @@ def test_revision_job_persists_steps_and_artifacts(tmp_path: Path) -> None:
     assert recovered["error"] is None
     source_session = serializer.clinical_session_repository.get_session_detail(session_id)
     assert source_session is not None
-    assert source_session["report"] == "Possible DILI from amoxicillin."
+    assert source_session["official_report_text"] == "Possible DILI from amoxicillin."
 
     revision_version_id = int(started["result"]["revision_version_id"])
     artifacts = service.list_revision_artifacts(
@@ -700,8 +699,8 @@ def test_revision_repairs_noop_draft_once_before_accepting_validated_patch(
     )
     assert source_session is not None
     assert revised_session is not None
-    assert source_session["report"] == "Possible DILI from amoxicillin."
-    assert revised_session["report"] == (
+    assert source_session["official_report_text"] == "Possible DILI from amoxicillin."
+    assert revised_session["official_report_text"] == (
         "Clinician review required: Possible DILI from amoxicillin."
     )
 
@@ -750,7 +749,7 @@ def test_revision_persists_deterministic_patch_when_model_text_differs(
         int(result["revised_session_id"])
     )
     assert revised_session is not None
-    assert revised_session["report"] == draft["payload"]["revised_report_text"]
+    assert revised_session["official_report_text"] == draft["payload"]["revised_report_text"]
     assert revised_session["sections"]["drugs"] == "Amoxicillin started 2026-01-01."
 
 
@@ -822,7 +821,7 @@ def test_accepted_revision_reload_and_subsequent_revision_preserve_lineage(
     reloaded_service = build_service(serializer, JobManager())
     reloaded_session = reloaded_service.get_session_detail(accepted_session_id)
     assert reloaded_session is not None
-    assert reloaded_session["report"] == first_replacement
+    assert reloaded_session["official_report_text"] == first_replacement
     reloaded_service.revision_agent_runner = build_runner(
         serializer,
         structured_call=patch_call(first_replacement, second_replacement),
@@ -850,10 +849,10 @@ def test_accepted_revision_reload_and_subsequent_revision_preserve_lineage(
         int(second_result["revised_session_id"])
     )
     assert second_session is not None
-    assert second_session["report"] == second_replacement
+    assert second_session["official_report_text"] == second_replacement
     original_session = reloaded_service.get_session_detail(session_id)
     assert original_session is not None
-    assert original_session["report"] == first_source
+    assert original_session["official_report_text"] == first_source
 
 
 ###############################################################################
@@ -1263,7 +1262,7 @@ def test_revision_timeout_persists_retryable_provider_metadata(
     assert planner_step["error"] == run["error"]
     source = serializer.clinical_session_repository.get_session_detail(session_id)
     assert source is not None
-    assert source["report"] == "Possible DILI from amoxicillin."
+    assert source["official_report_text"] == "Possible DILI from amoxicillin."
 
 
 ###############################################################################
@@ -1344,7 +1343,7 @@ def test_service_cancellation_preserves_source_and_allows_retry_after_worker_exi
 
     source_after_retry = service.get_session_detail(session_id)
     assert source_after_retry is not None
-    assert source_after_retry["report"] == source_before_retry["report"]
+    assert source_after_retry["official_report_text"] == source_before_retry["official_report_text"]
 
 
 ###############################################################################
@@ -1434,7 +1433,7 @@ def test_missing_revision_worker_is_recoverable_and_retry_preserves_source(
     assert retry_status["result"]["pipeline_run_id"] != pipeline_run_id
     source_after_retry = service.get_session_detail(session_id)
     assert source_after_retry is not None
-    assert source_after_retry["report"] == source_before_retry["report"]
+    assert source_after_retry["official_report_text"] == source_before_retry["official_report_text"]
 
 
 ###############################################################################
@@ -1534,7 +1533,7 @@ def test_startup_reconciles_orphaned_revision_after_process_restart(
         session_id
     )
     assert source_after_retry is not None
-    assert source_after_retry["report"] == source_before_retry["report"]
+    assert source_after_retry["official_report_text"] == source_before_retry["official_report_text"]
 
 
 ###############################################################################
@@ -1596,7 +1595,7 @@ def test_revision_tool_failure_fails_closed_without_leaking_detail(
     assert "tool-secret" not in str(task_step["error"])
     source = serializer.clinical_session_repository.get_session_detail(session_id)
     assert source is not None
-    assert source["report"] == "Possible DILI from amoxicillin."
+    assert source["official_report_text"] == "Possible DILI from amoxicillin."
 
 
 ###############################################################################

@@ -163,7 +163,7 @@ def test_manual_edit_rejects_stale_version_and_accepts_current(
 
     detail = service.get_session_detail(session_id)
     assert detail is not None
-    assert detail["report"] == "Newer report"
+    assert detail["official_report_text"] == "Newer report"
     assert len(detail["manual_edit_history"]) == 1
 
 

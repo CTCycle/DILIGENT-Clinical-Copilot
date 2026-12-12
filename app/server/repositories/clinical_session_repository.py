@@ -798,11 +798,7 @@ class ClinicalSessionRepository:
                 )
                 or {}
             )
-            session_text = (
-                repository_values.normalize_string(payload.get("original_session_text"))
-                or session_row.clinical_input
-                or ""
-            )
+            source_clinical_text = session_row.clinical_input or ""
             official_report_text = repository_values.normalize_string(
                 payload.get("report")
             )
@@ -825,10 +821,8 @@ class ClinicalSessionRepository:
                 ),
                 "metadata": metadata,
                 "sections": sections,
-                "session_text": session_text,
-                "source_clinical_text": session_text,
+                "source_clinical_text": source_clinical_text,
                 "result_payload": payload,
-                "report": official_report_text,
                 "official_report_text": official_report_text,
             }
         finally:
@@ -1122,9 +1116,7 @@ class ClinicalSessionRepository:
                 item.get("matched_drug_name")
             )
             rxcui = repository_values.normalize_string(
-                item.get("rxcui")
-                or item.get("accepted_rxnav_rxcui")
-                or item.get("rxnorm_rxcui")
+                item.get("rxnorm_rxcui") or item.get("accepted_rxnav_rxcui")
             )
             nbk_id = repository_values.normalize_string(item.get("nbk_id"))
             resolved_drug_id = repository_values.to_int(item.get("drug_id"))

@@ -67,7 +67,6 @@ export type ClinicalSessionDetail = {
   clinical_model: string | null;
   metadata: Record<string, unknown>;
   sections: Record<string, string>;
-  session_text: string;
   source_clinical_text: string;
   result_payload: Record<string, unknown>;
   official_report_text: string | null;
@@ -87,11 +86,6 @@ export type ClinicalSessionAttachment = {
 };
 
 export type ClinicalSessionUpdateRequest = {
-  session_text?: string | null;
-  report_text?: string | null;
-  edited_fields?: string[];
-  reviewer_note?: string | null;
-  edited_by?: string | null;
   metadata?: Record<string, unknown> | null;
 };
 

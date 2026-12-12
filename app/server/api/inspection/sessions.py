@@ -104,13 +104,7 @@ class InspectionSessionEndpoint(InspectionJobEndpointMixin):
     ) -> SessionDetailResponse:
         request = request or SessionUpdateRequest()
         detail = self.service.update_session(
-            session_id,
-            report_text=request.report_text,
-            edited_fields=request.edited_fields,
-            reviewer_note=request.reviewer_note,
-            edited_by=request.edited_by,
-            expected_version=request.expected_version,
-            metadata=request.metadata,
+            session_id, metadata=request.metadata
         )
         if detail is None:
             raise HTTPException(

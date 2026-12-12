@@ -22,7 +22,6 @@ describe('clinical-session-preview', () => {
     clinical_model: null,
     metadata: {},
     sections: {},
-    session_text: '',
     source_clinical_text: '',
     result_payload: {},
     official_report_text: null,
