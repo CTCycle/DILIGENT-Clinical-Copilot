@@ -22,7 +22,7 @@ from domain.inspection import (
     RxNavCatalogUpdateRequest,
     RxNavCatalogResponse,
 )
-from domain.jobs import JobCancelResponse, JobStartResponse, JobStatusResponse
+from domain.jobs import JobStartResponse
 from services.inspection.service import DataInspectionService
 
 
@@ -119,20 +119,6 @@ class InspectionCatalogEndpoint(InspectionJobEndpointMixin):
         )
 
     # -------------------------------------------------------------------------
-    def get_rxnav_update_job_status(self, job_id: str) -> JobStatusResponse:
-        return self.get_update_job_status(
-            job_id=job_id,
-            job_type=self.service.RXNAV_JOB_TYPE,
-        )
-
-    # -------------------------------------------------------------------------
-    def cancel_rxnav_update_job(self, job_id: str) -> JobCancelResponse:
-        return self.cancel_update_job(
-            job_id=job_id,
-            job_type=self.service.RXNAV_JOB_TYPE,
-        )
-
-    # -------------------------------------------------------------------------
     def list_livertox_catalog(
         self,
         search: str | None = Query(default=None),
@@ -185,20 +171,6 @@ class InspectionCatalogEndpoint(InspectionJobEndpointMixin):
         )
 
     # -------------------------------------------------------------------------
-    def get_livertox_update_job_status(self, job_id: str) -> JobStatusResponse:
-        return self.get_update_job_status(
-            job_id=job_id,
-            job_type=self.service.LIVERTOX_JOB_TYPE,
-        )
-
-    # -------------------------------------------------------------------------
-    def cancel_livertox_update_job(self, job_id: str) -> JobCancelResponse:
-        return self.cancel_update_job(
-            job_id=job_id,
-            job_type=self.service.LIVERTOX_JOB_TYPE,
-        )
-
-    # -------------------------------------------------------------------------
     def start_structured_sources_update_job(
         self,
         request: InspectionStructuredSourcesUpdateRequest | None = Body(default=None),
@@ -208,22 +180,6 @@ class InspectionCatalogEndpoint(InspectionJobEndpointMixin):
             job_type=self.service.STRUCTURED_SOURCES_JOB_TYPE,
             message="Structured source update job started",
             overrides=request.model_dump(exclude_none=True),
-        )
-
-    # -------------------------------------------------------------------------
-    def get_structured_sources_update_job_status(
-        self, job_id: str
-    ) -> JobStatusResponse:
-        return self.get_update_job_status(
-            job_id=job_id,
-            job_type=self.service.STRUCTURED_SOURCES_JOB_TYPE,
-        )
-
-    # -------------------------------------------------------------------------
-    def cancel_structured_sources_update_job(self, job_id: str) -> JobCancelResponse:
-        return self.cancel_update_job(
-            job_id=job_id,
-            job_type=self.service.STRUCTURED_SOURCES_JOB_TYPE,
         )
 
     # -------------------------------------------------------------------------
@@ -320,20 +276,6 @@ class InspectionCatalogEndpoint(InspectionJobEndpointMixin):
             status_code=status.HTTP_202_ACCEPTED,
         )
         self.router.add_api_route(
-            "/rxnav/jobs/{job_id}",
-            self.get_rxnav_update_job_status,
-            methods=["GET"],
-            response_model=JobStatusResponse,
-            status_code=status.HTTP_200_OK,
-        )
-        self.router.add_api_route(
-            "/rxnav/jobs/{job_id}",
-            self.cancel_rxnav_update_job,
-            methods=["DELETE"],
-            response_model=JobCancelResponse,
-            status_code=status.HTTP_200_OK,
-        )
-        self.router.add_api_route(
             "/livertox",
             self.list_livertox_catalog,
             methods=["GET"],
@@ -369,39 +311,11 @@ class InspectionCatalogEndpoint(InspectionJobEndpointMixin):
             status_code=status.HTTP_202_ACCEPTED,
         )
         self.router.add_api_route(
-            "/livertox/jobs/{job_id}",
-            self.get_livertox_update_job_status,
-            methods=["GET"],
-            response_model=JobStatusResponse,
-            status_code=status.HTTP_200_OK,
-        )
-        self.router.add_api_route(
-            "/livertox/jobs/{job_id}",
-            self.cancel_livertox_update_job,
-            methods=["DELETE"],
-            response_model=JobCancelResponse,
-            status_code=status.HTTP_200_OK,
-        )
-        self.router.add_api_route(
             "/structured-sources/jobs",
             self.start_structured_sources_update_job,
             methods=["POST"],
             response_model=JobStartResponse,
             status_code=status.HTTP_202_ACCEPTED,
-        )
-        self.router.add_api_route(
-            "/structured-sources/jobs/{job_id}",
-            self.get_structured_sources_update_job_status,
-            methods=["GET"],
-            response_model=JobStatusResponse,
-            status_code=status.HTTP_200_OK,
-        )
-        self.router.add_api_route(
-            "/structured-sources/jobs/{job_id}",
-            self.cancel_structured_sources_update_job,
-            methods=["DELETE"],
-            response_model=JobCancelResponse,
-            status_code=status.HTTP_200_OK,
         )
         self.router.add_api_route(
             "/reference-catalogs/runtime-observations",

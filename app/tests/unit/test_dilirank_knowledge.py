@@ -486,35 +486,6 @@ def test_dilirank_inspection_routes_use_shared_update_contract() -> None:
                 "poll_interval": 1.0,
             }
 
-        # -------------------------------------------------------------------------
-        @staticmethod
-        def get_job_status(
-            job_id: str,
-            *,
-            expected_type: str,
-        ) -> dict[str, object] | None:
-            assert job_id == "job-1"
-            assert expected_type == "dilirank_update"
-            return {
-                "job_id": "job-1",
-                "job_type": "dilirank_update",
-                "status": "completed",
-                "progress": 100.0,
-                "result": {"summary": {"persisted_records": 1336}},
-                "error": None,
-                "created_at": 1.0,
-                "completed_at": 2.0,
-                "version": 1,
-                "stop_requested": False,
-            }
-
-        # -------------------------------------------------------------------------
-        @staticmethod
-        def cancel_job(job_id: str, *, expected_type: str) -> bool:
-            assert job_id == "job-1"
-            assert expected_type == "dilirank_update"
-            return True
-
     router = APIRouter(prefix="/inspection")
     InspectionDiliRankEndpoint(router=router, service=ServiceStub()).add_routes()  # type: ignore[arg-type]
     app = FastAPI()
@@ -525,8 +496,6 @@ def test_dilirank_inspection_routes_use_shared_update_contract() -> None:
     catalog = client.get("/inspection/dilirank", params={"search": "acetaminophen"})
     detail = client.get("/inspection/dilirank/1")
     started = client.post("/inspection/dilirank/jobs", json={"redownload": True})
-    status_response = client.get("/inspection/dilirank/jobs/job-1")
-    cancelled = client.delete("/inspection/dilirank/jobs/job-1")
 
     assert config.status_code == 200
     assert config.json()["target"] == "dilirank"
@@ -535,8 +504,6 @@ def test_dilirank_inspection_routes_use_shared_update_contract() -> None:
     assert detail.status_code == 200
     assert started.status_code == 202
     assert started.json()["job_type"] == "dilirank_update"
-    assert status_response.status_code == 200
-    assert cancelled.status_code == 200
 
 
 ###############################################################################

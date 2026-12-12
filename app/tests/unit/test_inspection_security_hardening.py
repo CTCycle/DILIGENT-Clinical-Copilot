@@ -489,20 +489,6 @@ def test_rag_document_listing_exposes_unsupported_files_as_not_ingestible(
 
 
 ###############################################################################
-def test_rag_cancel_route_uses_delete_only() -> None:
-    app = FastAPI()
-    app.include_router(data_inspection.router)
-    routes = {
-        (method, getattr(route, "path", ""))
-        for route in data_inspection.router.routes
-        for method in getattr(route, "methods", set()) or set()
-    }
-
-    assert ("DELETE", "/inspection/rag/jobs/{job_id}") in routes
-    assert ("POST", "/inspection/rag/jobs/{job_id}/cancel") not in routes
-
-
-###############################################################################
 def test_reference_catalog_runtime_observation_routes_are_registered() -> None:
     app = FastAPI()
     app.include_router(data_inspection.router)

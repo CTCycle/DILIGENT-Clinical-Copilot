@@ -12,15 +12,12 @@ from common.exceptions import (
     ServiceConflictError,
     ServiceDependencyError,
     ServiceError,
-    ServiceNotFoundError,
     ServiceValidationError,
 )
 from common.utils.logger import logger
 from configurations.startup import get_server_settings
 from domain.jobs import (
-    JobCancelResponse,
     JobStartResponse,
-    JobStatusResponse,
 )
 from domain.models import ModelListResponse
 from repositories.serialization.provider_model_catalog_cache import (
@@ -311,30 +308,6 @@ class OllamaService:
             status=job_status["status"],
             message="Model pull job started",
             poll_interval=get_server_settings().jobs.polling_interval,
-        )
-
-    # -------------------------------------------------------------------------
-    def get_pull_job_status(self, *, job_id: str) -> JobStatusResponse:
-        return JobStatusResponse(**self._require_pull_job(job_id))
-
-    # -------------------------------------------------------------------------
-    def _require_pull_job(self, job_id: str) -> dict[str, Any]:
-        job_status = self.job_manager.get_job_status(job_id)
-        if job_status is None or job_status["job_type"] != self.JOB_TYPE:
-            raise ServiceNotFoundError("Job not found.")
-        return job_status
-
-    # -------------------------------------------------------------------------
-    def cancel_pull_job(self, *, job_id: str) -> JobCancelResponse:
-        self._require_pull_job(job_id)
-        cancelled_snapshot = self.job_manager.cancel_job(job_id)
-        success = cancelled_snapshot is not None
-        if success:
-            logger.info("Model pull stop requested for job %s", job_id)
-        return JobCancelResponse(
-            job_id=job_id,
-            success=success,
-            message="Cancellation requested" if success else "Job cannot be cancelled",
         )
 
     # -------------------------------------------------------------------------

@@ -6,9 +6,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Query, status
 
 from domain.jobs import (
-    JobCancelResponse,
     JobStartResponse,
-    JobStatusResponse,
 )
 from domain.models import ModelListResponse
 from services.llm.ollama import OllamaService
@@ -43,14 +41,6 @@ class OllamaEndpoint:
         return self.service.start_pull_job(name=name, stream=stream)
 
     # -------------------------------------------------------------------------
-    def get_pull_job_status(self, job_id: str) -> JobStatusResponse:
-        return self.service.get_pull_job_status(job_id=job_id)
-
-    # -------------------------------------------------------------------------
-    def cancel_pull_job(self, job_id: str) -> JobCancelResponse:
-        return self.service.cancel_pull_job(job_id=job_id)
-
-    # -------------------------------------------------------------------------
     async def list_available_models(self) -> ModelListResponse:
         return await self.service.list_available_models()
 
@@ -62,20 +52,6 @@ class OllamaEndpoint:
             methods=["POST"],
             response_model=JobStartResponse,
             status_code=status.HTTP_202_ACCEPTED,
-        )
-        self.router.add_api_route(
-            "/jobs/{job_id}",
-            self.get_pull_job_status,
-            methods=["GET"],
-            response_model=JobStatusResponse,
-            status_code=status.HTTP_200_OK,
-        )
-        self.router.add_api_route(
-            "/jobs/{job_id}",
-            self.cancel_pull_job,
-            methods=["DELETE"],
-            response_model=JobCancelResponse,
-            status_code=status.HTTP_200_OK,
         )
         self.router.add_api_route(
             "/list",

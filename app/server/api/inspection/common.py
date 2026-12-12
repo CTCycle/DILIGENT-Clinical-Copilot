@@ -7,9 +7,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from common.utils.logger import logger
 from domain.jobs import (
-    JobCancelResponse,
     JobStartResponse,
-    JobStatusResponse,
 )
 from services.inspection.service import DataInspectionService
 
@@ -87,33 +85,3 @@ class InspectionJobEndpointMixin(InspectionEndpointBase):
                 detail="Update job could not start. Please retry.",
             ) from exc
         return self.build_job_start_response(payload=payload, message=message)
-
-    # -------------------------------------------------------------------------
-    def get_update_job_status(self, *, job_id: str, job_type: str) -> JobStatusResponse:
-        payload = self.service.get_job_status(job_id, expected_type=job_type)
-        if payload is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Job not found.",
-            )
-        return JobStatusResponse(**payload)
-
-    # -------------------------------------------------------------------------
-    def cancel_update_job(self, *, job_id: str, job_type: str) -> JobCancelResponse:
-        success = self.service.cancel_job(job_id, expected_type=job_type)
-        if not success:
-            job = self.service.get_job_status(job_id, expected_type=job_type)
-            if job is not None and job["status"] in ("pending", "running"):
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="The result is being saved and can no longer be cancelled.",
-                )
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Job not found.",
-            )
-        return JobCancelResponse(
-            job_id=job_id,
-            success=True,
-            message="Cancellation requested",
-        )

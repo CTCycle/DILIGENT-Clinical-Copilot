@@ -1,5 +1,5 @@
 # Background Jobs
-Last updated: 2026-12-09
+Last updated: 2026-12-12
 
 ## Scope
 DILIGENT uses a centralized thread-based job manager for long-running operations.
@@ -61,25 +61,25 @@ stateDiagram-v2
   - Poll or cancel: `GET .../status`, `POST .../cancel`
 - `ollama_pull`
   - Start: `POST /api/models/pull/jobs`
-  - Poll or cancel: `GET|DELETE /api/models/jobs/{job_id}`
+  - Poll or cancel: `GET|DELETE /api/jobs/{job_id}`
 - `rxnav_update` (RxNorm Prescribable Content and curated aliases)
   - Start: `POST /api/inspection/rxnav/jobs`
-  - Poll or cancel: `GET|DELETE /api/inspection/rxnav/jobs/{job_id}`
+  - Poll or cancel: `GET|DELETE /api/jobs/{job_id}`
 - `livertox_update`
   - Start: `POST /api/inspection/livertox/jobs`
-  - Poll or cancel: `GET|DELETE /api/inspection/livertox/jobs/{job_id}`
+  - Poll or cancel: `GET|DELETE /api/jobs/{job_id}`
 - `terminology_update` (DrugCentral, ChEMBL, Swissmedic, curated aliases)
   - Start: `POST /api/inspection/terminology/jobs`
-  - Poll or cancel: `GET|DELETE /api/inspection/terminology/jobs/{job_id}`
+  - Poll or cancel: `GET|DELETE /api/jobs/{job_id}`
 - `dilirank_update`
   - Start: `POST /api/inspection/dilirank/jobs`
-  - Poll or cancel: `GET|DELETE /api/inspection/dilirank/jobs/{job_id}`
+  - Poll or cancel: `GET|DELETE /api/jobs/{job_id}`
 - `structured_sources_update`
   - Start: `POST /api/inspection/structured-sources/jobs`
-  - Poll or cancel: `GET|DELETE /api/inspection/structured-sources/jobs/{job_id}`
+  - Poll or cancel: `GET|DELETE /api/jobs/{job_id}`
 - `rag_update`
   - Start: `POST /api/inspection/rag/jobs`
-  - Poll or cancel: `GET|DELETE /api/inspection/rag/jobs/{job_id}`
+  - Poll or cancel: `GET|DELETE /api/jobs/{job_id}`
 - `session_timeline`
   - Start: `POST /api/inspection/sessions/{session_id}/timeline-jobs`
   - Poll or cancel: `GET|DELETE /api/inspection/sessions/{session_id}/timeline-jobs/{job_id}`
@@ -89,7 +89,7 @@ stateDiagram-v2
 
 ## Polling Contract
 1. Start endpoints return `JobStartResponse` with `job_id`, `status`, and `poll_interval`.
-2. Status endpoints return `JobStatusResponse`.
+2. `GET /api/jobs/{job_id}` returns `JobSummary` for any job; the timeline and revision routes return `JobStatusResponse`.
 3. Cancel endpoints return `JobCancelResponse`.
 
 Additional rules:

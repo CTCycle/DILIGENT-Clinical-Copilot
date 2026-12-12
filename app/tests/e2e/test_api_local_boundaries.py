@@ -51,15 +51,11 @@ API_OPERATION_MATRIX: dict[tuple[str, str], str] = {
     ("GET", "/api/inspection/dilirank"): "inspection.catalog-reads",
     ("GET", "/api/inspection/dilirank/{drug_id}"): "inspection.not-found-contracts",
     ("POST", "/api/inspection/dilirank/jobs"): "inspection.job-boundary",
-    ("DELETE", "/api/inspection/dilirank/jobs/{job_id}"): "inspection.job-boundary",
-    ("GET", "/api/inspection/dilirank/jobs/{job_id}"): "inspection.job-boundary",
     ("GET", "/api/inspection/dilirank/update-config"): "inspection.catalog-reads",
     ("GET", "/api/inspection/livertox"): "inspection.catalog-reads",
     ("DELETE", "/api/inspection/livertox/{drug_id}"): "inspection.not-found-contracts",
     ("GET", "/api/inspection/livertox/{drug_id}/excerpt"): "inspection.not-found-contracts",
     ("POST", "/api/inspection/livertox/jobs"): "inspection.job-boundary",
-    ("DELETE", "/api/inspection/livertox/jobs/{job_id}"): "inspection.job-boundary",
-    ("GET", "/api/inspection/livertox/jobs/{job_id}"): "inspection.job-boundary",
     ("GET", "/api/inspection/livertox/update-config"): "inspection.catalog-reads",
     ("GET", "/api/inspection/terminology/summary"): "terminology.reads-and-validation",
     ("GET", "/api/inspection/terminology/runs"): "terminology.reads-and-validation",
@@ -69,13 +65,9 @@ API_OPERATION_MATRIX: dict[tuple[str, str], str] = {
     ("POST", "/api/inspection/terminology/aliases/confirm"): "terminology.reads-and-validation",
     ("POST", "/api/inspection/terminology/aliases/reject"): "terminology.reads-and-validation",
     ("POST", "/api/inspection/terminology/jobs"): "external-boundary.start-status-cancel",
-    ("DELETE", "/api/inspection/terminology/jobs/{job_id}"): "external-boundary.start-status-cancel",
-    ("GET", "/api/inspection/terminology/jobs/{job_id}"): "external-boundary.start-status-cancel",
     ("GET", "/api/inspection/rag/browse"): "rag.filesystem-boundaries",
     ("GET", "/api/inspection/rag/documents"): "rag.inspection-and-dedup",
     ("POST", "/api/inspection/rag/jobs"): "rag.job-boundary",
-    ("DELETE", "/api/inspection/rag/jobs/{job_id}"): "rag.job-boundary",
-    ("GET", "/api/inspection/rag/jobs/{job_id}"): "rag.job-boundary",
     ("GET", "/api/inspection/rag/update-config"): "rag.inspection-and-dedup",
     ("GET", "/api/inspection/rag/vector-store"): "rag.inspection-and-dedup",
     ("GET", "/api/inspection/reference-catalogs/runtime-observations"): "inspection.runtime-observations",
@@ -87,8 +79,6 @@ API_OPERATION_MATRIX: dict[tuple[str, str], str] = {
     ("PUT", "/api/inspection/rxnav/{drug_id}"): "inspection.catalog-mutation",
     ("GET", "/api/inspection/rxnav/{drug_id}/aliases"): "inspection.not-found-contracts",
     ("POST", "/api/inspection/rxnav/jobs"): "inspection.job-boundary",
-    ("DELETE", "/api/inspection/rxnav/jobs/{job_id}"): "inspection.job-boundary",
-    ("GET", "/api/inspection/rxnav/jobs/{job_id}"): "inspection.job-boundary",
     ("GET", "/api/inspection/rxnav/update-config"): "inspection.catalog-reads",
     ("GET", "/api/inspection/sessions"): "session.timeline-revision-slice",
     ("DELETE", "/api/inspection/sessions/{session_id}"): "session.not-found-contracts",
@@ -119,16 +109,12 @@ API_OPERATION_MATRIX: dict[tuple[str, str], str] = {
     ("POST", "/api/inspection/sessions/revision/pipeline-runs/{pipeline_run_id}/retry"): "revision.error-and-persistence-boundaries",
     ("GET", "/api/inspection/sessions/revision/pipeline-runs/{pipeline_run_id}/steps"): "revision.error-and-persistence-boundaries",
     ("POST", "/api/inspection/structured-sources/jobs"): "external-boundary.start-status-cancel",
-    ("DELETE", "/api/inspection/structured-sources/jobs/{job_id}"): "external-boundary.start-status-cancel",
-    ("GET", "/api/inspection/structured-sources/jobs/{job_id}"): "external-boundary.start-status-cancel",
     ("GET", "/api/model-config"): "model-config.persistence-and-errors",
     ("PUT", "/api/model-config"): "model-config.persistence-and-errors",
     ("POST", "/api/model-config/catalogs/{provider}/load"): "external-boundary.start-status-cancel",
     ("POST", "/api/model-config/catalogs/{provider}/refresh"): "external-boundary.start-status-cancel",
     ("POST", "/api/model-config/connectivity-check"): "model-config.validation-errors",
     ("GET", "/api/model-config/embedding-status"): "model-config.success",
-    ("DELETE", "/api/models/jobs/{job_id}"): "models.pull-lifecycle",
-    ("GET", "/api/models/jobs/{job_id}"): "models.pull-lifecycle",
     ("GET", "/api/models/list"): "models.pull-lifecycle",
     ("POST", "/api/models/pull/jobs"): "models.pull-lifecycle",
     ("GET", "/api/settings"): "settings.persistence-and-reset",
@@ -278,10 +264,10 @@ def test_route_family_validation_and_missing_job_contracts(
     )
     assert rag_start.status == 202, rag_start.text()
     rag_job_id = rag_start.json()["job_id"]
-    rag_status = api_context.get(f"/api/inspection/rag/jobs/{rag_job_id}")
+    rag_status = api_context.get(f"/api/jobs/{rag_job_id}")
     assert rag_status.status == 200, rag_status.text()
-    rag_cancel = api_context.delete(f"/api/inspection/rag/jobs/{rag_job_id}")
-    assert rag_cancel.status in {200, 404}, rag_cancel.text()
+    rag_cancel = api_context.delete(f"/api/jobs/{rag_job_id}")
+    assert rag_cancel.status in {200, 404, 409}, rag_cancel.text()
 
     invalid_requests = (
         api_context.post("/api/inspection/rxnav/jobs", data={"rxnav_request_timeout": 0}),
@@ -314,20 +300,7 @@ def test_route_family_validation_and_missing_job_contracts(
         assert response.status in {400, 409, 422}, response.text()
 
     missing_job_requests = (
-        ("/api/models/jobs/missing", "get"),
-        ("/api/models/jobs/missing", "delete"),
-        ("/api/inspection/rxnav/jobs/missing", "get"),
-        ("/api/inspection/rxnav/jobs/missing", "delete"),
-        ("/api/inspection/livertox/jobs/missing", "get"),
-        ("/api/inspection/livertox/jobs/missing", "delete"),
-        ("/api/inspection/dilirank/jobs/missing", "get"),
-        ("/api/inspection/dilirank/jobs/missing", "delete"),
-        ("/api/inspection/rag/jobs/missing", "get"),
-        ("/api/inspection/rag/jobs/missing", "delete"),
-        ("/api/inspection/structured-sources/jobs/missing", "get"),
-        ("/api/inspection/structured-sources/jobs/missing", "delete"),
-        ("/api/inspection/terminology/jobs/missing", "get"),
-        ("/api/inspection/terminology/jobs/missing", "delete"),
+        ("/api/jobs/missing", "get"),
         ("/api/jobs/missing", "delete"),
     )
     for path, method in missing_job_requests:

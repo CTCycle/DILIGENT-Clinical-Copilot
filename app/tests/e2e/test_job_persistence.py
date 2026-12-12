@@ -83,7 +83,7 @@ def held_pull(api_context: APIRequestContext) -> Iterator[None]:
     _configure_pull(hold=False)
     for job in _pull_jobs(api_context):
         if job["status"] in {"pending", "running"}:
-            api_context.delete(f"/api/models/jobs/{job['job_id']}")
+            api_context.delete(f"/api/jobs/{job['job_id']}")
     _configure_pull(hold=True)
     yield
     _configure_pull(hold=False)

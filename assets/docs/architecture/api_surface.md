@@ -1,5 +1,5 @@
 # API Surface
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 
 `/api/agents` manages reusable versioned agents that bundle the DILI Assessment, DILI Report Review and Timeline capabilities (see
 Agent Routes below). `/api/model-config` manages only the shared provider
@@ -90,8 +90,6 @@ poll only `/status`; there are no clinical job ids on the frontend.
 ## Model Catalog And Pull Routes
 - `GET /api/models/list`
 - `POST /api/models/pull/jobs`
-- `GET /api/models/jobs/{job_id}`
-- `DELETE /api/models/jobs/{job_id}`
 
 ## Agent Routes
 - `GET /api/agents` (query `include_archived`, `selectable_for=assessment|revision|timeline`; the latter returns only agents that are active, not archived and have that capability enabled). An agent whose stored configuration no longer validates is skipped and logged instead of failing the list. Reference counts come from one grouped query.
@@ -202,8 +200,6 @@ one of `openai`, `gemini`, `deepseek`, `anthropic`, `opencode`, or `brave`.
 - `DELETE /api/inspection/rxnav/{drug_id}`
 - `GET /api/inspection/rxnav/update-config`
 - `POST /api/inspection/rxnav/jobs`
-- `GET /api/inspection/rxnav/jobs/{job_id}`
-- `DELETE /api/inspection/rxnav/jobs/{job_id}`
 - `GET /api/inspection/terminology/summary`
 - `GET /api/inspection/terminology/runs`
 - `GET /api/inspection/terminology/conflicts`
@@ -212,24 +208,16 @@ one of `openai`, `gemini`, `deepseek`, `anthropic`, `opencode`, or `brave`.
 - `POST /api/inspection/terminology/aliases/reject`
 - `GET /api/inspection/terminology/update-config`
 - `POST /api/inspection/terminology/jobs`
-- `GET /api/inspection/terminology/jobs/{job_id}`
-- `DELETE /api/inspection/terminology/jobs/{job_id}`
 - `GET /api/inspection/livertox`
 - `GET /api/inspection/livertox/{drug_id}/excerpt`
 - `DELETE /api/inspection/livertox/{drug_id}`
 - `GET /api/inspection/livertox/update-config`
 - `POST /api/inspection/livertox/jobs`
-- `GET /api/inspection/livertox/jobs/{job_id}`
-- `DELETE /api/inspection/livertox/jobs/{job_id}`
 - `GET /api/inspection/dilirank`
 - `GET /api/inspection/dilirank/{drug_id}`
 - `GET /api/inspection/dilirank/update-config`
 - `POST /api/inspection/dilirank/jobs`
-- `GET /api/inspection/dilirank/jobs/{job_id}`
-- `DELETE /api/inspection/dilirank/jobs/{job_id}`
 - `POST /api/inspection/structured-sources/jobs`
-- `GET /api/inspection/structured-sources/jobs/{job_id}`
-- `DELETE /api/inspection/structured-sources/jobs/{job_id}`
 - `GET /api/inspection/reference-catalogs/runtime-observations`
 - `GET /api/inspection/reference-catalogs/runtime-observations/{category}`
 - `PUT /api/inspection/reference-catalogs/runtime-observations/{category}`
@@ -239,8 +227,6 @@ one of `openai`, `gemini`, `deepseek`, `anthropic`, `opencode`, or `brave`.
 - `GET /api/inspection/rag/vector-store`
 - `GET /api/inspection/rag/browse`
 - `POST /api/inspection/rag/jobs`
-- `GET /api/inspection/rag/jobs/{job_id}`
-- `DELETE /api/inspection/rag/jobs/{job_id}`
 
 ## Notes
 - DILIrank inspection is read-only at record level. `GET /api/inspection/dilirank` exposes the complete persisted FDA snapshot, including rows that are intentionally unlinked to the local canonical drug catalog. The update routes use the same centralized inspection job manager as RxNav, LiverTox, terminology, the combined structured-source workflow, and RAG. `redownload=true` forces a fresh FDA workbook; otherwise conditional HTTP metadata is used when a validated cache exists.

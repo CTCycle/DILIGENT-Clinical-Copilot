@@ -12,7 +12,7 @@ from domain.inspection import (
     InspectionTerminologyOverrideRequest,
     InspectionUpdateConfigResponse,
 )
-from domain.jobs import JobCancelResponse, JobStartResponse, JobStatusResponse
+from domain.jobs import JobStartResponse
 from domain.terminology import (
     TerminologyAliasDecisionRequest,
     TerminologyAliasDecisionResponse,
@@ -111,14 +111,6 @@ class InspectionTerminologyEndpoint(InspectionJobEndpointMixin):
         )
 
     # -------------------------------------------------------------------------
-    def get_terminology_update_job_status(self, job_id: str) -> JobStatusResponse:
-        return self.get_update_job_status(job_id=job_id, job_type=self.service.TERMINOLOGY_JOB_TYPE)
-
-    # -------------------------------------------------------------------------
-    def cancel_terminology_update_job(self, job_id: str) -> JobCancelResponse:
-        return self.cancel_update_job(job_id=job_id, job_type=self.service.TERMINOLOGY_JOB_TYPE)
-
-    # -------------------------------------------------------------------------
     def add_routes(self) -> None:
         routes = [
             ("/terminology/summary", self.get_summary, "GET", TerminologySummaryResponse, status.HTTP_200_OK),
@@ -147,20 +139,6 @@ class InspectionTerminologyEndpoint(InspectionJobEndpointMixin):
                 status.HTTP_200_OK,
             ),
             ("/terminology/jobs", self.start_terminology_update_job, "POST", JobStartResponse, status.HTTP_202_ACCEPTED),
-            (
-                "/terminology/jobs/{job_id}",
-                self.get_terminology_update_job_status,
-                "GET",
-                JobStatusResponse,
-                status.HTTP_200_OK,
-            ),
-            (
-                "/terminology/jobs/{job_id}",
-                self.cancel_terminology_update_job,
-                "DELETE",
-                JobCancelResponse,
-                status.HTTP_200_OK,
-            ),
         ]
         for path, handler, method, response_model, status_code in routes:
             self.router.add_api_route(

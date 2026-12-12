@@ -16,7 +16,7 @@ from playwright.sync_api import APIRequestContext
 ###############################################################################
 def wait_for_pull_job(api_context: APIRequestContext, job_id: str) -> dict:
     for _ in range(120):
-        status_response = api_context.get(f"/api/models/jobs/{job_id}")
+        status_response = api_context.get(f"/api/jobs/{job_id}")
         assert status_response.status == 200
         payload = status_response.json()
         if payload.get("status") in {"completed", "failed", "cancelled"}:

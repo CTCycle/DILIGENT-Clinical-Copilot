@@ -12,7 +12,7 @@ from domain.dilirank import (
     DiliRankUpdateConfigResponse,
     DiliRankUpdateRequest,
 )
-from domain.jobs import JobCancelResponse, JobStartResponse, JobStatusResponse
+from domain.jobs import JobStartResponse
 from services.inspection.service import DataInspectionService
 
 
@@ -72,20 +72,6 @@ class InspectionDiliRankEndpoint(InspectionJobEndpointMixin):
         )
 
     # -------------------------------------------------------------------------
-    def get_dilirank_update_job_status(self, job_id: str) -> JobStatusResponse:
-        return self.get_update_job_status(
-            job_id=job_id,
-            job_type=self.service.DILIRANK_JOB_TYPE,
-        )
-
-    # -------------------------------------------------------------------------
-    def cancel_dilirank_update_job(self, job_id: str) -> JobCancelResponse:
-        return self.cancel_update_job(
-            job_id=job_id,
-            job_type=self.service.DILIRANK_JOB_TYPE,
-        )
-
-    # -------------------------------------------------------------------------
     def add_routes(self) -> None:
         self.router.add_api_route(
             "/dilirank",
@@ -113,19 +99,5 @@ class InspectionDiliRankEndpoint(InspectionJobEndpointMixin):
             self.get_drug_records,
             methods=["GET"],
             response_model=DiliRankDrugResponse,
-            status_code=status.HTTP_200_OK,
-        )
-        self.router.add_api_route(
-            "/dilirank/jobs/{job_id}",
-            self.get_dilirank_update_job_status,
-            methods=["GET"],
-            response_model=JobStatusResponse,
-            status_code=status.HTTP_200_OK,
-        )
-        self.router.add_api_route(
-            "/dilirank/jobs/{job_id}",
-            self.cancel_dilirank_update_job,
-            methods=["DELETE"],
-            response_model=JobCancelResponse,
             status_code=status.HTTP_200_OK,
         )

@@ -14,7 +14,7 @@ from domain.inspection import (
     LanceVectorStoreSummaryResponse,
     RagDocumentListResponse,
 )
-from domain.jobs import JobCancelResponse, JobStartResponse, JobStatusResponse
+from domain.jobs import JobStartResponse
 from services.inspection.service import DataInspectionService
 
 
@@ -95,20 +95,6 @@ class InspectionRagEndpoint(InspectionJobEndpointMixin):
         )
 
     # -------------------------------------------------------------------------
-    def get_rag_update_job_status(self, job_id: str) -> JobStatusResponse:
-        return self.get_update_job_status(
-            job_id=job_id,
-            job_type=self.service.RAG_JOB_TYPE,
-        )
-
-    # -------------------------------------------------------------------------
-    def cancel_rag_update_job(self, job_id: str) -> JobCancelResponse:
-        return self.cancel_update_job(
-            job_id=job_id,
-            job_type=self.service.RAG_JOB_TYPE,
-        )
-
-    # -------------------------------------------------------------------------
     def add_routes(self) -> None:
         self.router.add_api_route(
             "/rag/update-config",
@@ -144,18 +130,4 @@ class InspectionRagEndpoint(InspectionJobEndpointMixin):
             methods=["POST"],
             response_model=JobStartResponse,
             status_code=status.HTTP_202_ACCEPTED,
-        )
-        self.router.add_api_route(
-            "/rag/jobs/{job_id}",
-            self.get_rag_update_job_status,
-            methods=["GET"],
-            response_model=JobStatusResponse,
-            status_code=status.HTTP_200_OK,
-        )
-        self.router.add_api_route(
-            "/rag/jobs/{job_id}",
-            self.cancel_rag_update_job,
-            methods=["DELETE"],
-            response_model=JobCancelResponse,
-            status_code=status.HTTP_200_OK,
         )
