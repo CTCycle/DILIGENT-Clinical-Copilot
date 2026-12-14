@@ -38,10 +38,6 @@ def get_text_normalization_snapshot() -> TextNormalizationSnapshot:
             formulation_stopwords=formulation_stopwords,
             manufacturer_tokens=manufacturer_tokens,
             manufacturer_suffixes=tuple(sorted(manufacturer_tokens)),
-            rxnav_salt_stopwords=frozenset(),
-            rxnav_form_stopwords=frozenset(),
-            rxnav_unit_stopwords=frozenset(),
-            rxnav_name_stopwords=frozenset(),
             trailing_temporal_tokens=frozenset(
                 set(snapshot.values("clinical_extraction", "drug_continuation_markers"))
                 | set(snapshot.values("clinical_extraction", "drug_frequency_terms"))
@@ -53,11 +49,6 @@ def get_text_normalization_snapshot() -> TextNormalizationSnapshot:
             drug_non_mentions=frozenset(
                 snapshot.values("text_normalization", "drug_non_mentions")
             ),
-            drug_duration_words=frozenset(),
-            drug_weekday_words=frozenset(),
-            lab_marker_aliases={},
-            knowledge_source_references={},
-            section_title_aliases={},
         )
     except Exception:
         logger.warning(

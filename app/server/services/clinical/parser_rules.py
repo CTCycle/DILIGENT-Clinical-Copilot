@@ -580,8 +580,6 @@ class DrugRulesMixin(ParserHost):
         non_drug_exact = set(self.NON_DRUG_EXACT_NAMES) | set(
             snapshot.drug_non_mentions
         )
-        weekday_tokens = set(self.WEEKDAY_TOKENS) | set(snapshot.drug_weekday_words)
-        duration_words = set(snapshot.drug_duration_words)
         if not normalized:
             return True
         if normalized in self.FUNCTION_WORD_NAMES:
@@ -600,11 +598,9 @@ class DrugRulesMixin(ParserHost):
         if any(fragment in normalized for fragment in self.NON_DRUG_CONTAINS):
             return True
         tokens = normalized.split()
-        if tokens and all(
-            token.isdigit() or token in duration_words for token in tokens
-        ):
+        if tokens and all(token.isdigit() for token in tokens):
             return True
-        if tokens and all(token in weekday_tokens for token in tokens):
+        if tokens and all(token in self.WEEKDAY_TOKENS for token in tokens):
             return True
         if tokens and all(token in self._non_drug_tokens for token in tokens):
             return True

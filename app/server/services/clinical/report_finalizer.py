@@ -21,7 +21,6 @@ from services.clinical.report_language import (
 )
 from services.clinical.report_language import report_heading
 from services.clinical.livertox_likelihood import normalize_livertox_likelihood
-from services.text.vocabulary import get_text_normalization_snapshot
 from services.clinical.hepatox_constants import (
     BIBLIOGRAPHY_LINE_RE,
     DRIFT_SECTION_LINE_RE,
@@ -536,11 +535,7 @@ class ReportFinalizer:
             entry is None or entry.evidence_status.get("livertox") != "not_selected"
         )
         if livertox_consulted:
-            sources.append(
-                get_text_normalization_snapshot().knowledge_source_references.get(
-                    "livertox", "LiverTox"
-                )
-            )
+            sources.append("LiverTox")
         has_dilirank = entry is not None and cls.has_dilirank_provenance(entry)
         if not livertox_consulted and not has_dilirank and not (
             entry is not None and entry.rag_references

@@ -34,7 +34,6 @@ from services.catalogs.runtime import get_reference_catalog_snapshot
 from services.clinical.lab_normalization import get_marker_aliases
 from services.clinical import labs_extraction
 from services.clinical.parser_host import ParserHost
-from services.text.vocabulary import get_text_normalization_snapshot
 
 
 ###############################################################################
@@ -91,12 +90,6 @@ HEPATIC_PATTERN_RE = re.compile(
     r"\b(?:hepatic\s+pattern|injury\s+pattern|pattern)\s*[:=]?\s*(hepatocellular|cholestatic|mixed|indeterminate)\b",
     re.IGNORECASE,
 )
-
-
-###############################################################################
-def normalize_lab_marker(marker_name: str, aliases: dict[str, str]) -> str:
-    normalized = (marker_name or "").strip().casefold()
-    return aliases.get(normalized, marker_name)
 
 
 ###############################################################################
@@ -453,9 +446,6 @@ class ClinicalLabExtractor(ParserHost):
         text = (raw or "").strip().lower()
         if not text:
             return "UNKNOWN"
-        text = normalize_lab_marker(
-            text, get_text_normalization_snapshot().lab_marker_aliases
-        ).lower()
         for canonical, aliases in get_marker_aliases().items():
             if text == canonical.lower():
                 return canonical

@@ -14,18 +14,9 @@ class TextNormalizationSnapshot:
     formulation_stopwords: frozenset[str]
     manufacturer_tokens: frozenset[str]
     manufacturer_suffixes: tuple[str, ...]
-    rxnav_salt_stopwords: frozenset[str]
-    rxnav_form_stopwords: frozenset[str]
-    rxnav_unit_stopwords: frozenset[str]
-    rxnav_name_stopwords: frozenset[str]
     trailing_temporal_tokens: frozenset[str]
     noisy_phrases: frozenset[str]
     drug_non_mentions: frozenset[str]
-    drug_duration_words: frozenset[str]
-    drug_weekday_words: frozenset[str]
-    lab_marker_aliases: dict[str, str]
-    knowledge_source_references: dict[str, str]
-    section_title_aliases: dict[str, frozenset[str]]
 
 
 ###############################################################################
@@ -36,16 +27,7 @@ def empty_text_normalization_snapshot() -> TextNormalizationSnapshot:
         formulation_stopwords=frozenset(),
         manufacturer_tokens=frozenset(),
         manufacturer_suffixes=(),
-        rxnav_salt_stopwords=frozenset(),
-        rxnav_form_stopwords=frozenset(),
-        rxnav_unit_stopwords=frozenset(),
-        rxnav_name_stopwords=frozenset(),
         trailing_temporal_tokens=frozenset(),
         noisy_phrases=frozenset(),
         drug_non_mentions=frozenset(),
-        drug_duration_words=frozenset(),
-        drug_weekday_words=frozenset(),
-        lab_marker_aliases={},
-        knowledge_source_references={},
-        section_title_aliases={},
     )
