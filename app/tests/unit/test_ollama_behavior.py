@@ -31,7 +31,6 @@ def test_ollama_gpt_oss_preserves_level_reasoning_and_omits_temperature(
         object(),
         model="gpt-oss:20b",
         purpose=GenerationPurpose.CLINICAL_SYNTHESIS,
-        temperature=0.7,
         think="high",
         options={"temperature": 0.7},
     )
@@ -312,7 +311,6 @@ def test_missing_pinned_model_fails_without_trying_other_models() -> None:
                 active_model="qwen3.5:9b",
                 messages=[],
                 use_json_mode=True,
-                temperature=0.0,
                 purpose=GenerationPurpose.STRUCTURED_EXTRACTION,
             )
         )

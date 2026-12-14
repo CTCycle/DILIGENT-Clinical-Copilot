@@ -39,33 +39,6 @@ MASTER_LIST_MEMBER_PATTERN = re.compile(r"^masterlist.*\.xlsx$", re.IGNORECASE)
 
 
 ###############################################################################
-async def download_file(
-    client: httpx.AsyncClient,
-    url: str,
-    destination: str,
-    total_size: int,
-    label: str,
-    *,
-    contact_email: str,
-    chunk_size: int,
-    progress_callback: Callable[[float, str], None] | None = None,
-    progress_start: float = 0.0,
-    progress_span: float = 0.0,
-) -> None:
-    await livertox_common.download_file(
-        client,
-        url,
-        destination,
-        total_size,
-        label,
-        chunk_size=chunk_size,
-        progress_callback=progress_callback,
-        progress_start=progress_start,
-        progress_span=progress_span,
-    )
-
-
-###############################################################################
 async def download_bulk_data(
     self,
     dest_path: str,
@@ -216,7 +189,6 @@ async def resolve_master_list_url(
     try:
         return await resolve_books_oai_master_list_url(
             client,
-            contact_email=contact_email,
             accession=LIVERTOX_MASTER_LIST_ACCESSION,
         )
     except NCBIClientError:
@@ -230,7 +202,6 @@ async def resolve_master_list_url(
 async def resolve_litarch_archive(
     client: httpx.AsyncClient,
     *,
-    contact_email: str,
     accession: str = LIVERTOX_BOOK_ACCESSION,
 ) -> str:
     try:
@@ -328,17 +299,13 @@ async def _download_archive(
     progress_callback: Callable[[float, str], None] | None,
 ) -> dict[str, Any]:
     archive_url = self.resolved_archive_url
-    contact_email = _contact_email(self)
     if archive_url is None:
         archive_url = await resolve_litarch_archive(
             client,
-            contact_email=contact_email,
             accession=LIVERTOX_BOOK_ACCESSION,
         )
         self.resolved_archive_url = archive_url
-    remote_metadata = await _fetch_remote_metadata(
-        client, archive_url, contact_email=contact_email
-    )
+    remote_metadata = await _fetch_remote_metadata(client, archive_url)
     destination_dir = Path(dest_path).resolve()
     destination_dir.mkdir(parents=True, exist_ok=True)
     file_path = destination_dir / self.file_name
@@ -361,13 +328,12 @@ async def _download_archive(
     partial_path = _partial_path(file_path)
     try:
         await asyncio.sleep(self.delay)
-        await download_file(
+        await livertox_common.download_file(
             client,
             archive_url,
             str(partial_path),
             int(remote_metadata.get("size", 0)),
             file_path.name,
-            contact_email=contact_email,
             chunk_size=self.chunk_size,
             progress_callback=progress_callback,
             progress_start=20.0,
@@ -398,10 +364,7 @@ async def _download_master_list_url(
     *,
     progress_callback: Callable[[float, str], None] | None,
 ) -> dict[str, Any]:
-    contact_email = _contact_email(self)
-    remote_metadata = await _fetch_remote_metadata(
-        client, master_url, contact_email=contact_email
-    )
+    remote_metadata = await _fetch_remote_metadata(client, master_url)
     destination = Path(self.master_list_path)
     stored_metadata = livertox_common.load_json(self.master_list_metadata_path)
     if self.redownload:
@@ -422,13 +385,12 @@ async def _download_master_list_url(
     partial_path = _partial_path(destination)
     try:
         await asyncio.sleep(self.delay)
-        await download_file(
+        await livertox_common.download_file(
             client,
             master_url,
             str(partial_path),
             int(remote_metadata.get("size", 0)),
             destination.name,
-            contact_email=contact_email,
             chunk_size=self.chunk_size,
             progress_callback=progress_callback,
             progress_start=5.0,
@@ -461,8 +423,6 @@ async def _download_master_list_url(
 async def _fetch_remote_metadata(
     client: httpx.AsyncClient,
     url: str,
-    *,
-    contact_email: str,
 ) -> dict[str, Any]:
     try:
         response = await client.head(url)

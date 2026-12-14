@@ -188,9 +188,7 @@ def test_esummary_rejects_missing_or_conflicting_rid() -> None:
 async def _resolve_oai_master_list(handler: Any) -> str | None:
     return await _call_mocked(
         handler,
-        lambda client: resolve_books_oai_master_list_url(
-            client, contact_email=NCBI_TEST_EMAIL
-        ),
+        lambda client: resolve_books_oai_master_list_url(client),
     )
 
 
@@ -359,7 +357,7 @@ async def _resolve_litarch(handler: Any) -> str:
     return await _call_mocked(
         handler,
         lambda client: livertox_download.resolve_litarch_archive(
-            client, contact_email=NCBI_TEST_EMAIL
+            client
         ),
     )
 

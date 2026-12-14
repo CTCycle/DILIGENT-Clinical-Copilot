@@ -479,7 +479,6 @@ class RevisionAgentRunner:
         job_id: str,
         pipeline_run_id: str,
         revision_version_id: int,
-        source_version_id: int | None,
         session: dict[str, Any],
         request: SessionRevisionRequest,
         model_configuration: dict[str, Any],

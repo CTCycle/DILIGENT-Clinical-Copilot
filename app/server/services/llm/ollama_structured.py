@@ -30,7 +30,6 @@ async def llm_structured_call(
     system_prompt: str,
     user_prompt: str,
     schema: type[T],
-    temperature: float = 0.0,
     use_json_mode: bool = True,
     purpose: GenerationPurpose = GenerationPurpose.STRUCTURED_EXTRACTION,
     timeline_complexity: str = "moderate",
@@ -62,7 +61,6 @@ async def llm_structured_call(
         active_model=active_model,
         messages=messages,
         use_json_mode=use_json_mode,
-        temperature=temperature,
         purpose=purpose,
         timeline_complexity=timeline_complexity,
     )
@@ -109,7 +107,6 @@ async def _chat_structured_model(
     active_model: str,
     messages: list[dict[str, str]],
     use_json_mode: bool,
-    temperature: float,
     purpose: GenerationPurpose,
     timeline_complexity: str = "moderate",
 ) -> dict[str, Any] | str:
@@ -118,8 +115,7 @@ async def _chat_structured_model(
             model=active_model,
             messages=messages,
             format="json" if use_json_mode else None,
-            temperature=temperature,
-            purpose=purpose,
+                purpose=purpose,
             timeline_complexity=timeline_complexity,
         )
     except OllamaError as err:
@@ -221,7 +217,6 @@ async def parse_with_repairs(
                     model=active_model,
                     messages=repair_messages,
                     format="json" if use_json_mode else None,
-                    temperature=0.0,
                     purpose=GenerationPurpose.JSON_REPAIR,
                 )
                 text = self._coerce_llm_text(raw)

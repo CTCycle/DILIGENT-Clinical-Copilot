@@ -189,7 +189,7 @@ class EmbeddingRuntime:
                         f"ONNX model declares unsupported mandatory inputs: {unknown}"
                     )
                 outputs = session.run(None, inputs)
-                hidden = self._select_hidden(session, outputs, numpy)
+                hidden = self._select_hidden(session, outputs)
                 if (
                     getattr(hidden, "ndim", None) != 3
                     or hidden.shape[-1] != self.config.dimension
@@ -297,7 +297,7 @@ class EmbeddingRuntime:
 
     # -------------------------------------------------------------------------
     @staticmethod
-    def _select_hidden(session: Any, outputs: Sequence[Any], numpy: Any) -> Any:
+    def _select_hidden(session: Any, outputs: Sequence[Any]) -> Any:
         metadata = list(session.get_outputs())
         for index, item in enumerate(metadata):
             if str(getattr(item, "name", "")) == "last_hidden_state":

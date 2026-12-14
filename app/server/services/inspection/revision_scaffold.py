@@ -289,7 +289,6 @@ class InspectionRevisionScaffoldMixin:
                 kwargs={
                     "pipeline_run_id": pipeline_run_id,
                     "revision_version_id": revision_version_id,
-                    "source_version_id": int(source_version["version_id"]),
                     "session": session,
                     "request": revision_request,
                     "model_configuration": model_configuration,

@@ -39,7 +39,6 @@ def build_failed_session_payload(
     issues: list[dict[str, Any]],
     error_message: str,
     elapsed_seconds: float,
-    section_extraction: ClinicalSectionExtractionResult | None = None,
 ) -> dict[str, Any]:
     language_result = ClinicalLanguageDetector.detect(payload)
     input_character_counts = {
@@ -427,7 +426,6 @@ async def _persist_clinical_failure(
     payload: PatientData,
     patient_image_base64: str | None,
     session_id: int,
-    section_extraction: ClinicalSectionExtractionResult | None,
     job_started_at: float,
     commit: Callable[[], None],
 ) -> None:
@@ -438,7 +436,6 @@ async def _persist_clinical_failure(
         issues=issues,
         error_message=error_message,
         elapsed_seconds=(time.perf_counter() - job_started_at),
-        section_extraction=section_extraction,
     )
     failed["lifecycle_error"] = error
     await asyncio.to_thread(
@@ -494,7 +491,6 @@ async def execute_clinical_job(
         payload=payload,
         patient_image_base64=patient_image_base64,
         session_id=session_id,
-        section_extraction=section_extraction,
         job_started_at=job_started_at,
         commit=commit,
     )

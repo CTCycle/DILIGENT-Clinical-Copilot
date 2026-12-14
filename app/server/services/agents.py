@@ -53,7 +53,7 @@ from services.security.access_keys import AccessKeyService
 
 ###############################################################################
 def _model_refs(
-    capability: Capability, config: CapabilityConfig
+    config: CapabilityConfig,
 ) -> list[tuple[str, AgentModelRef]]:
     """Model references of one capability slice, keyed by editor field path."""
 
@@ -284,7 +284,7 @@ class AgentService:
 
         issues = self._model_issues(capability, config)
         checked_scopes: set[str] = set()
-        for field, ref in _model_refs(capability, config):
+        for field, ref in _model_refs(config):
             if ref.provider == "ollama":
                 continue
             try:
@@ -320,7 +320,7 @@ class AgentService:
     ) -> list[AgentValidationIssue]:
         issues: list[AgentValidationIssue] = []
         local_models: set[str] | None = None
-        for field, ref in _model_refs(capability, config):
+        for field, ref in _model_refs(config):
             if ref.provider == "ollama":
                 if local_models is None:
                     local_models = self.model_config_service.known_local_model_names()
