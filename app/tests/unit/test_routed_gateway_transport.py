@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import asyncio
+from functools import partial
+from unittest.mock import AsyncMock
 
 import pytest
 from domain.llm.providers import CloudModelDescriptor
@@ -23,7 +25,39 @@ def _transport(models_path: str = "/zen/go/v1/models") -> RoutedGatewayTransport
 
 
 ###############################################################################
-###############################################################################
+class FakeChatTransport:
+
+    # -------------------------------------------------------------------------
+    def __init__(
+        self,
+        *,
+        captured: dict[str, object],
+        content: str,
+        api_key: str,
+        base_url: str,
+        timeout: float,
+        default_headers: dict[str, str],
+        max_retries: int = 0,
+    ) -> None:
+        self.captured = captured
+        self.content = content
+        captured.update(
+            api_key=api_key,
+            base_url=base_url,
+            timeout=timeout,
+            default_headers=default_headers,
+        )
+
+    # -------------------------------------------------------------------------
+    async def chat(self, request: ChatRequest) -> ChatResult:
+        self.captured["request"] = request
+        return ChatResult(content=self.content)
+
+    # -------------------------------------------------------------------------
+    async def close(self) -> None:
+        return None
+
+
 ###############################################################################
 def test_other_routed_gateways_still_require_model_endpoint_metadata() -> None:
     endpoint = _transport("/zen/v1/models")._resolve_transport_endpoint(
@@ -42,43 +76,14 @@ def test_opencode_go_chat_bypasses_catalog_failure_and_uses_direct_chat_route(
     transport = _transport()
     captured: dict[str, object] = {}
 
-
-    ###############################################################################
-    class FakeChatTransport:
-
-        # -------------------------------------------------------------------------
-        def __init__(
-            self,
-            *,
-            api_key: str,
-            base_url: str,
-            timeout: float,
-            default_headers: dict[str, str],
-            max_retries: int = 0,
-        ) -> None:
-            captured.update(
-                api_key=api_key,
-                base_url=base_url,
-                timeout=timeout,
-                default_headers=default_headers,
-            )
-
-        # -------------------------------------------------------------------------
-        async def chat(self, request: ChatRequest) -> ChatResult:
-            captured["request"] = request
-            return ChatResult(content='{"events":[]}')
-
-        # -------------------------------------------------------------------------
-        async def close(self) -> None:
-            return None
-
-    async def catalog_failure(
-        *, force_refresh: bool = False
-    ) -> list[CloudModelDescriptor]:
-        raise RuntimeError("catalog unavailable")
-
-    monkeypatch.setattr(routed_gateway, "OpenAIChatTransport", FakeChatTransport)
-    monkeypatch.setattr(transport, "list_models", catalog_failure)
+    monkeypatch.setattr(
+        routed_gateway,
+        "OpenAIChatTransport",
+        partial(FakeChatTransport, captured=captured, content='{"events":[]}'),
+    )
+    monkeypatch.setattr(
+        transport, "list_models", AsyncMock(side_effect=RuntimeError("catalog unavailable"))
+    )
 
     with caplog.at_level("INFO"):
         result = asyncio.run(
@@ -116,38 +121,14 @@ def test_opencode_go_missing_catalog_model_uses_direct_route(
     )
     captured: dict[str, object] = {}
 
-
-    ###############################################################################
-    class FakeChatTransport:
-
-        # -------------------------------------------------------------------------
-        def __init__(
-            self,
-            *,
-            api_key: str,
-            base_url: str,
-            timeout: float,
-            default_headers: dict[str, str],
-            max_retries: int = 0,
-        ) -> None:
-            captured["base_url"] = base_url
-
-        # -------------------------------------------------------------------------
-        async def chat(self, request: ChatRequest) -> ChatResult:
-            captured["request"] = request
-            return ChatResult(content="ok")
-
-        # -------------------------------------------------------------------------
-        async def close(self) -> None:
-            return None
-
-    async def catalog_failure(
-        *, force_refresh: bool = False
-    ) -> list[CloudModelDescriptor]:
-        raise AssertionError("OpenCode Go should not require catalog refresh")
-
-    monkeypatch.setattr(routed_gateway, "OpenAIChatTransport", FakeChatTransport)
-    monkeypatch.setattr(transport, "list_models", catalog_failure)
+    monkeypatch.setattr(
+        routed_gateway,
+        "OpenAIChatTransport",
+        partial(FakeChatTransport, captured=captured, content="ok"),
+    )
+    monkeypatch.setattr(
+        transport, "list_models", AsyncMock(side_effect=AssertionError("OpenCode Go should not require catalog refresh"))
+    )
 
     result = asyncio.run(
         transport.chat(
@@ -169,32 +150,11 @@ def test_opencode_go_connectivity_check_uses_direct_route(
     transport = _transport()
     captured: dict[str, object] = {}
 
-
-    ###############################################################################
-    class FakeChatTransport:
-
-        # -------------------------------------------------------------------------
-        def __init__(
-            self,
-            *,
-            api_key: str,
-            base_url: str,
-            timeout: float,
-            default_headers: dict[str, str],
-            max_retries: int = 0,
-        ) -> None:
-            captured["base_url"] = base_url
-
-        # -------------------------------------------------------------------------
-        async def chat(self, request: ChatRequest) -> ChatResult:
-            captured["request"] = request
-            return ChatResult(content="OK")
-
-        # -------------------------------------------------------------------------
-        async def close(self) -> None:
-            return None
-
-    monkeypatch.setattr(routed_gateway, "OpenAIChatTransport", FakeChatTransport)
+    monkeypatch.setattr(
+        routed_gateway,
+        "OpenAIChatTransport",
+        partial(FakeChatTransport, captured=captured, content="OK"),
+    )
 
     result = asyncio.run(transport.check_connectivity("deepseek-v4-flash"))
 
@@ -214,12 +174,9 @@ def test_other_routed_gateways_keep_strict_catalog_requirement(
 ) -> None:
     transport = _transport("/zen/v1/models")
 
-    async def catalog_failure(
-        *, force_refresh: bool = False
-    ) -> list[CloudModelDescriptor]:
-        raise RuntimeError("catalog unavailable")
-
-    monkeypatch.setattr(transport, "list_models", catalog_failure)
+    monkeypatch.setattr(
+        transport, "list_models", AsyncMock(side_effect=RuntimeError("catalog unavailable"))
+    )
 
     with pytest.raises(
         ValueError, match="Provider model metadata is unavailable for unknown"

@@ -4,12 +4,15 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 import services.llm.model_config as model_config_module
-from domain.llm.providers import CloudModelDescriptor, CloudProviderDescriptor
+from domain.llm.providers import CloudModelDescriptor
 from domain.model_configs import (
     ConnectivityCheckRequest,
     ModelConfigSnapshot,
@@ -18,6 +21,9 @@ from domain.model_configs import (
 from domain.settings.configuration import SHARED_RAG_SETTING_KEYS
 from pydantic import ValidationError
 from repositories.schemas.base import Base
+from repositories.serialization.application_configuration import (
+    ApplicationConfigurationSerializer,
+)
 from repositories.serialization.model_configs import (
     ModelConfigSerializer,
 )
@@ -49,6 +55,93 @@ class InMemorySerializer:
         data.update(updates)
         self.snapshot = ModelConfigSnapshot(**data)
         return self.snapshot
+
+
+###############################################################################
+class ReadOnlySerializer(InMemorySerializer):
+
+    # -------------------------------------------------------------------------
+    def save_snapshot(self, **_: Any) -> ModelConfigSnapshot:
+        raise AssertionError("GET model configuration must not persist state")
+
+
+###############################################################################
+class StubCloudClient:
+
+    # -------------------------------------------------------------------------
+    def __init__(
+        self,
+        *,
+        provider: str,
+        calls: list[dict[str, Any]] | None = None,
+        failures: set[str] | None = None,
+        **options: Any,
+    ) -> None:
+        self.provider = provider
+        self.calls = [] if calls is None else calls
+        self.failures = set() if failures is None else failures
+        self.calls.append({"init": {"provider": provider, **options}})
+
+    # -------------------------------------------------------------------------
+    async def __aenter__(self) -> StubCloudClient:
+        return self
+
+    # -------------------------------------------------------------------------
+    async def __aexit__(self, *_: Any) -> None:
+        return None
+
+    # -------------------------------------------------------------------------
+    async def chat(self, **kwargs: Any) -> str:
+        self.calls.append({"chat": kwargs})
+        return "OK"
+
+    # -------------------------------------------------------------------------
+    async def list_model_descriptors(self, **_: Any) -> list[CloudModelDescriptor]:
+        self.calls.append({"list": self.provider})
+        await asyncio.sleep(0)
+        if self.provider in self.failures:
+            raise LLMError("provider catalog unavailable")
+        return [
+            CloudModelDescriptor(
+                id=f"{self.provider}-model", display_name=self.provider
+            )
+        ]
+
+
+###############################################################################
+class StubOllamaClient:
+
+    # -------------------------------------------------------------------------
+    def __init__(
+        self,
+        *,
+        models: list[str] | None = None,
+        error: str | None = None,
+        calls: list[None] | None = None,
+    ) -> None:
+        self.models = [] if models is None else models
+        self.error = error
+        self.calls = [] if calls is None else calls
+
+    # -------------------------------------------------------------------------
+    async def __aenter__(self) -> StubOllamaClient:
+        return self
+
+    # -------------------------------------------------------------------------
+    async def __aexit__(self, *_: Any) -> None:
+        return None
+
+    # -------------------------------------------------------------------------
+    async def list_models(self) -> list[str]:
+        self.calls.append(None)
+        if self.error is not None:
+            raise OllamaError(self.error)
+        return self.models
+
+
+###############################################################################
+def _unconfigured_cloud_client(**_: Any) -> None:
+    raise LLMError("No active OpenAI access key configured")
 
 
 ###############################################################################
@@ -145,9 +238,9 @@ def test_shared_rag_save_does_not_probe_ollama_or_remote_catalogs(
     serializer = InMemorySerializer(_snapshot(rag_settings={"chunk_size": 512}))
     service = ModelConfigService(serializer=serializer)
 
-    async def unexpected_remote_call() -> object:
-        raise AssertionError("saving must not refresh remote availability")
-
+    unexpected_remote_call = AsyncMock(
+        side_effect=AssertionError("saving must not refresh remote availability")
+    )
     monkeypatch.setattr(service, "list_available_ollama_models", unexpected_remote_call)
     monkeypatch.setattr(
         service, "discover_provider_descriptors", unexpected_remote_call
@@ -175,12 +268,6 @@ def test_shared_rag_save_does_not_probe_ollama_or_remote_catalogs(
 def test_application_configuration_concurrent_patches_do_not_drop_updates(
     tmp_path,
 ) -> None:
-    from concurrent.futures import ThreadPoolExecutor
-
-    from repositories.serialization.application_configuration import (
-        ApplicationConfigurationSerializer,
-    )
-
     engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'settings-concurrent.db'}")
     Base.metadata.create_all(engine)
     serializer = ApplicationConfigurationSerializer(engine=engine)
@@ -205,15 +292,11 @@ def test_model_config_state_returns_only_shared_rag_settings(monkeypatch) -> Non
     )
     service = ModelConfigService(serializer=serializer)
 
-    async def fake_list_local_model_cards(**_: Any) -> list[Any]:
-        return []
-
-    async def fake_discover_provider_descriptors() -> list[CloudProviderDescriptor]:
-        return ModelConfigService.build_provider_descriptors()
-
-    monkeypatch.setattr(service, "list_local_model_cards", fake_list_local_model_cards)
+    monkeypatch.setattr(service, "list_local_model_cards", AsyncMock(return_value=[]))
     monkeypatch.setattr(
-        service, "discover_provider_descriptors", fake_discover_provider_descriptors
+        service,
+        "discover_provider_descriptors",
+        AsyncMock(return_value=ModelConfigService.build_provider_descriptors()),
     )
 
     response = asyncio.run(service.get_state())
@@ -232,26 +315,14 @@ def test_get_state_does_not_write_persisted_configuration(
 ) -> None:
     snapshot = _snapshot()
 
-
-    ###############################################################################
-    class ReadOnlySerializer(InMemorySerializer):
-
-        # -------------------------------------------------------------------------
-        def save_snapshot(self, **_: Any) -> ModelConfigSnapshot:
-            raise AssertionError("GET model configuration must not persist state")
-
     service = _catalog_test_service(tmp_path, snapshot)
     service.serializer = ReadOnlySerializer(snapshot)
 
-    async def fake_list_local_model_cards(**_: Any) -> list[Any]:
-        return []
-
-    async def fake_discover_provider_descriptors() -> list[CloudProviderDescriptor]:
-        return []
-
-    monkeypatch.setattr(service, "list_local_model_cards", fake_list_local_model_cards)
+    monkeypatch.setattr(service, "list_local_model_cards", AsyncMock(return_value=[]))
     monkeypatch.setattr(
-        service, "discover_provider_descriptors", fake_discover_provider_descriptors
+        service,
+        "discover_provider_descriptors",
+        AsyncMock(return_value=[]),
     )
 
     response = asyncio.run(service.get_state())
@@ -283,27 +354,11 @@ def test_malformed_cached_catalog_entry_is_skipped() -> None:
 def test_model_config_catalog_reports_failed_refresh(monkeypatch) -> None:
     serializer = InMemorySerializer(_snapshot())
 
-
-    ###############################################################################
-    class FailingCloudClient:
-
-        # -------------------------------------------------------------------------
-        def __init__(self, **_: Any) -> None:
-            pass
-
-        # -------------------------------------------------------------------------
-        async def __aenter__(self) -> "FailingCloudClient":
-            return self
-
-        # -------------------------------------------------------------------------
-        async def __aexit__(self, *_: Any) -> None:
-            return None
-
-        # -------------------------------------------------------------------------
-        async def list_model_descriptors(self, **_: Any) -> list[CloudModelDescriptor]:
-            raise LLMError("provider catalog unavailable")
-
-    monkeypatch.setattr(model_config_module, "CloudLLMClient", FailingCloudClient)
+    monkeypatch.setattr(
+        model_config_module,
+        "CloudLLMClient",
+        partial(StubCloudClient, failures={"openai"}),
+    )
     service = ModelConfigService(serializer=serializer)
     monkeypatch.setattr(
         model_config_module.model_catalog,
@@ -325,27 +380,13 @@ def test_model_config_catalog_reports_failed_refresh(monkeypatch) -> None:
 def test_cold_local_catalog_loads_ollama_once(monkeypatch) -> None:
     serializer = InMemorySerializer(_snapshot())
     service = ModelConfigService(serializer=serializer)
-    calls = 0
+    calls: list[None] = []
 
-
-    ###############################################################################
-    class FakeOllamaClient:
-
-        # -------------------------------------------------------------------------
-        async def __aenter__(self):
-            return self
-
-        # -------------------------------------------------------------------------
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-        # -------------------------------------------------------------------------
-        async def list_models(self):
-            nonlocal calls
-            calls += 1
-            return ["qwen3.5:2b"]
-
-    monkeypatch.setattr(model_config_module, "OllamaClient", FakeOllamaClient)
+    monkeypatch.setattr(
+        model_config_module,
+        "OllamaClient",
+        partial(StubOllamaClient, models=["qwen3.5:2b"], calls=calls),
+    )
     monkeypatch.setattr(
         model_config_module.model_catalog,
         "catalog_configuration_fingerprint",
@@ -356,7 +397,7 @@ def test_cold_local_catalog_loads_ollama_once(monkeypatch) -> None:
 
     assert first.outcome == "refreshed"
     assert second.outcome == "cached"
-    assert calls == 1
+    assert len(calls) == 1
 
 
 ###############################################################################
@@ -366,13 +407,10 @@ def test_model_config_service_prioritizes_recommended_installed_local_models(
     serializer = InMemorySerializer(_snapshot())
     service = ModelConfigService(serializer=serializer)
 
-    async def fake_list_available_ollama_models() -> set[str]:
-        return {"qwen3.5:2b", "qwen3.5:9b", "gpt-oss:20b"}
-
     monkeypatch.setattr(
         service,
         "list_available_ollama_models",
-        fake_list_available_ollama_models,
+        AsyncMock(return_value={"qwen3.5:2b", "qwen3.5:9b", "gpt-oss:20b"}),
     )
 
     response = asyncio.run(service.get_state())
@@ -387,25 +425,14 @@ def test_failed_ollama_catalog_load_is_persisted_without_retry(monkeypatch) -> N
     serializer = InMemorySerializer(_snapshot())
     service = ModelConfigService(serializer=serializer)
 
-
-    ###############################################################################
-    class FailingOllamaClient:
-
-        # -------------------------------------------------------------------------
-        async def __aenter__(self):
-            return self
-
-        # -------------------------------------------------------------------------
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-        # -------------------------------------------------------------------------
-        async def list_models(self):
-            raise OllamaError(
-                "Failed to list Ollama models: All connection attempts failed"
-            )
-
-    monkeypatch.setattr(model_config_module, "OllamaClient", FailingOllamaClient)
+    monkeypatch.setattr(
+        model_config_module,
+        "OllamaClient",
+        partial(
+            StubOllamaClient,
+            error="Failed to list Ollama models: All connection attempts failed",
+        ),
+    )
     monkeypatch.setattr(
         model_config_module.model_catalog,
         "catalog_configuration_fingerprint",
@@ -423,28 +450,9 @@ def test_connectivity_check_uses_requested_provider_and_model(monkeypatch) -> No
     serializer = InMemorySerializer(_snapshot())
     calls: list[dict[str, Any]] = []
 
-
-    ###############################################################################
-    class FakeCloudLLMClient:
-
-        # -------------------------------------------------------------------------
-        def __init__(self, **kwargs: Any) -> None:
-            calls.append({"init": kwargs})
-
-        # -------------------------------------------------------------------------
-        async def __aenter__(self):
-            return self
-
-        # -------------------------------------------------------------------------
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-        # -------------------------------------------------------------------------
-        async def chat(self, **kwargs: Any) -> str:
-            calls.append({"chat": kwargs})
-            return "OK"
-
-    monkeypatch.setattr(model_config_module, "CloudLLMClient", FakeCloudLLMClient)
+    monkeypatch.setattr(
+        model_config_module, "CloudLLMClient", partial(StubCloudClient, calls=calls)
+    )
 
     response = asyncio.run(
         ModelConfigService(serializer=serializer).check_connectivity(
@@ -464,15 +472,9 @@ def test_connectivity_check_uses_requested_provider_and_model(monkeypatch) -> No
 def test_connectivity_check_reports_llm_error(monkeypatch) -> None:
     serializer = InMemorySerializer(_snapshot())
 
-
-    ###############################################################################
-    class FailingCloudLLMClient:
-
-        # -------------------------------------------------------------------------
-        def __init__(self, **kwargs: Any) -> None:
-            raise LLMError("No active OpenAI access key configured")
-
-    monkeypatch.setattr(model_config_module, "CloudLLMClient", FailingCloudLLMClient)
+    monkeypatch.setattr(
+        model_config_module, "CloudLLMClient", _unconfigured_cloud_client
+    )
 
     response = asyncio.run(
         ModelConfigService(serializer=serializer).check_connectivity(
@@ -492,34 +494,11 @@ def test_provider_catalog_uses_last_successful_models_when_refresh_fails(
 ) -> None:
     failures: set[str] = set()
 
-
-    ###############################################################################
-    class FakeCloudLLMClient:
-
-        # -------------------------------------------------------------------------
-        def __init__(self, *, provider: str, **kwargs: Any) -> None:
-            _ = kwargs
-            self.provider = provider
-            if provider in failures:
-                raise LLMError("Provider request failed")
-
-        # -------------------------------------------------------------------------
-        async def __aenter__(self):
-            return self
-
-        # -------------------------------------------------------------------------
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-        # -------------------------------------------------------------------------
-        async def list_model_descriptors(self, **_: Any) -> list[CloudModelDescriptor]:
-            if self.provider in failures:
-                raise LLMError("Provider request failed")
-            return [
-                CloudModelDescriptor(id=f"{self.provider}-model", display_name="Model")
-            ]
-
-    monkeypatch.setattr(model_config_module, "CloudLLMClient", FakeCloudLLMClient)
+    monkeypatch.setattr(
+        model_config_module,
+        "CloudLLMClient",
+        partial(StubCloudClient, failures=failures),
+    )
     service = ModelConfigService()
     monkeypatch.setattr(
         model_config_module.model_catalog,
@@ -550,23 +529,7 @@ def test_empty_ollama_catalog_is_saved_as_a_valid_empty_result(
         _snapshot(),
     )
 
-
-    ###############################################################################
-    class EmptyOllamaClient:
-
-        # -------------------------------------------------------------------------
-        async def __aenter__(self):
-            return self
-
-        # -------------------------------------------------------------------------
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-        # -------------------------------------------------------------------------
-        async def list_models(self):
-            return []
-
-    monkeypatch.setattr(model_config_module, "OllamaClient", EmptyOllamaClient)
+    monkeypatch.setattr(model_config_module, "OllamaClient", StubOllamaClient)
     monkeypatch.setattr(
         model_config_module.model_catalog,
         "catalog_configuration_fingerprint",
@@ -605,31 +568,7 @@ def test_catalog_provider_switching_keeps_provider_specific_lists(
         _snapshot(),
     )
 
-
-    ###############################################################################
-    class FakeCloudClient:
-
-        # -------------------------------------------------------------------------
-        def __init__(self, *, provider: str, **_: Any) -> None:
-            self.provider = provider
-
-        # -------------------------------------------------------------------------
-        async def __aenter__(self):
-            return self
-
-        # -------------------------------------------------------------------------
-        async def __aexit__(self, *_: Any) -> None:
-            return None
-
-        # -------------------------------------------------------------------------
-        async def list_model_descriptors(self, **_: Any) -> list[CloudModelDescriptor]:
-            return [
-                CloudModelDescriptor(
-                    id=f"{self.provider}-model", display_name=self.provider
-                )
-            ]
-
-    monkeypatch.setattr(model_config_module, "CloudLLMClient", FakeCloudClient)
+    monkeypatch.setattr(model_config_module, "CloudLLMClient", StubCloudClient)
     monkeypatch.setattr(
         model_config_module.model_catalog,
         "catalog_configuration_fingerprint",
@@ -654,32 +593,11 @@ def test_concurrent_catalog_loads_share_one_provider_fetch(
         tmp_path,
         _snapshot(),
     )
-    calls = 0
+    calls: list[dict[str, Any]] = []
 
-
-    ###############################################################################
-    class FakeCloudClient:
-
-        # -------------------------------------------------------------------------
-        def __init__(self, **_: Any) -> None:
-            pass
-
-        # -------------------------------------------------------------------------
-        async def __aenter__(self):
-            return self
-
-        # -------------------------------------------------------------------------
-        async def __aexit__(self, *_: Any) -> None:
-            return None
-
-        # -------------------------------------------------------------------------
-        async def list_model_descriptors(self, **_: Any) -> list[CloudModelDescriptor]:
-            nonlocal calls
-            calls += 1
-            await asyncio.sleep(0)
-            return [CloudModelDescriptor(id="openai-model", display_name="OpenAI")]
-
-    monkeypatch.setattr(model_config_module, "CloudLLMClient", FakeCloudClient)
+    monkeypatch.setattr(
+        model_config_module, "CloudLLMClient", partial(StubCloudClient, calls=calls)
+    )
     monkeypatch.setattr(
         model_config_module.model_catalog,
         "catalog_configuration_fingerprint",
@@ -696,7 +614,7 @@ def test_concurrent_catalog_loads_share_one_provider_fetch(
 
     assert first.outcome == "refreshed"
     assert second.outcome == "refreshed"
-    assert calls == 1
+    assert sum("list" in call for call in calls) == 1
 
 
 ###############################################################################
