@@ -279,8 +279,9 @@ def test_application_configuration_concurrent_patches_do_not_drop_updates(
     with ThreadPoolExecutor(max_workers=8) as executor:
         list(executor.map(update, range(24)))
 
-    saved = serializer.load()
+    saved, updated_at = serializer.load_with_metadata()
     assert saved is not None
+    assert updated_at.utcoffset() is not None  # read back as UTC, not local time
     assert saved["initial"] is True
     assert {saved[f"value_{index}"] for index in range(24)} == set(range(24))
 

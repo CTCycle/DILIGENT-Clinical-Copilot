@@ -20,7 +20,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from repositories.schemas.base import Base, JsonPayload
+from repositories.schemas.base import Base, JsonPayload, UtcDateTime
 
 DRUGS_ID_FK = "drugs.id"
 IMPORT_RUNS_ID_FK = "terminology_import_runs.id"
@@ -39,9 +39,9 @@ class TerminologyImportRun(Base):
     mode: Mapped[str] = mapped_column(String, nullable=False)
     status: Mapped[str] = mapped_column(String, nullable=False)
     started_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+        UtcDateTime(), nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     stats_json: Mapped[dict[str, Any] | None] = mapped_column(JsonPayload, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
 

@@ -100,10 +100,10 @@ class ApplicationConfiguration(Base):
     )
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+        UtcDateTime(), nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime,
+        UtcDateTime(),
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP"),
         server_onupdate=text("CURRENT_TIMESTAMP"),
@@ -117,14 +117,14 @@ class ProviderModelCatalogCache(Base):
     provider_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     configuration_fingerprint: Mapped[str] = mapped_column(String(128), nullable=False)
     models: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
-    last_success_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     last_attempt_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+        UtcDateTime(), nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )
     last_attempt_status: Mapped[str] = mapped_column(String(32), nullable=False)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime,
+        UtcDateTime(),
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP"),
         server_onupdate=text("CURRENT_TIMESTAMP"),

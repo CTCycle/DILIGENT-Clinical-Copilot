@@ -1246,6 +1246,7 @@ def test_timeline_generation_records_effective_local_provider_provenance() -> No
     persisted = service.get_session_timeline(session_id)
     assert persisted is not None
     assert persisted.model_provider == "ollama"
+    assert persisted.generated_at.utcoffset() is not None
 
 
 ###############################################################################

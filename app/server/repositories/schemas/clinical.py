@@ -153,7 +153,7 @@ class ClinicalSessionTimeline(Base):
         ForeignKey(CLINICAL_SESSIONS_ID_FK, ondelete="CASCADE"),
         nullable=False,
     )
-    generated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    generated_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     generation_status: Mapped[str] = mapped_column(String, nullable=False)
     generation_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_model: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -165,7 +165,7 @@ class ClinicalSessionTimeline(Base):
         Integer, ForeignKey(AGENT_REVISIONS_ID_FK), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime,
+        UtcDateTime(),
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP"),
     )
