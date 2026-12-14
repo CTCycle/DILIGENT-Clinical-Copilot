@@ -753,9 +753,6 @@ class ClinicalSessionExtractionPipelineMixin:
                         self.drugs_parser, "client", None
                     ),
                     identity_resolution_model=getattr(self.drugs_parser, "model", None),
-                    identity_resolution_temperature=float(
-                        getattr(self.drugs_parser, "temperature", 0.0)
-                    ),
                 ),
                 timeout=max(float(runtime.minimum_llm_timeout), lookup_timeout_s),
             )

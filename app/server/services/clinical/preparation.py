@@ -103,7 +103,6 @@ class ClinicalKnowledgePreparation:
         progress_callback: Callable[[float], None] | None = None,
         identity_resolution_client: Any | None = None,
         identity_resolution_model: str | None = None,
-        identity_resolution_temperature: float = 0.0,
     ) -> HepatoxPreparedInputs | None:
         self.emit_progress(progress_callback, 0.0)
         self.emit_progress(progress_callback, 0.2)
@@ -118,7 +117,6 @@ class ClinicalKnowledgePreparation:
             resolved_drugs=resolved_drugs,
             llm_client=identity_resolution_client,
             model=identity_resolution_model,
-            temperature=identity_resolution_temperature,
         )
         if not resolved_drugs:
             logger.info("No drugs detected for input preparation")
@@ -145,7 +143,6 @@ class ClinicalKnowledgePreparation:
         resolved_drugs: dict[str, dict[str, Any]],
         llm_client: Any | None,
         model: str | None,
-        temperature: float,
     ) -> dict[str, dict[str, Any]]:
         unresolved = self.collect_identity_fallback_mentions(drugs, resolved_drugs)
         if (

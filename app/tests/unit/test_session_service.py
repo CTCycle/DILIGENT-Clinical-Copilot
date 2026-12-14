@@ -373,7 +373,7 @@ def test_livertox_timeout_does_not_claim_knowledge_base_is_unavailable(
 
     ###############################################################################
     class Owner:
-        drugs_parser = SimpleNamespace(client=None, model=None, temperature=0.0)
+        drugs_parser = SimpleNamespace(client=None, model=None)
         input_preparator = SimpleNamespace()
 
         # -------------------------------------------------------------------------

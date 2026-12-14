@@ -519,7 +519,7 @@ class InspectionTimelineMixin:
         ):
             return shared, False
         extractor = PatientTimelineExtractor(
-            temperature=shared.temperature, timeout_s=shared.timeout_s
+            timeout_s=shared.timeout_s
         )
         extractor.extraction_retry_attempts = shared.extraction_retry_attempts
         return extractor, True

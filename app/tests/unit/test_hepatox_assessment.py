@@ -124,7 +124,6 @@ def test_request_drug_analysis_retries_on_transient_failure() -> None:
     )
     consultation.llm_model = "test-model"
     consultation.chat_supports_temperature = True
-    consultation.temperature = 0.0
     consultation.analysis_retry_attempts = 2
 
     result = asyncio.run(

@@ -95,10 +95,8 @@ class DrugsParser(DrugLlmExtractionMixin, DrugRulesMixin):
         self,
         *,
         client: Any | None = None,
-        temperature: float = 0.0,
         timeout_s: float | None = None,
     ) -> None:
-        self.temperature = float(temperature)
         self.timeout_s = float(
             get_server_settings().runtime.parser_llm_timeout
             if timeout_s is None
