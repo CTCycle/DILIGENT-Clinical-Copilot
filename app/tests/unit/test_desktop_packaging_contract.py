@@ -3,8 +3,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import runpy
+import zipfile
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -17,13 +22,32 @@ def test_desktop_runtime_archive_excludes_frontend_assets() -> None:
     sources = {entry["source"] for entry in payload["entries"]}
     assert not any(source.startswith("app/client/dist") for source in sources)
 
-    validator = (ROOT / "app/desktop/build/validate_runtime_archive.py").read_text(
-        encoding="utf-8"
-    )
-    assert 'FORBIDDEN_PREFIXES = ("app/client/dist/browser/",)' in validator
-
 
 ###############################################################################
+def test_runtime_archive_validator_rejects_bundled_frontend(tmp_path: Path) -> None:
+    script = ROOT / "app/desktop/build/validate_runtime_archive.py"
+    validator = runpy.run_path(str(script))
+    member = "app/client/dist/browser/index.html"
+    payload = b"<html></html>"
+    manifest = {
+        "release_version": "1.0.0",
+        "files": [
+            {
+                "path": member,
+                "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            }
+        ],
+    }
+    archive_path = tmp_path / "runtime.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr(member, payload)
+        archive.writestr("runtime-manifest.json", json.dumps(manifest))
+
+    with pytest.raises(RuntimeError, match="frontend assets must be packaged"):
+        validator["validate_archive"](str(archive_path), "1.0.0")
+
+
 ###############################################################################
 def test_packaged_csp_keeps_runtime_component_styles_and_avoids_inline_handlers() -> None:
     # Tauri's nonce injection would make WebView2 ignore 'unsafe-inline' and block
