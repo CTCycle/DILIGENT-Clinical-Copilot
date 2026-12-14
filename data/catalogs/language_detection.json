@@ -145,21 +145,6 @@
     },
     {
       "domain": "language_detection",
-      "category": "validation_language_markers",
-      "key": "en",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "medical history",
-        "laboratory analysis"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "phrase"
-      }
-    },
-    {
-      "domain": "language_detection",
       "category": "report_language_phrase_markers",
       "key": "en",
       "locale": "und",

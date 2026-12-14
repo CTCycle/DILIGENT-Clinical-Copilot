@@ -679,24 +679,6 @@
     },
     {
       "domain": "clinical_extraction",
-      "category": "clinical_timeline_markers",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "before",
-        "after",
-        "day",
-        "week",
-        "month"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "token"
-      }
-    },
-    {
-      "domain": "clinical_extraction",
       "category": "section_heading_patterns",
       "key": "anamnesis_required",
       "locale": "und",
@@ -954,24 +936,6 @@
       "metadata": {
         "case_sensitive": false,
         "match_mode": "token"
-      }
-    },
-    {
-      "domain": "clinical_extraction",
-      "category": "drug_block_labels",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "therapy",
-        "treatment",
-        "medication list",
-        "farmaci",
-        "terapia"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "phrase"
       }
     },
     {

@@ -5,35 +5,6 @@
   "entries": [
     {
       "domain": "drug_matching",
-      "category": "rxnav_excluded_term_suffixes",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "pck"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "suffix"
-      }
-    },
-    {
-      "domain": "drug_matching",
-      "category": "brand_indicator_terms",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "brand",
-        "trade"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "token"
-      }
-    },
-    {
-      "domain": "drug_matching",
       "category": "company_suffix_terms",
       "key": "default",
       "locale": "und",
@@ -116,21 +87,6 @@
     },
     {
       "domain": "drug_matching",
-      "category": "knowledge_source_references",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "livertox",
-        "rxnav"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "token"
-      }
-    },
-    {
-      "domain": "drug_matching",
       "category": "matching_stopwords",
       "key": "default",
       "locale": "und",
@@ -146,42 +102,6 @@
         "estratto",
         "secco",
         "lingual"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "token"
-      }
-    },
-    {
-      "domain": "drug_matching",
-      "category": "broad_drug_categories",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "vitamins",
-        "minerals",
-        "trace elements"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "phrase"
-      }
-    },
-    {
-      "domain": "drug_matching",
-      "category": "safe_query_reduction_suffixes",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "capsule",
-        "capsules",
-        "compresse",
-        "compressa",
-        "oral",
-        "tablet",
-        "tablets"
       ],
       "metadata": {
         "case_sensitive": false,
@@ -210,130 +130,6 @@
       "metadata": {
         "case_sensitive": false,
         "match_mode": "token"
-      }
-    },
-    {
-      "domain": "drug_matching",
-      "category": "rxnav_form_suffix_tokens",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "capsule",
-        "delayed",
-        "dose",
-        "extended",
-        "gel",
-        "injection",
-        "mg",
-        "ml",
-        "oral",
-        "prefilled",
-        "release",
-        "route",
-        "schedule",
-        "suspension",
-        "syringe",
-        "tablet"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "token"
-      }
-    },
-    {
-      "domain": "drug_matching",
-      "category": "rxnav_allowed_term_types",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "IN",
-        "MIN",
-        "PIN",
-        "SCD",
-        "SBD",
-        "GPCK",
-        "BPCK"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "exact"
-      }
-    },
-    {
-      "domain": "drug_matching",
-      "category": "token_blacklist_terms",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "therapy",
-        "treatment"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "token"
-      }
-    },
-    {
-      "domain": "drug_matching",
-      "category": "combination_preference_terms",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "trimethoprim sulfamethoxazole",
-        "amoxicillin clavulanate"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "phrase"
-      }
-    },
-    {
-      "domain": "drug_matching",
-      "category": "inn_suffixes",
-      "key": "default",
-      "locale": "und",
-      "priority": 100,
-      "values": [
-        "mab",
-        "nib",
-        "nol",
-        "mide",
-        "zole",
-        "prazole",
-        "statin",
-        "pril",
-        "sartan",
-        "olol",
-        "dipine",
-        "triptan",
-        "coxib",
-        "navir",
-        "oxacin",
-        "mycin",
-        "cycline",
-        "caine",
-        "tidine",
-        "parib",
-        "tinib",
-        "lisib",
-        "grel",
-        "rifa",
-        "vir",
-        "cox",
-        "entan",
-        "uridine",
-        "glitazone",
-        "floxacin",
-        "trexate",
-        "sulfon"
-      ],
-      "metadata": {
-        "case_sensitive": false,
-        "match_mode": "suffix"
       }
     },
     {
