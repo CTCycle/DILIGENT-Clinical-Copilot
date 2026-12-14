@@ -22,7 +22,7 @@ import { ClinicalSessionPoller, PollConnection } from '../../core/services/clini
 import { fetchClinicalSessionDetail } from '../../core/services/clinical-sessions-api';
 import { isNotFoundError } from '../../core/services/http-api';
 import { MarkdownRendererService } from '../../core/services/markdown-renderer.service';
-import { createDownloadUrl, formatUnknownError, parsePositiveId } from '../../core/utils';
+import { downloadBlob, formatUnknownError, parsePositiveId } from '../../core/utils';
 import { isActiveSessionStatus, isInterruptedSession, sessionStatusLabel, sessionStatusTone } from '../../core/utils/session-status';
 import { previewReport } from '../clinical-sessions/clinical-session-preview';
 
@@ -171,12 +171,7 @@ export class DiliReportPageComponent {
   downloadReport(): void {
     const markdown = this.reportMarkdown();
     if (!markdown) return;
-    const url = createDownloadUrl(markdown);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = REPORT_EXPORT_FILENAME;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(new Blob([markdown], { type: 'text/markdown' }), REPORT_EXPORT_FILENAME);
   }
 
   /** Restarts status polling after it paused, keeping the last snapshot on screen. */

@@ -27,7 +27,6 @@ import {
 import { RagResourcesPanelComponent } from './components/rag-resources-panel.component';
 import { modelMatchesFilters } from './model-catalog';
 import {
-  DraftRagSettings,
   ModelFilterKey,
   RagBooleanKey,
   RagNumberKey,
@@ -48,7 +47,7 @@ const PROVIDER_LOGOS: Partial<Record<AccessKeyProvider, { src: string; alt: stri
   opencode: { src: '/logos/opencode.svg', alt: 'OpenCode logo' },
 };
 
-const DEFAULT_RAG_SETTINGS: DraftRagSettings = {
+const DEFAULT_RAG_SETTINGS: RagSettings = {
   allow_local_filesystem_access: true,
   vector_collection_name: 'documents',
   chunk_size: 512,
@@ -80,7 +79,7 @@ function positiveInteger(value: number | null | undefined, fallback: number): nu
 }
 
 /** Keeps only the shared index keys, so a PUT never carries anything else. */
-function normalizeRagSettings(settings: Partial<RagSettings> | null | undefined): DraftRagSettings {
+function normalizeRagSettings(settings: Partial<RagSettings> | null | undefined): RagSettings {
   const defaults = DEFAULT_RAG_SETTINGS;
   return {
     allow_local_filesystem_access: settings?.allow_local_filesystem_access ?? defaults.allow_local_filesystem_access,
@@ -245,7 +244,7 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
   // Shared RAG index settings
   readonly ragSettings = computed(() => normalizeRagSettings(this.modelConfigState.data()?.rag_settings));
   // Starts from the saved values: a draft of defaults would count as an edit and overwrite them on leaving.
-  readonly draftRagSettings = signal<DraftRagSettings>({ ...this.ragSettings() });
+  readonly draftRagSettings = signal<RagSettings>({ ...this.ragSettings() });
   readonly ragSettingsModalOpen = signal(false);
   readonly activeRagSettingsSection = signal<RagSettingsSectionKey>(DEFAULT_RAG_SECTION);
   readonly isRagSaving = signal(false);
@@ -466,7 +465,7 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
     this.updateRagDraft({ [key]: value });
   }
 
-  private updateRagDraft(patch: Partial<DraftRagSettings>): void {
+  private updateRagDraft(patch: Partial<RagSettings>): void {
     this.draftRagSettings.update((previous) => ({ ...previous, ...patch }));
     this.ragSettingsSaveError.set('');
     this.scheduleRagSave();

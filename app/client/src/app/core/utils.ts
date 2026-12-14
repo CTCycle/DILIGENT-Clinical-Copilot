@@ -149,9 +149,14 @@ export function parsePositiveId(value: string | null): number | null {
   return value !== null && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export function createDownloadUrl(content: string): string {
-  const blob = new Blob([content], { type: "text/markdown" });
-  return URL.createObjectURL(blob);
+/** Saves a blob through a temporary anchor; the URL is released after the click is handled. */
+export function downloadBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 

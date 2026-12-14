@@ -47,18 +47,6 @@
                   [disabled]="isSaving() || isResetting()"
                   [attr.aria-label]="field.label"
                 />
-              } @else if (field.kind === 'select') {
-                <select
-                  [ngModel]="fieldValue(field)"
-                  (ngModelChange)="updateField(field, $event)"
-                  [attr.name]="field.key"
-                  [disabled]="isSaving() || isResetting()"
-                  [attr.aria-label]="field.label"
-                >
-                  @for (option of field.options || []; track option.value) {
-                    <option [value]="option.value">{{ option.label }}</option>
-                  }
-                </select>
               } @else if (field.kind === 'email') {
                 <input
                   type="email"

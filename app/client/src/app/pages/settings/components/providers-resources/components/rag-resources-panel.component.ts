@@ -6,9 +6,8 @@ import { FormsModule } from '@angular/forms';
 
 import { ModalShellComponent } from '../../../../../components/modal-shell/modal-shell.component';
 import { HelpPopoverComponent } from '../../../../../core/guidance/help-popover.component';
-import { ModelConfigStateResponse } from '../../../../../core/models/types';
+import { ModelConfigStateResponse, RagSettings } from '../../../../../core/models/types';
 import {
-  DraftRagSettings,
   RagBooleanKey,
   RagNumberKey,
   RagSettingsSectionKey,
@@ -35,7 +34,7 @@ const RAG_INDEX_TYPE_OPTIONS = [
   styleUrl: './rag-resources-panel.component.scss',
 })
 export class RagResourcesPanelComponent {
-  readonly draft = input.required<DraftRagSettings>();
+  readonly draft = input.required<RagSettings>();
   readonly modalOpen = input(false);
   readonly activeSection = input<RagSettingsSectionKey>('chunking');
   readonly disabled = input(false);

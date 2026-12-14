@@ -32,12 +32,7 @@ type RuntimeCategorySettings =
   | MatchingRuntimeSettings
   | AdvancedRuntimeSettings;
 
-type SettingFieldKind = 'number' | 'boolean' | 'email' | 'text' | 'select';
-
-type SettingOption = {
-  value: string;
-  label: string;
-};
+type SettingFieldKind = 'number' | 'boolean' | 'email' | 'text';
 
 type SettingFieldDescriptor = {
   key: string;
@@ -49,7 +44,6 @@ type SettingFieldDescriptor = {
   max?: number;
   step?: number;
   unit?: string;
-  options?: readonly SettingOption[];
 };
 
 type SettingsSectionDefinition = {

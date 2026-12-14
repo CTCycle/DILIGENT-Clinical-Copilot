@@ -55,7 +55,7 @@ import { JobMonitorService, isActiveJob } from '../../core/services/job-monitor.
 import { UnsavedChangesService } from '../../core/services/unsaved-changes.service';
 import { JobSummary } from '../../core/services/jobs-api';
 import { AgentsStateService, mayReflectAgentChange } from '../../core/state/agents-state.service';
-import { formatUnknownError, isRecord, parsePositiveId } from '../../core/utils';
+import { downloadBlob, formatUnknownError, isRecord, parsePositiveId } from '../../core/utils';
 import {
   DEFAULT_CLINICAL_SESSION_METADATA_TEXT,
   normalizeClinicalSessionMetadata,
@@ -1082,12 +1082,7 @@ export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
   async downloadAttachment(item: ClinicalSessionAttachment): Promise<void> {
     try {
       const blob = await fetchSessionAttachmentBlob(item.session_id, item.attachment_id);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = item.file_name;
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(blob, item.file_name);
     } catch (error) {
       this.metadataSaveStatus.set(formatUnknownError(error, 'Failed to download attachment.'));
     }
