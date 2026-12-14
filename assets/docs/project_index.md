@@ -1,5 +1,5 @@
 # Project Overview
-Last updated: 2026-12-11
+Last updated: 2026-12-14
 
 ## Purpose
 This file is the root index for `assets/docs`. Read it first, then open the smallest topic file that matches the task.
@@ -13,7 +13,7 @@ branch-status record.
 
 - Backend, frontend, and desktop source manifests report synchronized version `3.8.0`.
 - Release versions use strict `major.minor.patch` SemVer and must remain synchronized across the frontend, backend, and desktop manifests; the backend exposes the frontend package version unless `DILIGENT_RELEASE_VERSION` is explicitly set for packaging.
-- The latest published desktop release is `v3.8.0` (2026-12-11). Release identities, artifact digests, hosted gates, native acceptance, waivers, and historical v3.4.0–v3.5.1 notes are consolidated in the [desktop release record](runtime/desktop_release.md).
+- The latest published desktop release is `v3.8.0` (2026-12-11). Release identities, artifact digests, hosted gates, native acceptance, waivers, and historical release notes are consolidated in the [desktop release record](runtime/desktop_release.md).
 - Execution settings (models per role, each with its own reasoning level, instructions, retrieval policy; configuration schema 4) live in reusable, versioned **agents** (`agent_definitions`/`agent_revisions`, managed through `/api/agents` and the Agents workspace). One agent bundles three independently enabled capabilities (DILI Assessment, DILI Report Review, Timeline) with its own lifecycle (active, locked, archived). Every clinical session, revision job and timeline runs one capability of an immutable agent revision that is frozen into its run snapshot; only active, non-archived agents with the capability enabled can be selected. v3.6.0 singleton model settings are converted into the default agent by migration `202611200001`; a database without agents gets a default agent at initialization (`repositories/agent_seed.py`). Databases older than v3.6.0 are not upgraded. The revision pipeline (stages, 8-task / 24-tool-iteration limits, tools) is fixed by the application; the revision capability takes one optional `custom_instructions` field and one model. Batch/concurrency, LLM timeout and Ollama seed settings remain global Settings.
 - Model configuration (`/api/model-config`) now carries only the shared provider catalogs and the shared RAG index settings; its reads are cache-only and non-cacheable. Provider contact is limited to explicit catalog load/refresh operations, and catalog attempts persist in `provider_model_catalog_cache`.
 - Runtime-managed application settings are persisted in the active database's
@@ -33,7 +33,7 @@ branch-status record.
 - Drug identity is resolved against a locally imported terminology (RxNorm Prescribable, DrugCentral, ChEMBL, Swissmedic, curated aliases) with explicit LiverTox links, a strict spelling-correction gate, and a bounded RxNav fallback; see [`architecture/drug_terminology.md`](architecture/drug_terminology.md).
 - Desktop release uses manual `prepare`/`publish` workflow modes. Preparation validates synchronized `main`/`develop`, backend/frontend, browser/provider E2E, security, explicit signing status, and Windows lifecycle gates; publication promotes the exact candidate after protected-environment operator review. Any unavailable host checks are recorded as waivers, not passes. These are release prerequisites, not product validation gates.
 - Angular page and component state uses signals/computed state in current Agents, provider-resource, access-key, clinical-session preview, and runtime-settings surfaces.
-- The primary UI navigation has five workspaces: DILI Agent, Clinical Sessions, Agents, Knowledge, and Settings; Patient Timeline is opened from a selected session's Timeline tab. Settings contains General, Data Processing, Integrations, Drug Matching, Advanced, and Database pages with persistent left navigation.
+- The primary UI navigation has five workspaces: DILI Agent, Clinical Sessions, Agents, Knowledge, and Settings; Patient Timeline is opened from a selected session's Timeline tab. Settings contains General, Data Processing, Integrations, Providers & Models, Drug Matching, Advanced, and Database pages with persistent left navigation.
 - FDA DILIrank 2.0 is a structured drug-level hepatotoxicity knowledge source. Its complete source snapshot is persisted separately, only canonical or trusted LiverTox/RxNorm identity links are eligible for clinical use, and unlinked or ambiguous source rows remain inspectable without becoming patient-level causality evidence.
 - The canonical current operational status of these capabilities is maintained in [`project_status_ledger.md`](project_status_ledger.md). This index and the detailed validation documents describe the ontology and evidence that support that status; they do not replace the ledger.
 

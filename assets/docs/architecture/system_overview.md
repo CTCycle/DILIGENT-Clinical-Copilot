@@ -1,5 +1,5 @@
 # System Overview
-Last updated: 2026-12-03
+Last updated: 2026-12-14
 
 ## System Summary
 DILIGENT is a local-first clinical application with:
@@ -98,9 +98,12 @@ Maintained source-level structure, with build and cache artifacts omitted:
 |   |   |-- repositories/
 |   |   |-- services/
 |   |   `-- common/
+|   |-- scripts/           # database initialization and launcher cleanup module
 |   `-- tests/
 |       |-- run_tests.bat
+|       |-- ci/
 |       |-- unit/
+|       |-- persistence/
 |       `-- e2e/
 |-- data/
 |   |-- catalogs/
@@ -138,8 +141,9 @@ The release pipeline produces a no-install portable EXE, an MSI, and a SHA-256 m
 Backend ownership is explicit: API endpoints call services, services
 orchestrate domain contracts, and focused repositories own persistence.
 `ClinicalKnowledgePreparation` coordinates cross-repository drug resolution and
-runtime vocabulary learning before and after `ClinicalSessionRepository`
-persists already-resolved mentions. `DataInspectionService` coordinates the
+records unresolved drug mentions for vocabulary review; it never learns
+terminology aliases from sessions. `ClinicalSessionRepository` persists
+already-resolved mentions. `DataInspectionService` coordinates the
 session and revision repositories for inspection responses. Repository helpers
 are not all pure serializers: `access_keys.py` and model-configuration adapters
 own SQL sessions and transactions, while other helpers remain pure row or value

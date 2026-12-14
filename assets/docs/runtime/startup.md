@@ -1,5 +1,5 @@
 # Startup
-Last updated: 2026-12-12
+Last updated: 2026-12-14
 
 ## Recommended Local Startup
 On Windows, start_on_windows.bat starts the app through PowerShell 7 (pwsh). Run pwsh .\setup_and_maintenance.ps1 to open the setup and maintenance menu.
@@ -23,7 +23,7 @@ The launcher:
 - provides setup, testing, source control, release, and maintenance actions in an interactive menu; app startup uses the separate non-menu route
 - makes the non-menu -Launch path supervise the server until it stops or Ctrl+C is pressed; Ctrl+C unwinds into a single, re-entrant stop sequence that defers further Ctrl+C presses (so the backend's lifespan cleanup is not force-exited), requests graceful shutdown, waits up to 15 s, then runs `taskkill /T /F` on the launcher-owned PID only and verifies the port is released. The backend PID is recorded immediately after `Start-Process`. Ctrl+C during a dependency step (`uv sync`, `npm`) is reported as an interruption and never triggers virtual-environment recreation. A clean backend exit leaves the launcher with exit code 0
 - recreates a stale backend virtual environment when the repository has moved
-- provides grouped `APPLICATION`, `SETUP & VALIDATION`, `SOURCE CONTROL`, `BUILD & DISTRIBUTION`, and `DATA & MAINTENANCE` options, followed by a final sequential `EXIT` option; the desktop-release submenu uses the same aligned numeric rows
+- provides grouped `SETUP & VALIDATION`, `SOURCE CONTROL`, `BUILD & DISTRIBUTION`, and `DATA & MAINTENANCE` options, followed by a final sequential `EXIT` option; the desktop-release submenu uses the same aligned numeric rows
 - checks the configured API port immediately before starting the production process; `UI_PORT` is reserved for frontend development
 - prompts once before directly stopping the listed unique port holders; redirected or declined launches fail safely without terminating anything
 

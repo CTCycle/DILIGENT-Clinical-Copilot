@@ -1,5 +1,5 @@
 # API Surface
-Last updated: 2026-12-12
+Last updated: 2026-12-14
 
 `/api/agents` manages reusable versioned agents that bundle the DILI Assessment, DILI Report Review and Timeline capabilities (see
 Agent Routes below). `/api/model-config` manages only the shared provider
@@ -197,6 +197,7 @@ one of `openai`, `gemini`, `deepseek`, `anthropic`, `opencode`, or `brave`.
 - `DELETE /api/inspection/sessions/{session_id}`
 - `GET /api/inspection/rxnav`
 - `GET /api/inspection/rxnav/{drug_id}/aliases`
+- `PUT /api/inspection/rxnav/{drug_id}` (the bundled client does not call it)
 - `DELETE /api/inspection/rxnav/{drug_id}`
 - `GET /api/inspection/rxnav/update-config`
 - `POST /api/inspection/rxnav/jobs`

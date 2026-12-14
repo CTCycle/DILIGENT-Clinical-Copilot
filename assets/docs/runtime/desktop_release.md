@@ -1,5 +1,5 @@
 # Windows Desktop Release
-Last updated: 2026-12-12
+Last updated: 2026-12-14
 
 The latest published release is [v3.8.0](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.8.0), published on 2026-12-11. This document is the durable record of release identity, hosted gates, local acceptance, unsigned status, and waivers. From v3.7.1 on, this record is committed before the release is prepared, so the tag, `main`, and `develop` point to the same commit after publication; run IDs, artifact digests, and the local acceptance of the exact candidate are published in the GitHub release notes.
 
@@ -13,7 +13,7 @@ The public [v3.7.1 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot
 
 ## Published release: v3.7.0 (minor, historical)
 
-The public [v3.7.0 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.7.0) is the latest release. Tag v3.7.0 resolves to source commit `6b1534baf478b5e5631c4d32edb6cff2c30483d0` (`main` and `develop` at publication). Prepare run [46436765149](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46436765149) and the owner-approved publish run [46443127824](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46443127824) succeeded. An earlier prepare run ([46432181100](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46432181100)) failed only at the populated upgrade gate: the fixture seeder still wrote the v3.5.0-era status `successful`, which the v3.6.0 baseline rejects. It now seeds `completed`, and the post-upgrade check also requires exactly one active default agent. Published assets were downloaded and their digests match the candidate receipt.
+The public [v3.7.0 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.7.0) is a minor release. Tag v3.7.0 resolves to source commit `6b1534baf478b5e5631c4d32edb6cff2c30483d0` (`main` and `develop` at publication). Prepare run [46436765149](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46436765149) and the owner-approved publish run [46443127824](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46443127824) succeeded. An earlier prepare run ([46432181100](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/46432181100)) failed only at the populated upgrade gate: the fixture seeder still wrote the v3.5.0-era status `successful`, which the v3.6.0 baseline rejects. It now seeds `completed`, and the post-upgrade check also requires exactly one active default agent. Published assets were downloaded and their digests match the candidate receipt.
 
 | Published artifact | SHA-256 |
 |---|---|
@@ -55,7 +55,7 @@ Binaries are unsigned. Before preparation, local checks passed (892 backend unit
 
 ## Published release: v3.6.0 (minor, historical)
 
-The public [v3.6.0 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.6.0) is the latest release. Tag v3.6.0 resolves to source commit `b487b98465a799f9ae1a7772fc28cb08355451f9` (`main` and `develop`). Prepare run [41637519430](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/41637519430) and the approved publish run [41684111486](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/41684111486) succeeded. An earlier prepare run failed only at the LiveProvider gate because the test used the retired `deepseek-v4-flash` id (HTTP 400); the test now uses `deepseek-v4.1-flash`. Published assets were downloaded and their digests match the candidate receipt.
+The public [v3.6.0 release](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases/tag/v3.6.0) is a minor release. Tag v3.6.0 resolves to source commit `b487b98465a799f9ae1a7772fc28cb08355451f9` (`main` and `develop`). Prepare run [41637519430](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/41637519430) and the approved publish run [41684111486](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/actions/runs/41684111486) succeeded. An earlier prepare run failed only at the LiveProvider gate because the test used the retired `deepseek-v4-flash` id (HTTP 400); the test now uses `deepseek-v4.1-flash`. Published assets were downloaded and their digests match the candidate receipt.
 
 | Published artifact | SHA-256 |
 |---|---|
@@ -114,7 +114,7 @@ Clinical-session attachments and patient profile images use normal HTML file inp
 Build on Windows x64 with Rust/Cargo, the Windows C++ build tools, network access for dependencies and the WebView2 bootstrapper, and the repository launcher for pinned runtimes. Set the version to the synchronized source manifest version:
 
 ~~~powershell
-.\setup_and_maintenance.ps1 -Action BuildDesktopRelease -Version 3.7.1 -DesktopTarget All
+.\setup_and_maintenance.ps1 -Action BuildDesktopRelease -Version 3.8.0 -DesktopTarget All
 ~~~
 
 Use `-DesktopTarget Portable` or `-DesktopTarget Msi` to build one artifact. `-OfflineWebView2` applies only to MSI builds. Release builds require a clean worktree unless `-AllowDirtyTree` is supplied intentionally and recorded.

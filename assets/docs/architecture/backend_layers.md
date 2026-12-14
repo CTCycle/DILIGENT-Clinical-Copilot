@@ -1,5 +1,5 @@
 # Backend Layers
-Last updated: 2026-11-01
+Last updated: 2026-12-14
 
 Sampling behavior is owned by `services/llm/generation_policy.py`.
 
@@ -57,7 +57,7 @@ metadata and session detail belong to `ClinicalSessionRepository`.
   - `app/server/services/text/vocabulary.py` provides cache-facing text normalization business access and does not manage SQLAlchemy sessions directly.
   - `app/server/services/llm/ollama_runtime.py` owns canonical Ollama runtime aliases, errors, environment helpers, message normalization, and exception mapping. Ollama service modules must import these definitions instead of duplicating or monkey-patching them.
   - `app/server/services/llm/structured.py` owns strict JSON object extraction, schema validation, and bounded one-repair structured-output adaptation helpers for provider responses.
-  - `app/server/services/llm/runtime_config.py` (formerly `configurations/llm_configs.py`) provides read access to persisted and overridden model configuration, reconciling database-backed settings with runtime defaults and per-run overrides. The configurations layer does not depend on repositories; this class lives in services to bridge both configuration and persistence.
+  - `app/server/services/llm/runtime_config.py` provides read access to persisted and overridden model configuration, reconciling database-backed settings with runtime defaults and per-run overrides. The configurations layer does not depend on repositories; this class lives in services to bridge both configuration and persistence.
   - `app/server/services/clinical/hepatox_constants.py` is the single source of truth for shared hepatox report regex patterns, used by both `hepatox_core.py` and `hepatox_scoring.py`.
   - Shared list deduplication `unique_preserve_order` lives in `common/utils/text_utils.py` instead of being triplicated across service modules.
 - Domain layer: `app/server/domain/*`
