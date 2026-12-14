@@ -54,7 +54,6 @@ export class AgentsStateService {
   /** Whether archived agents appear in `agents()`; they are always loaded. */
   readonly showArchived = signal(false);
 
-  readonly resource = this.resourceState.asReadonly();
   readonly status = computed(() => this.resourceState().status);
   readonly error = computed(() => this.resourceState().error);
   readonly all = computed(() => this.resourceState().items);

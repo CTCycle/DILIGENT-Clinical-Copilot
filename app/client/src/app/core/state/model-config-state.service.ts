@@ -34,7 +34,6 @@ export class ModelConfigStateService {
   private readonly resourceState = signal<ModelConfigResource>(INITIAL_RESOURCE);
   private loadRequest: Promise<ModelConfigStateResponse> | null = null;
 
-  readonly resource = this.resourceState.asReadonly();
   readonly status = computed(() => this.resourceState().status);
   readonly data = computed(() => this.resourceState().data);
   readonly error = computed(() => this.resourceState().error);

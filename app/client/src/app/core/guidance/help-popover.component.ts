@@ -15,7 +15,6 @@ import {
 import { LucideCircleHelp, LucideX } from '@lucide/angular';
 
 let nextPopoverId = 0;
-type HelpPopoverPlacement = 'auto' | 'top' | 'bottom' | 'left' | 'right';
 
 @Component({
   selector: 'app-help-popover',
@@ -28,7 +27,6 @@ export class HelpPopoverComponent implements AfterViewInit, OnDestroy {
   @Input() title = 'More about this control';
   @Input() body = '';
   @Input() ariaLabel = 'More information';
-  @Input() placement: HelpPopoverPlacement = 'auto';
 
   @ViewChild('trigger') private trigger?: ElementRef<HTMLButtonElement>;
   @ViewChild('panel') private panel?: ElementRef<HTMLElement>;
@@ -103,43 +101,12 @@ export class HelpPopoverComponent implements AfterViewInit, OnDestroy {
     const top = spaceBelow >= panelHeight + gap || spaceBelow >= spaceAbove
       ? triggerRect.bottom + gap
       : triggerRect.top - panelHeight - gap;
-    const autoPosition = {
+    this.panelPosition.set({
       top: Math.max(viewportMargin, Math.min(top, window.innerHeight - panelHeight - viewportMargin)),
       left: Math.min(
         Math.max(viewportMargin, triggerRect.left),
         Math.max(viewportMargin, window.innerWidth - panelWidth - viewportMargin),
       ),
-    };
-    if (this.placement === 'auto') {
-      this.panelPosition.set(autoPosition);
-      return;
-    }
-
-    const preferredPosition = this.placement === 'top'
-      ? { top: triggerRect.top - panelHeight - gap, left: triggerRect.left }
-      : this.placement === 'right'
-        ? { top: triggerRect.top, left: triggerRect.right + gap }
-        : this.placement === 'left'
-          ? { top: triggerRect.top, left: triggerRect.left - panelWidth - gap }
-          : { top: triggerRect.bottom + gap, left: triggerRect.left };
-    const hasRoom = this.placement === 'top'
-      ? preferredPosition.top >= viewportMargin
-      : this.placement === 'right'
-        ? preferredPosition.left + panelWidth <= window.innerWidth - viewportMargin
-        : this.placement === 'left'
-          ? preferredPosition.left >= viewportMargin
-          : preferredPosition.top + panelHeight <= window.innerHeight - viewportMargin;
-    const left = Math.min(
-      Math.max(viewportMargin, triggerRect.left),
-      Math.max(viewportMargin, window.innerWidth - panelWidth - viewportMargin),
-    );
-    this.panelPosition.set({
-      top: hasRoom
-        ? Math.max(viewportMargin, Math.min(preferredPosition.top, window.innerHeight - panelHeight - viewportMargin))
-        : autoPosition.top,
-      left: hasRoom
-        ? Math.max(viewportMargin, Math.min(preferredPosition.left, window.innerWidth - panelWidth - viewportMargin))
-        : left,
     });
   }
 }

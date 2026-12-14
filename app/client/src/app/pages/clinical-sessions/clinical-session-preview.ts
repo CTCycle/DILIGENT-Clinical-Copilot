@@ -30,7 +30,6 @@ export type LabTimelineRow = {
   upperLimit: string;
   timing: string;
   source: string;
-  evidence: string;
 };
 
 export function previewReport(detail: ClinicalSessionDetail): string {
@@ -208,7 +207,6 @@ export function previewLabTimeline(detail: ClinicalSessionDetail): LabTimelineRo
     upperLimit: stringValue(item['upper_limit_normal']) || stringValue(item['upper_limit_text']) || 'N/A',
     timing: stringValue(item['sample_date']) || stringValue(item['relative_time']) || 'Unknown',
     source: labSourceLabel(stringValue(item['source'])),
-    evidence: stringValue(item['evidence']) || '',
   }));
 }
 
