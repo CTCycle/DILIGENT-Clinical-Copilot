@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, Literal, cast
 
@@ -370,46 +369,6 @@ class LanceVectorDatabase:
             return index.get(key)
         return getattr(index, key, None)
 
-    # -------------------------------------------------------------------------
-    def iter_embeddings(
-        self,
-        batch_size: int | None = None,
-        limit: int | None = None,
-    ) -> Iterator[list[dict[str, Any]]]:
-        table = self.get_table()
-        resolved_batch = batch_size or self.stream_batch_size or 1024
-        remaining = limit
-        batches = table.to_arrow().to_batches(resolved_batch)
-        for batch in batches:
-            records = batch.to_pylist()
-            if remaining is not None:
-                if remaining <= 0:
-                    break
-                if len(records) > remaining:
-                    yield records[:remaining]
-                    break
-                remaining -= len(records)
-            yield records
-
-    # -------------------------------------------------------------------------
-    def load_embeddings(self, limit: int | None = None) -> list[dict[str, Any]]:
-        if self.stream_batch_size:
-            records: list[dict[str, Any]] = []
-            remaining = limit
-            for batch in self.iter_embeddings(self.stream_batch_size, limit=remaining):
-                records.extend(batch)
-                if remaining is not None:
-                    remaining -= len(batch)
-                    if remaining <= 0:
-                        break
-            if limit is not None and len(records) > limit:
-                return records[:limit]
-            return records
-        table = self.get_table()
-        data = table.to_arrow()
-        if limit is not None:
-            data = data.slice(0, limit)
-        return data.to_pylist()
 
     # -------------------------------------------------------------------------
     def read_columns(self, columns: list[str]) -> list[dict[str, Any]]:
@@ -460,7 +419,3 @@ class LanceVectorDatabase:
     def read_embedding_dimension(self) -> int | None:
         return self._read_existing_embedding_size()
 
-    # -------------------------------------------------------------------------
-    def to_json(self, limit: int | None = None) -> str:
-        records = self.load_embeddings(limit=limit)
-        return json.dumps(records, ensure_ascii=False, indent=2)

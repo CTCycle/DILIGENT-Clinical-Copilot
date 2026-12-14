@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from common.utils.languages import SUPPORTED_REPORT_LANGUAGES
 from domain.clinical import DrugClinicalAssessment, DrugRucamAssessment, HepatotoxicityPatternScore, PatientData, PipelineIssue
-from domain.clinical.entities import ClinicalLabEntry, PatientLabTimeline, RagDocumentReference
+from domain.clinical.entities import RagDocumentReference
 from services.clinical.language import detect_clinical_language
 from services.clinical.hepatox_scoring import is_materially_in_report_language
 from services.clinical.report_finalizer import ReportFinalizer
@@ -138,45 +138,6 @@ def test_italian_clinician_report_wrappers_do_not_use_english_labels() -> None:
     assert "Bibliography source" not in rendered
     assert rendered.index("**Commento clinico**") < rendered.index("**RUCAM**")
     assert rendered.index("**RUCAM**") < rendered.index("**Report**")
-
-
-###############################################################################
-###############################################################################
-###############################################################################
-def test_deterministic_laboratory_section_rendering() -> None:
-    finalizer = ReportFinalizer()
-    section = finalizer.render_laboratory_section(
-        PatientLabTimeline(
-            entries=[
-                ClinicalLabEntry(
-                    marker_name="ALT",
-                    value=210,
-                    unit="U/L",
-                    source="laboratory_analysis",
-                )
-            ]
-        ),
-        "en",
-    )
-    assert "## Laboratory history" in section
-    assert "ALT: 210.0 U/L" in section
-
-
-###############################################################################
-def test_deterministic_bibliography_section_rendering() -> None:
-    finalizer = ReportFinalizer()
-    section = finalizer.render_bibliography_section(
-        [
-            {
-                "matched_livertox_name": "Amoxicillin",
-                "match_strategy": "cache",
-                "rxnav_validated": True,
-            }
-        ],
-        "en",
-    )
-    assert "## Bibliography" in section
-    assert "Amoxicillin" in section
 
 
 ###############################################################################

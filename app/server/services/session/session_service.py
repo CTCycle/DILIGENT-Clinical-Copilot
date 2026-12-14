@@ -224,42 +224,6 @@ class ClinicalSessionService(
             return base
         return min(base, max(float(cloud_cap_s), minimum_timeout_s))
 
-    # -------------------------------------------------------------------------
-    async def preprocess_unified_input(
-        self, request_payload: ClinicalSessionRequest
-    ) -> tuple[ClinicalSessionRequest, ClinicalSectionExtractionResult | None]:
-        clinical_input = (request_payload.clinical_input or "").strip()
-        if not clinical_input:
-            raise ServiceValidationError("Clinical input is required.")
-        parse_result = parse_initial_text_sections(clinical_input)
-        if parse_result.missing_required_sections or parse_result.malformed_sections:
-            details: list[str] = []
-            if parse_result.missing_required_sections:
-                details.append(
-                    "missing sections: "
-                    + ", ".join(parse_result.missing_required_sections)
-                )
-            if parse_result.malformed_sections:
-                details.append(
-                    "malformed sections: " + ", ".join(parse_result.malformed_sections)
-                )
-            raise ServiceValidationError(
-                "Clinical input sections are invalid (" + "; ".join(details) + ")."
-            )
-        extraction = build_section_extraction_from_initial_text(
-            parse_result,
-            clinical_input,
-        )
-        return (
-            request_payload.model_copy(
-                update={
-                    "anamnesis": extraction.anamnesis,
-                    "drugs": extraction.drugs,
-                    "laboratory_analysis": extraction.laboratory_analysis,
-                }
-            ),
-            extraction,
-        )
 
     # -------------------------------------------------------------------------
     def validate_assessment_prerequisites_without_llm(

@@ -9,9 +9,7 @@ from common.utils.languages import (
 )
 from domain.clinical.entities import (
     ClinicalPipelineValidationError,
-    DrugEntry,
     PatientData,
-    PatientDrugs,
     PipelineIssue,
 )
 from domain.clinical.validation import ValidationMessageBundle
@@ -56,33 +54,3 @@ def ensure_required_sections(
         raise ClinicalPipelineValidationError(issues=issues, message=issues[0].message)
 
 
-###############################################################################
-def has_timing_information(entry: DrugEntry) -> bool:
-    has_schedule = bool((entry.administration_pattern or "").strip()) or any(
-        slot > 0 for slot in (entry.daytime_administration or [])
-    )
-    return bool(
-        entry.therapy_start_date
-        or entry.suspension_date
-        or entry.temporal_classification == "temporal_known"
-        or entry.therapy_start_status is True
-        or entry.suspension_status is True
-        or has_schedule
-    )
-
-
-###############################################################################
-def ensure_timed_therapy_drug(
-    therapy_drugs: PatientDrugs,
-    *,
-    bundle: ValidationMessageBundle,
-) -> None:
-    if any(has_timing_information(entry) for entry in therapy_drugs.entries):
-        return
-    issue = PipelineIssue(
-        severity="error",
-        code="missing_timed_drug",
-        message=bundle.missing_timed_drug,
-        field="drugs",
-    )
-    raise ClinicalPipelineValidationError(issues=[issue], message=issue.message)

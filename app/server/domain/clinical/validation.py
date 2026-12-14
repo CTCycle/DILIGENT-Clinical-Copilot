@@ -11,5 +11,4 @@ from dataclasses import dataclass
 class ValidationMessageBundle:
     missing_anamnesis: str
     missing_visit_date: str
-    missing_timed_drug: str
     insufficient_labs: str

@@ -104,9 +104,6 @@ VALIDATION_MESSAGE_BUNDLES: dict[str, dict[str, str]] = {
     "en": {
         "missing_anamnesis": "Provide the anamnesis.",
         "missing_visit_date": "Provide the visit date.",
-        "missing_timed_drug": (
-            "Provide at least one drug with start, stop, or other timing information."
-        ),
         "insufficient_labs": (
             "Provide laboratory data sufficient to determine hepatotoxicity pattern, "
             "ideally dated ALT or AST, ALP, and bilirubin."
@@ -115,10 +112,6 @@ VALIDATION_MESSAGE_BUNDLES: dict[str, dict[str, str]] = {
     "it": {
         "missing_anamnesis": "Fornire l’anamnesi.",
         "missing_visit_date": "Fornire la data della visita.",
-        "missing_timed_drug": (
-            "Fornire almeno un farmaco con data di inizio, sospensione o altra "
-            "informazione temporale."
-        ),
         "insufficient_labs": (
             "Fornire dati laboratoristici sufficienti per determinare il pattern di "
             "epatotossicità, idealmente ALT o AST datati, ALP e bilirubina."
@@ -127,10 +120,6 @@ VALIDATION_MESSAGE_BUNDLES: dict[str, dict[str, str]] = {
     "de": {
         "missing_anamnesis": "Bitte Anamnese angeben.",
         "missing_visit_date": "Bitte Besuchsdatum angeben.",
-        "missing_timed_drug": (
-            "Bitte mindestens ein Arzneimittel mit Start-, Stopp- oder anderen "
-            "Zeitangaben angeben."
-        ),
         "insufficient_labs": (
             "Bitte ausreichend Laborwerte zur Bestimmung des Hepatotoxizitätsmusters "
             "angeben, idealerweise datiertes ALT oder AST, ALP und Bilirubin."
@@ -139,10 +128,6 @@ VALIDATION_MESSAGE_BUNDLES: dict[str, dict[str, str]] = {
     "fr": {
         "missing_anamnesis": "Veuillez fournir l’anamnèse.",
         "missing_visit_date": "Veuillez fournir la date de visite.",
-        "missing_timed_drug": (
-            "Veuillez fournir au moins un médicament avec une date de début, d’arrêt "
-            "ou une autre information temporelle."
-        ),
         "insufficient_labs": (
             "Veuillez fournir des données biologiques suffisantes pour déterminer le "
             "profil d’hépatotoxicité, idéalement ALT ou AST datés, PAL et bilirubine."
@@ -151,10 +136,6 @@ VALIDATION_MESSAGE_BUNDLES: dict[str, dict[str, str]] = {
     "es": {
         "missing_anamnesis": "Proporcione la anamnesis.",
         "missing_visit_date": "Proporcione la fecha de la visita.",
-        "missing_timed_drug": (
-            "Proporcione al menos un fármaco con fecha de inicio, suspensión u otra "
-            "información temporal."
-        ),
         "insufficient_labs": (
             "Proporcione datos de laboratorio suficientes para determinar el patrón de "
             "hepatotoxicidad, idealmente ALT o AST con fecha, FA y bilirrubina."

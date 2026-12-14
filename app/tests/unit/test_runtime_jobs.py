@@ -90,9 +90,6 @@ def test_running_cancel_remains_active_until_worker_exits() -> None:
     assert snapshot["status"] == "running"
     assert snapshot["stop_requested"] is True
     assert manager.is_job_running("runtime_test") is True
-    running = manager.get_running_job("runtime_test")
-    assert running is not None
-    assert running["job_id"] == job_id
     release.set()
     for _ in range(20):
         terminal = manager.get_job_status(job_id)
@@ -163,10 +160,9 @@ def test_job_running_checks_can_be_scoped() -> None:
         assert manager.is_job_running("runtime_test") is True
         assert manager.is_job_running("runtime_test", scope_key="scope:a") is True
         assert manager.is_job_running("runtime_test", scope_key="scope:b") is False
-        running = manager.get_running_job("runtime_test", scope_key="scope:a")
-        assert running is not None
-        assert running["job_id"] == job_id
-        assert running["scope_key"] == "scope:a"
+        snapshot = manager.get_job_status(job_id)
+        assert snapshot is not None
+        assert snapshot["scope_key"] == "scope:a"
     finally:
         manager.cancel_job(job_id)
         release.set()

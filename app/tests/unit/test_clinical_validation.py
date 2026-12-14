@@ -9,9 +9,7 @@ import pytest
 from domain.clinical import (
     ClinicalLabEntry,
     ClinicalPipelineValidationError,
-    DrugEntry,
     PatientData,
-    PatientDrugs,
     PatientLabTimeline,
 )
 from services.clinical.pattern_analyzer import HepatotoxicityPatternAnalyzer
@@ -19,7 +17,6 @@ from services.clinical.dili_pattern import DiliPatternEngine
 from services.clinical.validation import (
     build_validation_bundle,
     ensure_required_sections,
-    ensure_timed_therapy_drug,
 )
 
 
@@ -42,31 +39,6 @@ def test_missing_visit_date_raises_localized_error() -> None:
 
 
 ###############################################################################
-def test_missing_timed_drug_raises_error() -> None:
-    drugs = PatientDrugs(entries=[DrugEntry(name="Drug A", source="therapy")])
-    bundle = build_validation_bundle("en")
-    with pytest.raises(ClinicalPipelineValidationError) as exc_info:
-        ensure_timed_therapy_drug(drugs, bundle=bundle)
-    assert any(issue.code == "missing_timed_drug" for issue in exc_info.value.issues)
-
-
-###############################################################################
-def test_drug_schedule_counts_as_timing_information() -> None:
-    drugs = PatientDrugs(
-        entries=[
-            DrugEntry(
-                name="Levetiracetam",
-                source="therapy",
-                administration_pattern="1-0-0-1",
-                daytime_administration=[1, 0, 0, 1],
-            )
-        ]
-    )
-    bundle = build_validation_bundle("en")
-    ensure_timed_therapy_drug(drugs, bundle=bundle)
-
-
-###############################################################################
 def test_insufficient_pattern_labs_raise_blocker() -> None:
     analyzer = HepatotoxicityPatternAnalyzer()
     assessment = analyzer.assess_payload(PatientLabTimeline(entries=[]))
@@ -86,19 +58,6 @@ def test_non_critical_missing_data_does_not_block() -> None:
     )
     bundle = build_validation_bundle("en")
     ensure_required_sections(payload, bundle=bundle)
-    ensure_timed_therapy_drug(
-        PatientDrugs(
-            entries=[
-                DrugEntry(
-                    name="Drug A",
-                    source="therapy",
-                    therapy_start_status=True,
-                    therapy_start_date="2024-12-10",
-                )
-            ]
-        ),
-        bundle=bundle,
-    )
     assessment = HepatotoxicityPatternAnalyzer().assess_payload(
         PatientLabTimeline(
             entries=[

@@ -163,53 +163,6 @@ class ClinicalLabExtractor(ParserHost):
             return value
         return None
 
-    # -------------------------------------------------------------------------
-    def calculate_hepatic_pattern_from_lab_timeline(
-        self,
-        timeline: PatientLabTimeline,
-    ) -> str | None:
-        alt_entries = [
-            entry
-            for entry in timeline.entries
-            if entry.marker_name == "ALT"
-            and entry.value is not None
-            and entry.upper_limit_normal is not None
-            and entry.upper_limit_normal > 0
-        ]
-        alp_entries = [
-            entry
-            for entry in timeline.entries
-            if entry.marker_name == "ALP"
-            and entry.value is not None
-            and entry.upper_limit_normal is not None
-            and entry.upper_limit_normal > 0
-        ]
-        if not alt_entries or not alp_entries:
-            return None
-        peak_alt = max(
-            (
-                float(entry.value) / float(entry.upper_limit_normal)
-                for entry in alt_entries
-                if entry.value is not None and entry.upper_limit_normal is not None
-            ),
-            default=0.0,
-        )
-        peak_alp = max(
-            (
-                float(entry.value) / float(entry.upper_limit_normal)
-                for entry in alp_entries
-                if entry.value is not None and entry.upper_limit_normal is not None
-            ),
-            default=0.0,
-        )
-        if peak_alp <= 0:
-            return None
-        r_ratio = peak_alt / peak_alp
-        if r_ratio >= 5.0:
-            return "hepatocellular"
-        if r_ratio <= 2.0:
-            return "cholestatic"
-        return "mixed"
 
     # -------------------------------------------------------------------------
     @staticmethod

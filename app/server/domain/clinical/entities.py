@@ -317,16 +317,6 @@ class LlmClinicalSectionLineRangeDraft(BaseModel):
 
 
 ###############################################################################
-class LlmClinicalSectionExtractionDraft(BaseModel):
-    anamnesis: list[LlmClinicalSectionLineRangeDraft] = Field(default_factory=list)
-    drugs: list[LlmClinicalSectionLineRangeDraft] = Field(default_factory=list)
-    laboratory_analysis: list[LlmClinicalSectionLineRangeDraft] = Field(
-        default_factory=list
-    )
-    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
-
-
-###############################################################################
 class ClinicalSectionExtractionResult(BaseModel):
     source_text: str = Field(..., max_length=100000)
     anamnesis: str = Field(..., max_length=100000)

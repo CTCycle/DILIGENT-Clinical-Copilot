@@ -777,10 +777,6 @@ _ISSUE_PRESENTATIONS: dict[str, tuple[str, str]] = {
         "Laboratory analysis is missing",
         "The liver injury pattern and severity cannot be evaluated.",
     ),
-    "missing_timed_drug": (
-        "Medication timing is missing",
-        "Latency and exposure chronology cannot be evaluated reliably.",
-    ),
     "minimum_extraction_quality_not_met": (
         "Clinical extraction confidence is low",
         "Important facts may be incomplete or assigned to the wrong section.",

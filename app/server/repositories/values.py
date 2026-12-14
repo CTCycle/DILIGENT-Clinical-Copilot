@@ -107,11 +107,6 @@ def normalize_session_status(value: Any) -> str:
 
 
 ###############################################################################
-def join_values(values: set[str]) -> str | None:
-    return "; ".join(sorted({item.strip() for item in values if item.strip()})) or None
-
-
-###############################################################################
 def to_int(value: Any) -> int | None:
     normalized = normalize_string(value)
     try:

@@ -3,23 +3,8 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 
-from common.paths import CATALOGS_PATH
 from common.utils.catalog_loader import CatalogLoader
-from domain.llm.providers import CloudProviderDefinition
-
-
-###############################################################################
-def get_cloud_model_choices() -> dict[str, list[str]]:
-    payload = json.loads(
-        (Path(CATALOGS_PATH) / "cloud_providers.json").read_text(encoding="utf-8")
-    )
-    definitions = (
-        CloudProviderDefinition.model_validate(item) for item in payload["providers"]
-    )
-    return {item.provider_id: list(item.models) for item in definitions}
 
 
 ###############################################################################

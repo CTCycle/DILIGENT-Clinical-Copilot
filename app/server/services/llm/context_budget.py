@@ -62,24 +62,6 @@ class ContextPlan:
 
 
 ###############################################################################
-def calculate_input_budget(
-    *,
-    context_limit: int | None,
-    visible_output_reserve: int,
-    reasoning_reserve: int,
-    safety_reserve: int,
-) -> int | None:
-    if context_limit is None or context_limit <= 0:
-        return None
-    reserved = (
-        max(0, visible_output_reserve)
-        + max(0, reasoning_reserve)
-        + max(0, safety_reserve)
-    )
-    return max(0, context_limit - reserved)
-
-
-###############################################################################
 def _deduplicate_segments(
     segments: list[ContextSegment],
 ) -> tuple[list[ContextSegment], int]:

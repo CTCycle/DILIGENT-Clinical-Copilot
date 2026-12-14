@@ -10,7 +10,6 @@ from domain.clinical.entities import (
     EVIDENCE_SOURCE_LABELS,
     DrugClinicalAssessment,
     EvidenceSelection,
-    PatientLabTimeline,
     RagDocumentReference,
 )
 from services.clinical.report_language import (
@@ -448,37 +447,6 @@ class ReportFinalizer:
         normalized_score = score.strip() if score else ""
         return f"{normalized_name or 'Unnamed drug'} - LiverTox score {normalized_score or NOT_AVAILABLE_TEXT}"
 
-    # -------------------------------------------------------------------------
-    def render_laboratory_section(
-        self, lab_timeline: PatientLabTimeline | None, language: str
-    ) -> str:
-        lines = [f"## {report_heading('laboratory_history', language)}", ""]
-        if lab_timeline is None or not lab_timeline.entries:
-            lines.append(phrase("not_available", language))
-            return "\n".join(lines).strip()
-        for entry in lab_timeline.entries:
-            value = (
-                entry.value if entry.value is not None else (entry.value_text or "?")
-            )
-            lines.append(f"- {entry.marker_name}: {value} {entry.unit or ''}".strip())
-        return "\n".join(lines).strip()
-
-    # -------------------------------------------------------------------------
-    def render_bibliography_section(
-        self, matches: list[dict[str, Any]], language: str
-    ) -> str:
-        lines = [f"## {report_heading('bibliography', language)}", ""]
-        for match in matches:
-            name = str(
-                match.get("matched_livertox_name") or match.get("extracted_name") or ""
-            ).strip()
-            if name:
-                strategy = str(match.get("match_strategy") or "unknown").strip()
-                status = str(match.get("terminology_status") or "unresolved").strip()
-                lines.append(f"- {name} ({strategy}, {status})")
-        if len(lines) == 2:
-            lines.append(phrase("not_available", language))
-        return "\n".join(lines).strip()
 
     # -------------------------------------------------------------------------
     async def finalize_report(

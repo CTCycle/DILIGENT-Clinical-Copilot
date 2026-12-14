@@ -283,20 +283,6 @@ class JobManager:
                     return True
         return False
 
-    # -------------------------------------------------------------------------
-    def get_running_job(
-        self, job_type: str, *, scope_key: str | None = None
-    ) -> dict[str, Any] | None:
-        with self.lock:
-            states = list(self.jobs.values())
-        for state in states:
-            if state.job_type != job_type:
-                continue
-            if scope_key is not None and state.scope_key != scope_key:
-                continue
-            if state.status in ("pending", "running"):
-                return state.snapshot()
-        return None
 
     # -------------------------------------------------------------------------
     def list_jobs(self, job_type: str | None = None) -> list[dict[str, Any]]:

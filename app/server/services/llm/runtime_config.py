@@ -257,15 +257,6 @@ class LLMRuntimeConfig:
     def get_clinical_model(cls) -> str:
         return cls._role_model("clinical")
 
-    # -------------------------------------------------------------------------
-    @classmethod
-    def get_revision_model(cls) -> str:
-        return cls._role_model("revision")
-
-    # -------------------------------------------------------------------------
-    @classmethod
-    def get_timeline_model(cls) -> str:
-        return cls._role_model("timeline")
 
     # -------------------------------------------------------------------------
     @classmethod

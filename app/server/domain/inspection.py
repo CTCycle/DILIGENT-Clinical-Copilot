@@ -229,56 +229,6 @@ class SessionVersionDetailResponse(BaseModel):
 
 
 ###############################################################################
-class RevisionEntityDiff(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    entity_type: str
-    normalized_name: str | None = None
-    source_section: str | None = None
-    change_type: Literal[
-        "added",
-        "removed",
-        "corrected",
-        "replaced",
-        "unresolved",
-        "unchanged",
-    ]
-    summary: str
-    requires_human_review: bool = False
-    left_entity: dict[str, Any] | None = None
-    right_entity: dict[str, Any] | None = None
-
-
-###############################################################################
-class ReportTextDiff(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    changed: bool
-    left_character_count: int
-    right_character_count: int
-    left_line_count: int
-    right_line_count: int
-    similarity_ratio: float
-    diff_lines: list[str] = Field(default_factory=list)
-
-
-###############################################################################
-class RevisionQaSummary(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    left_llm_qa_status: str
-    right_llm_qa_status: str
-    left_clinical_review_status: str
-    right_clinical_review_status: str
-    left_version_status: str
-    right_version_status: str
-    left_warning_count: int = 0
-    right_warning_count: int = 0
-    left_blocking_issue_count: int = 0
-    right_blocking_issue_count: int = 0
-    left_finding_count: int = 0
-    right_finding_count: int = 0
-    manual_review_required: bool = False
-
-
-###############################################################################
 class RevisionPipelineRunResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pipeline_run_id: str

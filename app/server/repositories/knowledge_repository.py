@@ -10,11 +10,9 @@ from typing import Any, cast
 
 import pandas as pd
 from sqlalchemy import and_, delete, exists, func, or_, select, update
-from sqlalchemy.orm import Session, selectinload
 
 from common.constants import (
     DRUG_NAME_ALLOWED_PATTERN,
-    LIVERTOX_COLUMNS,
     LIVERTOX_REQUIRED_COLUMNS,
 )
 from common.utils.text_utils import (
@@ -31,7 +29,6 @@ from repositories.database.upsert import (
     upsert_drug_aliases,
     upsert_livertox_monographs,
 )
-from repositories.queries.drugs import DrugRepositoryQueries
 from repositories.schemas.knowledge import (
     Drug,
     DrugAlias,
@@ -202,85 +199,6 @@ class KnowledgeRepository:
             except Exception:
                 db_session.rollback()
                 raise
-
-    # -------------------------------------------------------------------------
-    def get_livertox_records(self) -> pd.DataFrame:
-        with self.session_factory() as db_session:
-            drugs = (
-                db_session.execute(
-                    select(Drug)
-                    .join(Drug.monographs)
-                    .options(selectinload(Drug.monographs), selectinload(Drug.aliases))
-                    .order_by(Drug.id.asc())
-                )
-                .scalars()
-                .unique()
-                .all()
-            )
-        records: list[dict[str, Any]] = []
-        for drug in drugs:
-            grouped = self.group_aliases_by_kind(list(drug.aliases))
-            monographs = sorted(
-                drug.monographs,
-                key=lambda item: (
-                    self.to_sortable_text(item.drug_name_norm),
-                    self.to_sortable_text(item.source_last_modified),
-                    self.to_sortable_text(item.source_url),
-                    self.to_sortable_text(item.nbk_id),
-                    int(item.id),
-                ),
-            )
-            for monograph in monographs:
-                records.append(
-                    {
-                        "drug_name": repository_values.normalize_string(
-                            drug.canonical_name
-                        ),
-                        "nbk_id": repository_values.normalize_string(monograph.nbk_id),
-                        "ingredient": repository_values.join_values(
-                            grouped.get("ingredient", set())
-                        ),
-                        "brand_name": repository_values.join_values(
-                            grouped.get("brand", set())
-                        ),
-                        "synonyms": repository_values.join_values(
-                            grouped.get("synonym", set())
-                        ),
-                        "excerpt": repository_values.normalize_string(
-                            monograph.excerpt
-                        ),
-                        "likelihood_score": repository_values.normalize_string(
-                            monograph.likelihood_score
-                        ),
-                        "last_update": repository_values.normalize_string(
-                            monograph.last_update
-                        ),
-                        "reference_count": monograph.reference_count,
-                        "year_approved": monograph.year_approved,
-                        "agent_classification": repository_values.normalize_string(
-                            monograph.agent_classification
-                        ),
-                        "primary_classification": repository_values.normalize_string(
-                            monograph.primary_classification
-                        ),
-                        "secondary_classification": repository_values.normalize_string(
-                            monograph.secondary_classification
-                        ),
-                        "include_in_livertox": monograph.include_in_livertox,
-                        "source_url": repository_values.normalize_string(
-                            monograph.source_url
-                        ),
-                        "source_last_modified": repository_values.normalize_string(
-                            monograph.source_last_modified
-                        ),
-                    }
-                )
-        frame = pd.DataFrame(records)
-        if frame.empty:
-            return pd.DataFrame(columns=LIVERTOX_COLUMNS)
-        return frame.where(pd.notnull(frame), cast(Any, None)).reindex(
-            columns=LIVERTOX_COLUMNS
-        )
 
 
     # -------------------------------------------------------------------------
@@ -527,17 +445,6 @@ class KnowledgeRepository:
 
 
     # -------------------------------------------------------------------------
-    def get_monograph_by_key(
-        self, db_session: Session, monograph_key: str
-    ) -> LiverToxMonograph | None:
-        return (
-            db_session.execute(DrugRepositoryQueries.monograph_by_key(monograph_key))
-            .scalars()
-            .first()
-        )
-
-
-    # -------------------------------------------------------------------------
     def extract_text_candidates(self, value: Any) -> list[str]:
         collected: list[str] = []
         if isinstance(value, list):
@@ -566,29 +473,6 @@ class KnowledgeRepository:
             if normalized is not None:
                 unique.setdefault(normalized.casefold(), normalized)
         return list(unique.values())
-
-    # -------------------------------------------------------------------------
-    def group_aliases_by_kind(self, aliases: list[DrugAlias]) -> dict[str, set[str]]:
-        grouped: dict[str, set[str]] = {}
-        for alias in aliases:
-            alias_value = repository_values.normalize_string(alias.alias)
-            alias_kind = repository_values.normalize_string(alias.alias_kind)
-            if alias_value and alias_kind:
-                grouped.setdefault(alias_kind.casefold(), set()).add(alias_value)
-        return grouped
-
-    # -------------------------------------------------------------------------
-    def alias_model_values_for_kind(
-        self, aliases: list[DrugAlias], alias_kind: str
-    ) -> set[str]:
-        return {
-            normalized
-            for alias in aliases
-            if (repository_values.normalize_string(alias.alias_kind) or "").casefold()
-            == alias_kind.casefold()
-            for normalized in [repository_values.normalize_string(alias.alias)]
-            if normalized is not None
-        }
 
 
     # -------------------------------------------------------------------------

@@ -36,35 +36,6 @@ def _build_service() -> ClinicalSessionService:
 
 
 ###############################################################################
-def test_preprocess_unified_input_accepts_fragment_aggregated_sections() -> None:
-    input_text = (
-        "# Anamnesis\nA1\nA2\n\n# Current therapy\nD\n\n# Laboratory analysis\nL"
-    )
-    service = _build_service()
-    request = ClinicalSessionRequest(clinical_input=input_text)
-    preprocessed, returned_extraction = asyncio.run(
-        service.preprocess_unified_input(request)
-    )
-
-    assert "A1" in (preprocessed.anamnesis or "")
-    assert "A2" in (preprocessed.anamnesis or "")
-    assert preprocessed.drugs == "D"
-    assert preprocessed.laboratory_analysis == "L"
-    assert returned_extraction is not None
-
-
-###############################################################################
-def test_preprocess_unified_input_rejects_invalid_sections() -> None:
-    service = _build_service()
-    request = ClinicalSessionRequest(clinical_input="raw input")
-
-    with pytest.raises(
-        ServiceValidationError, match="Clinical input sections are invalid"
-    ):
-        asyncio.run(service.preprocess_unified_input(request))
-
-
-###############################################################################
 def test_prepare_structured_clinical_input_returns_patient_payload_and_metadata(
     monkeypatch,
 ) -> None:

@@ -67,13 +67,6 @@ def test_invalid_launch_blocks_job_start_before_preprocess(
         lambda req: type("P", (), {"ready": True, "blocking_issues": []})(),
     )
     monkeypatch.setattr(
-        service,
-        "preprocess_unified_input",
-        lambda request_payload: (_ for _ in ()).throw(
-            AssertionError("preprocess should not run")
-        ),
-    )
-    monkeypatch.setattr(
         service.knowledge_repository,
         "list_livertox_catalog",
         lambda **kwargs: ([{"id": 1}] * livertox_rows, livertox_rows),

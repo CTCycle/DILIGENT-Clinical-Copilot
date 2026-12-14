@@ -8,7 +8,6 @@ import os
 from collections.abc import Awaitable, Callable
 from typing import Any, Literal, TypeAlias
 
-import httpx
 
 ProviderName = Literal["openai", "gemini"]
 RuntimePurpose = Literal["clinical", "parser"]
@@ -90,17 +89,3 @@ def normalize_model_content(content: Any) -> dict[str, Any] | str:
     return str(content)
 
 
-###############################################################################
-def map_ollama_exception(exc: Exception) -> OllamaError:
-    if isinstance(exc, OllamaError):
-        return exc
-    if isinstance(exc, TimeoutError):
-        return OllamaTimeout("Timed out waiting for Ollama response")
-    if isinstance(exc, httpx.TimeoutException):
-        return OllamaTimeout("Timed out waiting for Ollama response")
-    if isinstance(exc, httpx.RequestError):
-        return OllamaError(f"Ollama request failed: {exc}")
-    error_name = exc.__class__.__name__.lower()
-    if "timeout" in error_name:
-        return OllamaTimeout("Timed out waiting for Ollama response")
-    return OllamaError(f"Ollama request failed: {exc}")

@@ -8,7 +8,6 @@ from contextlib import contextmanager
 import re
 import sqlite3
 
-SQL_IDENTIFIER_RE = re.compile(r"^[A-Za-z_]\w*$", re.ASCII)
 POSTGRES_DATABASE_NAME_RE = re.compile(r"^\w[\w-]{0,62}$", re.ASCII)
 
 

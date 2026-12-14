@@ -275,20 +275,6 @@ def test_extracts_explicit_pattern() -> None:
 
 
 ###############################################################################
-def test_calculates_pattern_from_alt_alp_with_uln() -> None:
-    extractor = ClinicalLabExtractor(client=FakeLabClient([]))
-    timeline = PatientData(
-        laboratory_analysis="ALT 300 U/L (ULN 40), ALP 120 U/L (ULN 120)",
-        drugs="Drug A",
-    )
-    parsed, _ = asyncio.run(extractor.extract_from_payload(timeline))
-    assert (
-        extractor.calculate_hepatic_pattern_from_lab_timeline(parsed)
-        == "hepatocellular"
-    )
-
-
-###############################################################################
 def test_case_style_lab_lines_extract_multiple_grounded_values() -> None:
     extractor = ClinicalLabExtractor(
         client=FakeLabClient([LabExtractionPayload(entries=[], onset_context=None)])

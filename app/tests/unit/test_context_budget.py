@@ -6,7 +6,6 @@ from __future__ import annotations
 from services.llm.context_budget import (
     ContextSegment,
     build_context_plan,
-    calculate_input_budget,
     estimate_tokens,
 )
 
@@ -94,14 +93,3 @@ def test_unknown_capacity_does_not_invent_a_context_ceiling() -> None:
     assert [segment.key for segment in plan.selected] == ["one"]
 
 
-###############################################################################
-def test_reserve_exhaustion_never_makes_input_budget_negative() -> None:
-    assert (
-        calculate_input_budget(
-            context_limit=100,
-            visible_output_reserve=80,
-            reasoning_reserve=40,
-            safety_reserve=20,
-        )
-        == 0
-    )

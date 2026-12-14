@@ -61,38 +61,6 @@ LIVERTOX_REQUIRED_COLUMNS = [
     "synonyms",
 ]
 
-LIVERTOX_COLUMNS = [
-    "drug_name",
-    "nbk_id",
-    "ingredient",
-    "brand_name",
-    "synonyms",
-    "excerpt",
-    "likelihood_score",
-    "last_update",
-    "reference_count",
-    "year_approved",
-    "agent_classification",
-    "primary_classification",
-    "secondary_classification",
-    "include_in_livertox",
-    "source_url",
-    "source_last_modified",
-]
-
-LIVERTOX_MASTER_COLUMNS = [
-    "drug_name",
-    "likelihood_score",
-    "last_update",
-    "reference_count",
-    "year_approved",
-    "agent_classification",
-    "primary_classification",
-    "secondary_classification",
-    "include_in_livertox",
-    "source_url",
-    "source_last_modified",
-]
 
 # [EXTERNAL DATA SOURCES - API URLS]
 NCBI_EUTILS_BASE_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"

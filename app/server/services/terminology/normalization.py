@@ -61,10 +61,6 @@ _QUALIFIER_WORDS = frozenset(
     }
 )
 _SKELETON_RULES = (("ph", "f"), ("th", "t"), ("ch", "c"), ("ae", "e"), ("oe", "e"), ("y", "i"), ("k", "c"))
-_RELEASE_WORDS = frozenset(
-    {"er", "xr", "xl", "sr", "cr", "dr", "la", "retard", "zok", "extended", "delayed",
-     "modified", "prolonged", "depot"}
-)
 
 # Latin pharmacopoeial salt and hydrate words (Swissmedic composition style).
 _LATIN_CATIONS = {
