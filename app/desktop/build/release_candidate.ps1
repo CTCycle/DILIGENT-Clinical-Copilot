@@ -3,7 +3,7 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('Source', 'Record', 'Candidate', 'Verify', 'Publish')][string]$Action,
+    [Parameter(Mandatory = $true)][ValidateSet('Source', 'Record', 'Candidate', 'Publish')][string]$Action,
     [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [string]$CandidateRunId,
     [string]$ArtifactDirectory = 'release'
@@ -138,7 +138,7 @@ switch ($Action) {
         $receipt | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $ArtifactDirectory 'candidate.json') -Encoding utf8
         "Unsigned candidate $sha, run $env:GITHUB_RUN_ID`n$($receipt.files | ConvertTo-Json)" >> $env:GITHUB_STEP_SUMMARY
     }
-    { $_ -in 'Verify', 'Publish' } {
+    'Publish' {
         Assert-Source
         Assert-Environment
         $run = Assert-CandidateRun
@@ -152,45 +152,43 @@ switch ($Action) {
         $smokePath = Join-Path $ArtifactDirectory 'qa/smoke.json'
         if ((Get-FileHash $smokePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $receipt.smoke_sha256) { throw 'Windows lifecycle receipt digest mismatch.' }
         Assert-Artifacts $receipt $ArtifactDirectory
-        if ($Action -eq 'Publish') {
-            # These checks run again immediately before the first public mutation.
-            Assert-Source
-            & gh api --method POST "repos/$repo/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw 'Could not create the verified release tag.' }
-            $notes = Join-Path $ArtifactDirectory 'release-notes.md'
-            @("Validated source: $sha", "Candidate: $($run.html_url)", "Operator evidence: $env:OPERATOR_EVIDENCE", '', '**Unsigned distribution:** these binaries have no publisher signature. Windows may show an unknown-publisher or SmartScreen warning.', '', 'The attached binaries are the tested candidate; no rebuild was performed.') | Set-Content $notes
-            & gh release create $tag --repo $repo --verify-tag --draft --title "DILIGENT Clinical Copilot $tag" --notes-file $notes
-            if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed; the tag remains for investigation.' }
-            foreach ($file in @($files) + @('candidate.json')) {
-                & gh release upload $tag (Join-Path $ArtifactDirectory $file) --repo $repo
-                if ($LASTEXITCODE -ne 0) { throw "Draft asset upload failed: $file" }
-            }
-            $download = Join-Path 'assets/QA/release-gates' "published-verification-$env:GITHUB_RUN_ID"
-            New-Item -ItemType Directory -Path $download -Force | Out-Null
-            & gh release download $tag --repo $repo --dir $download
-            if ($LASTEXITCODE -ne 0) { throw 'Draft asset readback failed.' }
-            Assert-Artifacts $receipt $download
-            if ((Get-FileHash (Join-Path $download 'candidate.json')).Hash -ne (Get-FileHash (Join-Path $ArtifactDirectory 'candidate.json')).Hash) {
-                throw 'Published candidate provenance receipt differs from preparation.'
-            }
-            # Launch the downloaded bytes, not a newly built or original local EXE.
-            $releaseRoot = Join-Path (Resolve-Path '.').Path 'release'
-            if ((Resolve-Path -LiteralPath $ArtifactDirectory).Path -ne $releaseRoot) { throw 'Publication expects the release artifact directory.' }
-            foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $download $file) -Destination (Join-Path $releaseRoot $file) -Force }
-            & "$PSScriptRoot/smoke_release.ps1" -Version $Version -DesktopTarget Portable -RequireUnsigned -ReportDirectory (Join-Path (Resolve-Path 'assets/QA').Path "release-gates/published-smoke-$env:GITHUB_RUN_ID") | Out-Null
-            Assert-SynchronizedSource
-            & gh release edit $tag --repo $repo --draft=false --latest
-            if ($LASTEXITCODE -ne 0) { throw 'Publishing the verified draft release failed.' }
-            $publicDownload = Join-Path 'assets/QA/release-gates' "public-readback-$env:GITHUB_RUN_ID"
-            New-Item -ItemType Directory -Path $publicDownload -Force | Out-Null
-            & gh release download $tag --repo $repo --dir $publicDownload
-            if ($LASTEXITCODE -ne 0) { throw 'Public release download failed.' }
-            Assert-Artifacts $receipt $publicDownload
-            $published = Read-GitHub "repos/$repo/releases/tags/$tag"
-            $ref = Read-GitHub "repos/$repo/git/ref/tags/$tag"
-            $latest = Read-GitHub "repos/$repo/releases/latest"
-            if ($published.draft -or $ref.object.sha -ne $sha -or $latest.tag_name -ne $tag) { throw 'External release/tag/latest verification failed.' }
-            "Published: $($published.html_url)" >> $env:GITHUB_STEP_SUMMARY
+        # These checks run again immediately before the first public mutation.
+        Assert-Source
+        & gh api --method POST "repos/$repo/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Could not create the verified release tag.' }
+        $notes = Join-Path $ArtifactDirectory 'release-notes.md'
+        @("Validated source: $sha", "Candidate: $($run.html_url)", "Operator evidence: $env:OPERATOR_EVIDENCE", '', '**Unsigned distribution:** these binaries have no publisher signature. Windows may show an unknown-publisher or SmartScreen warning.', '', 'The attached binaries are the tested candidate; no rebuild was performed.') | Set-Content $notes
+        & gh release create $tag --repo $repo --verify-tag --draft --title "DILIGENT Clinical Copilot $tag" --notes-file $notes
+        if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed; the tag remains for investigation.' }
+        foreach ($file in @($files) + @('candidate.json')) {
+            & gh release upload $tag (Join-Path $ArtifactDirectory $file) --repo $repo
+            if ($LASTEXITCODE -ne 0) { throw "Draft asset upload failed: $file" }
         }
+        $download = Join-Path 'assets/QA/release-gates' "published-verification-$env:GITHUB_RUN_ID"
+        New-Item -ItemType Directory -Path $download -Force | Out-Null
+        & gh release download $tag --repo $repo --dir $download
+        if ($LASTEXITCODE -ne 0) { throw 'Draft asset readback failed.' }
+        Assert-Artifacts $receipt $download
+        if ((Get-FileHash (Join-Path $download 'candidate.json')).Hash -ne (Get-FileHash (Join-Path $ArtifactDirectory 'candidate.json')).Hash) {
+            throw 'Published candidate provenance receipt differs from preparation.'
+        }
+        # Launch the downloaded bytes, not a newly built or original local EXE.
+        $releaseRoot = Join-Path (Resolve-Path '.').Path 'release'
+        if ((Resolve-Path -LiteralPath $ArtifactDirectory).Path -ne $releaseRoot) { throw 'Publication expects the release artifact directory.' }
+        foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $download $file) -Destination (Join-Path $releaseRoot $file) -Force }
+        & "$PSScriptRoot/smoke_release.ps1" -Version $Version -DesktopTarget Portable -RequireUnsigned -ReportDirectory (Join-Path (Resolve-Path 'assets/QA').Path "release-gates/published-smoke-$env:GITHUB_RUN_ID") | Out-Null
+        Assert-SynchronizedSource
+        & gh release edit $tag --repo $repo --draft=false --latest
+        if ($LASTEXITCODE -ne 0) { throw 'Publishing the verified draft release failed.' }
+        $publicDownload = Join-Path 'assets/QA/release-gates' "public-readback-$env:GITHUB_RUN_ID"
+        New-Item -ItemType Directory -Path $publicDownload -Force | Out-Null
+        & gh release download $tag --repo $repo --dir $publicDownload
+        if ($LASTEXITCODE -ne 0) { throw 'Public release download failed.' }
+        Assert-Artifacts $receipt $publicDownload
+        $published = Read-GitHub "repos/$repo/releases/tags/$tag"
+        $ref = Read-GitHub "repos/$repo/git/ref/tags/$tag"
+        $latest = Read-GitHub "repos/$repo/releases/latest"
+        if ($published.draft -or $ref.object.sha -ne $sha -or $latest.tag_name -ne $tag) { throw 'External release/tag/latest verification failed.' }
+        "Published: $($published.html_url)" >> $env:GITHUB_STEP_SUMMARY
     }
 }

@@ -1,7 +1,6 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-#[cfg(windows)]
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE},
     System::{
@@ -14,12 +13,10 @@ use windows_sys::Win32::{
     },
 };
 
-#[cfg(windows)]
 pub struct WindowsJob {
     handle: HANDLE,
 }
 
-#[cfg(windows)]
 impl WindowsJob {
     pub fn attach(process_id: u32) -> Result<Self, String> {
         unsafe {
@@ -57,27 +54,14 @@ impl WindowsJob {
     }
 }
 
-#[cfg(windows)]
 unsafe impl Send for WindowsJob {}
 
-#[cfg(windows)]
 unsafe impl Sync for WindowsJob {}
 
-#[cfg(windows)]
 impl Drop for WindowsJob {
     fn drop(&mut self) {
         unsafe {
             CloseHandle(self.handle);
         }
-    }
-}
-
-#[cfg(not(windows))]
-pub struct WindowsJob;
-
-#[cfg(not(windows))]
-impl WindowsJob {
-    pub fn attach(_process_id: u32) -> Result<Self, String> {
-        Ok(Self)
     }
 }

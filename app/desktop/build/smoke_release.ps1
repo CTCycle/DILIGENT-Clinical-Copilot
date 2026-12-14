@@ -1,6 +1,8 @@
 # Copyright © 2023–2025 Thomas Virdis
 # Licensed under the GNU General Public License, version 3 or later.
 
+#Requires -Version 7.0
+
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
@@ -158,7 +160,7 @@ function Wait-Http([string]$uri, [int]$timeoutSeconds = 60) {
     $lastError = $null
     while ((Get-Date) -lt $deadline) {
         try {
-            $response = Invoke-WebRequest -UseBasicParsing -Uri $uri -TimeoutSec 5
+            $response = Invoke-WebRequest -Uri $uri -TimeoutSec 5
             if ($response.StatusCode -eq 200) { return $response }
             $lastError = "HTTP $($response.StatusCode)"
         }
@@ -181,34 +183,11 @@ function Wait-HttpStatus(
     $lastError = $null
     while ((Get-Date) -lt $deadline) {
         try {
-            # Windows PowerShell 5.1 does not expose -SkipHttpErrorCheck. A
-            # non-2xx response is surfaced through the exception response in
-            # that host, while PowerShell 7 can return it normally.
-            $invokeArguments = @{
-                UseBasicParsing = $true
-                Uri = $uri
-                TimeoutSec = 5
-            }
-            if ($Headers.Count -gt 0) { $invokeArguments.Headers = $Headers }
-            if ((Get-Command Invoke-WebRequest).Parameters.ContainsKey('SkipHttpErrorCheck')) {
-                $invokeArguments.SkipHttpErrorCheck = $true
-            }
-            $response = Invoke-WebRequest @invokeArguments
+            $response = Invoke-WebRequest -Uri $uri -TimeoutSec 5 -Headers $Headers -SkipHttpErrorCheck
             $lastStatus = [int]$response.StatusCode
             if ($lastStatus -eq $expectedStatus) { return $response }
         }
         catch {
-            $errorResponse = $_.Exception.Response
-            if ($null -ne $errorResponse) {
-                try {
-                    $lastStatus = [int]$errorResponse.StatusCode
-                    if ($lastStatus -eq $expectedStatus) {
-                        return [pscustomobject]@{ StatusCode = $lastStatus }
-                    }
-                }
-                catch {
-                }
-            }
             $lastError = $_.Exception.Message
         }
         Start-Sleep -Milliseconds 500
@@ -274,7 +253,7 @@ function Assert-PackagedApiSurface([string]$baseUri) {
         }
     }
 
-    $preflight = Invoke-WebRequest -UseBasicParsing `
+    $preflight = Invoke-WebRequest `
         -Uri ($baseUri.TrimEnd('/') + '/api/model-config') -Method Options -Headers @{
             Origin = 'http://tauri.localhost'
             'Access-Control-Request-Method' = 'GET'
