@@ -24,11 +24,11 @@ from domain.llm.transports import (
 from services.llm.transports.base import (
     StructuredTransportMixin,
     call_with_retries,
+    check_request_active,
     normalize_finish_reason,
     request_output_token_limit,
     validate_request_capabilities,
 )
-from services.llm.transports.errors import TransportCancellation
 from services.llm.model_capabilities import catalog_capability_metadata
 
 
@@ -188,14 +188,6 @@ class GeminiTransport(StructuredTransportMixin):
         return types.ThinkingConfig(thinking_level=sdk_level)
 
     # -------------------------------------------------------------------------
-    @staticmethod
-    def _check_active(request: ChatRequest) -> None:
-        if request.cancel_check is not None and request.cancel_check():
-            raise TransportCancellation("LLM request cancelled")
-        if request.deadline_at is not None and asyncio.get_running_loop().time() >= request.deadline_at:
-            raise TimeoutError("LLM request deadline exceeded")
-
-    # -------------------------------------------------------------------------
     @classmethod
     def _result(cls, response: object) -> ChatResult:
         candidates = cls._value(response, "candidates", [])
@@ -251,7 +243,7 @@ class GeminiTransport(StructuredTransportMixin):
 
     # -------------------------------------------------------------------------
     async def chat(self, request: ChatRequest) -> ChatResult:
-        self._check_active(request)
+        check_request_active(request)
         _, contents = self._contents(request.messages)
         validate_request_capabilities(request.model_copy(update={"stream": False}))
         response = await call_with_retries(
@@ -288,7 +280,7 @@ class GeminiTransport(StructuredTransportMixin):
 
     # -------------------------------------------------------------------------
     async def stream(self, request: ChatRequest) -> AsyncIterator[ChatStreamEvent]:
-        self._check_active(request)
+        check_request_active(request)
         validate_request_capabilities(request.model_copy(update={"stream": True}))
         _, contents = self._contents(request.messages)
         events: queue.Queue[object] = queue.Queue()
@@ -307,7 +299,7 @@ class GeminiTransport(StructuredTransportMixin):
         completed = False
         try:
             while True:
-                self._check_active(request)
+                check_request_active(request)
                 item = await asyncio.to_thread(events.get)
                 if item is sentinel:
                     break

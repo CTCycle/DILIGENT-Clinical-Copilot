@@ -120,6 +120,17 @@ def validate_request_capabilities(request: ChatRequest) -> None:
 
 
 ###############################################################################
+def check_request_active(request: ChatRequest) -> None:
+    if request.cancel_check is not None and request.cancel_check():
+        raise TransportCancellation("LLM request cancelled")
+    if (
+        request.deadline_at is not None
+        and asyncio.get_running_loop().time() >= request.deadline_at
+    ):
+        raise TimeoutError("LLM request deadline exceeded")
+
+
+###############################################################################
 def request_output_token_limit(request: ChatRequest) -> int | None:
     """Return the provider limit needed for visible output plus reasoning."""
 

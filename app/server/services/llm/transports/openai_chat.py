@@ -24,13 +24,13 @@ from domain.llm.transports import (
 from services.llm.transports.base import (
     StructuredTransportMixin,
     call_with_retries,
+    check_request_active,
     checked_http_call,
     enter_async_context_with_retries,
     request_output_token_limit,
     normalize_finish_reason,
     validate_request_capabilities,
 )
-from services.llm.transports.errors import TransportCancellation
 from services.llm.model_capabilities import catalog_capability_metadata
 
 
@@ -219,16 +219,6 @@ class OpenAIChatTransport(StructuredTransportMixin):
 
     # -------------------------------------------------------------------------
     @staticmethod
-    def _check_active(request: ChatRequest) -> None:
-        if request.cancel_check is not None and request.cancel_check():
-            raise TransportCancellation("LLM request cancelled")
-        if request.deadline_at is not None:
-            now = asyncio.get_running_loop().time()
-            if now >= request.deadline_at:
-                raise TimeoutError("LLM request deadline exceeded")
-
-    # -------------------------------------------------------------------------
-    @staticmethod
     def _parse_arguments(raw: object) -> tuple[dict[str, Any], str | None]:
         if isinstance(raw, dict):
             return dict(raw), None
@@ -320,7 +310,7 @@ class OpenAIChatTransport(StructuredTransportMixin):
 
     # -------------------------------------------------------------------------
     async def chat(self, request: ChatRequest) -> ChatResult:
-        self._check_active(request)
+        check_request_active(request)
         payload = self._request_payload(request, stream=False)
 
         post_checked = partial(
@@ -338,7 +328,7 @@ class OpenAIChatTransport(StructuredTransportMixin):
             while not operation.done():
                 await asyncio.wait({operation}, timeout=0.25)
                 if not operation.done():
-                    self._check_active(request)
+                    check_request_active(request)
             response = operation.result()
         except BaseException:
             if not operation.done():
@@ -352,7 +342,7 @@ class OpenAIChatTransport(StructuredTransportMixin):
 
     # -------------------------------------------------------------------------
     async def stream(self, request: ChatRequest) -> AsyncIterator[ChatStreamEvent]:
-        self._check_active(request)
+        check_request_active(request)
         payload = self._request_payload(request, stream=True)
         if (
             request.capabilities is None
@@ -385,7 +375,7 @@ class OpenAIChatTransport(StructuredTransportMixin):
                 None,
             )
             async for line in response.aiter_lines():
-                self._check_active(request)
+                check_request_active(request)
                 if not line:
                     continue
                 data_line = line[5:].strip() if line.startswith("data:") else line.strip()

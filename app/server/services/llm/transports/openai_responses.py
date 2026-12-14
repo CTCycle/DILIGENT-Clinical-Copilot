@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import AsyncIterator, Mapping
 from typing import Any
@@ -23,11 +22,11 @@ from domain.llm.transports import (
 from services.llm.transports.base import (
     StructuredTransportMixin,
     call_with_retries,
+    check_request_active,
     normalize_finish_reason,
     request_output_token_limit,
     validate_request_capabilities,
 )
-from services.llm.transports.errors import TransportCancellation
 from services.llm.model_capabilities import catalog_capability_metadata
 
 
@@ -151,14 +150,6 @@ class OpenAIResponsesTransport(StructuredTransportMixin):
 
     # -------------------------------------------------------------------------
     @staticmethod
-    def _check_active(request: ChatRequest) -> None:
-        if request.cancel_check is not None and request.cancel_check():
-            raise TransportCancellation("LLM request cancelled")
-        if request.deadline_at is not None and asyncio.get_running_loop().time() >= request.deadline_at:
-            raise TimeoutError("LLM request deadline exceeded")
-
-    # -------------------------------------------------------------------------
-    @staticmethod
     def _value(item: object, name: str, default: object = None) -> object:
         if isinstance(item, dict):
             return item.get(name, default)
@@ -227,7 +218,7 @@ class OpenAIResponsesTransport(StructuredTransportMixin):
 
     # -------------------------------------------------------------------------
     async def chat(self, request: ChatRequest) -> ChatResult:
-        self._check_active(request)
+        check_request_active(request)
         response = await call_with_retries(
             lambda: self.client.responses.create(**self._request_kwargs(request)),
             max_retries=getattr(self, "max_retries", 0),
@@ -237,7 +228,7 @@ class OpenAIResponsesTransport(StructuredTransportMixin):
 
     # -------------------------------------------------------------------------
     async def stream(self, request: ChatRequest) -> AsyncIterator[ChatStreamEvent]:
-        self._check_active(request)
+        check_request_active(request)
         stream = await call_with_retries(
             lambda: self.client.responses.create(
                 **self._request_kwargs(request, stream=True)
@@ -255,7 +246,7 @@ class OpenAIResponsesTransport(StructuredTransportMixin):
         completed = False
         try:
             async for event in stream:
-                self._check_active(request)
+                check_request_active(request)
                 event_type = str(self._value(event, "type", ""))
                 response_id = str(self._value(event, "response_id", response_id or "") or "") or response_id
                 provider_model = str(self._value(event, "model", provider_model or "") or "") or provider_model

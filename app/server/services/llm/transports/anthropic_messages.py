@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import AsyncIterator, Mapping
 from typing import Any, cast
@@ -24,12 +23,12 @@ from domain.llm.transports import (
 from services.llm.transports.base import (
     StructuredTransportMixin,
     call_with_retries,
+    check_request_active,
     enter_async_context_with_retries,
     normalize_finish_reason,
     request_output_token_limit,
     validate_request_capabilities,
 )
-from services.llm.transports.errors import TransportCancellation
 from services.llm.model_capabilities import catalog_capability_metadata
 
 
@@ -190,14 +189,6 @@ class AnthropicMessagesTransport(StructuredTransportMixin):
         raise ValueError(f"Unsupported Anthropic tool choice: {value}")
 
     # -------------------------------------------------------------------------
-    @staticmethod
-    def _check_active(request: ChatRequest) -> None:
-        if request.cancel_check is not None and request.cancel_check():
-            raise TransportCancellation("LLM request cancelled")
-        if request.deadline_at is not None and asyncio.get_running_loop().time() >= request.deadline_at:
-            raise TimeoutError("LLM request deadline exceeded")
-
-    # -------------------------------------------------------------------------
     @classmethod
     def _result_from_response(cls, response: object) -> ChatResult:
         text_parts: list[str] = []
@@ -248,7 +239,7 @@ class AnthropicMessagesTransport(StructuredTransportMixin):
 
     # -------------------------------------------------------------------------
     async def chat(self, request: ChatRequest) -> ChatResult:
-        self._check_active(request)
+        check_request_active(request)
         response = await call_with_retries(
             lambda: cast(Any, self.client.messages).create(
                 **self._request_kwargs(request)
@@ -260,7 +251,7 @@ class AnthropicMessagesTransport(StructuredTransportMixin):
 
     # -------------------------------------------------------------------------
     async def stream(self, request: ChatRequest) -> AsyncIterator[ChatStreamEvent]:
-        self._check_active(request)
+        check_request_active(request)
         text_parts: list[str] = []
         reasoning_parts: list[str] = []
         tool_state: dict[int, dict[str, Any]] = {}
@@ -278,7 +269,7 @@ class AnthropicMessagesTransport(StructuredTransportMixin):
         )
         try:
             async for event in stream:
-                self._check_active(request)
+                check_request_active(request)
                 event_type = str(self._value(event, "type", ""))
                 if event_type == "message_start":
                     message = self._value(event, "message")
