@@ -214,16 +214,11 @@ class AsyncioRunPatch:
         return run_coroutine_in_thread(self.original_run, coro, *args, **kwargs)
 
 
-UI_BASE_URL = (
-    os.getenv("APP_TEST_FRONTEND_URL")
-    or os.getenv("UI_BASE_URL")
-    or os.getenv("UI_URL")
-    or _build_base_url("UI_HOST", "UI_PORT", "127.0.0.1", "7861")
+UI_BASE_URL = os.getenv("APP_TEST_FRONTEND_URL") or _build_base_url(
+    "UI_HOST", "UI_PORT", "127.0.0.1", "9847"
 )
-API_BASE_URL = (
-    os.getenv("APP_TEST_BACKEND_URL")
-    or os.getenv("API_BASE_URL")
-    or _build_base_url("FASTAPI_HOST", "FASTAPI_PORT", "127.0.0.1", "8000")
+API_BASE_URL = os.getenv("APP_TEST_BACKEND_URL") or _build_base_url(
+    "FASTAPI_HOST", "FASTAPI_PORT", "127.0.0.1", "7690"
 )
 
 
