@@ -314,6 +314,8 @@ def test_inspection_detail_exposes_persisted_manual_edit_history() -> None:
     service = build_service(repository_graph, jobs=JobManager())
     detail = service.get_session_detail(session_id)
     assert detail is not None
+    # Aware UTC, so the client does not read the stored value as local time.
+    assert detail["session_timestamp"] == datetime(2025, 1, 4, 8, 30, tzinfo=timezone.utc)
     assert len(detail["manual_edit_history"]) == 1
     audit = detail["manual_edit_history"][0]
     assert audit["edited_by"] == "Reviewer"

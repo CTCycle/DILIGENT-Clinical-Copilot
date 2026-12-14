@@ -44,7 +44,9 @@ class ClinicalSession(Base):
     patient_image_blob: Mapped[bytes | None] = mapped_column(
         LargeBinary, deferred=True
     )
-    session_timestamp: Mapped[datetime | None] = mapped_column(DateTime)
+    session_timestamp: Mapped[datetime | None] = mapped_column(
+        UtcDateTime(), nullable=True
+    )
     hepatic_pattern: Mapped[str | None] = mapped_column(String)
     text_extraction_model: Mapped[str | None] = mapped_column(String)
     clinical_model: Mapped[str | None] = mapped_column(String)
