@@ -1,7 +1,7 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-export type GuidanceStatus = 'seen' | 'dismissed' | 'skipped' | 'completed' | 'restarted';
+export type GuidanceStatus = 'seen' | 'dismissed' | 'skipped' | 'completed';
 
 export type GuidanceId =
   | 'dili-first-assessment'
@@ -11,8 +11,6 @@ export interface GuidanceStateEntry {
   version: number;
   status: GuidanceStatus;
   updatedAt: string;
-  restartCount?: number;
-  lastRestartedAt?: string;
 }
 
 export interface PersistedGuidanceState {

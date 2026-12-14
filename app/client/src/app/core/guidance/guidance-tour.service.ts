@@ -59,7 +59,7 @@ export class GuidanceTourService {
   }
 
   restart(definition: GuidedTourDefinition): void {
-    this.stateService.restart(definition.id, definition.version);
+    this.stateService.markSeen(definition.id, definition.version);
     this.start(definition);
   }
 

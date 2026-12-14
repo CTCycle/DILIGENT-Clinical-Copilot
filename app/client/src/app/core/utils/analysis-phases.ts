@@ -16,7 +16,6 @@ const PHASE_KEYS: ReadonlyArray<readonly [string, number]> = [
   ['preflight.', 0],
   ['sections.', 0],
   ['assessment.', 0],
-  ['session_initialization', 0],
   ['drugs.extracting', 1],
   ['therapy_extraction', 1],
   ['anamnesis_extraction', 1],

@@ -8,7 +8,6 @@ import { resolvePhaseIndex } from './analysis-phases';
 describe('resolvePhaseIndex', () => {
   it.each([
     ['preflight.validated', 0],
-    ['session_initialization', 0],
     ['drugs.extracting', 1],
     ['therapy_extraction', 1],
     ['drugs.resolving', 2],

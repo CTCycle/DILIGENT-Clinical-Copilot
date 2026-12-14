@@ -12,7 +12,7 @@ import {
 
 export const GUIDANCE_STORAGE_KEY = 'diligent-guidance-state-v1';
 const GUIDANCE_SCHEMA_VERSION = 1 as const;
-const GUIDANCE_STATUSES: readonly GuidanceStatus[] = ['seen', 'dismissed', 'skipped', 'completed', 'restarted'];
+const GUIDANCE_STATUSES: readonly GuidanceStatus[] = ['seen', 'dismissed', 'skipped', 'completed'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -47,8 +47,6 @@ function parseState(raw: string | null): PersistedGuidanceState {
           version: value['version'],
           status: value['status'],
           updatedAt: value['updatedAt'],
-          ...(typeof value['restartCount'] === 'number' ? { restartCount: value['restartCount'] } : {}),
-          ...(typeof value['lastRestartedAt'] === 'string' ? { lastRestartedAt: value['lastRestartedAt'] } : {}),
         };
       }
     }
@@ -87,28 +85,10 @@ export class GuidanceStateService {
     this.setStatus(id, version, 'completed');
   }
 
-  restart(id: GuidanceId, version: number): void {
-    const previous = this.status(id);
-    const restartedAt = new Date().toISOString();
-    const entries = {
-      ...this.state().entries,
-      [id]: {
-        version,
-        status: 'restarted' as const,
-        updatedAt: restartedAt,
-        restartCount: (previous?.restartCount ?? 0) + 1,
-        lastRestartedAt: restartedAt,
-      },
-    };
-    this.persist({ schemaVersion: GUIDANCE_SCHEMA_VERSION, entries });
-  }
-
   private setStatus(id: GuidanceId, version: number, status: GuidanceStatus): void {
-    const previous = this.status(id);
     const entries = {
       ...this.state().entries,
       [id]: {
-        ...previous,
         version,
         status,
         updatedAt: new Date().toISOString(),
