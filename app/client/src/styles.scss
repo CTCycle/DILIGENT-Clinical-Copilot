@@ -156,7 +156,6 @@
 
 body {
   margin: 0;
-  height: 100%;
   min-height: 100%;
   background: var(--app-background);
   background-attachment: fixed;
@@ -199,10 +198,7 @@ app-root {
 .stitch-dili-grid {
   display: grid;
   grid-template-columns: minmax(0, 11fr) minmax(300px, 4fr);
-  gap: 0;
   align-items: stretch;
-  background: var(--color-surface-alt);
-  min-height: calc(100dvh - var(--app-chrome-height) - (2 * var(--space-2xl)));
 }
 
 .stitch-dili-main,
@@ -214,11 +210,7 @@ app-root {
 
 .stitch-dili-workbench {
   min-height: 100%;
-  background: transparent;
-  border: 0;
   border-radius: 0;
-  padding: var(--space-2xl);
-  box-shadow: none;
 }
 
 .stitch-dili-input-grid {
@@ -235,12 +227,6 @@ app-root {
   color: var(--color-text-primary);
 }
 
-.stitch-dili-input-group h3 {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
 .stitch-dili-input-group--wide {
   display: flex;
   flex: 1;
@@ -253,11 +239,7 @@ app-root {
   min-height: 138px;
   max-height: 320px;
   overflow-y: auto;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
   padding: var(--space-md) var(--space-lg);
-  color: var(--color-text-primary);
   font-size: var(--font-base);
   line-height: 1.55;
   resize: vertical;
@@ -285,7 +267,6 @@ app-root {
 
 .stitch-dili-sidebar {
   align-self: stretch;
-  background: color-mix(in srgb, var(--color-brand-bg) 72%, var(--color-surface-alt));
   border-left: 0;
   padding: var(--space-2xl) var(--space-xl) var(--space-2xl);
   min-height: 100%;
@@ -340,17 +321,10 @@ app-root {
 
 .stitch-dili-inline-fields {
   display: grid;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-lg);
 }
 
 .stitch-dili-inline-fields .field {
   margin: 0;
-}
-
-.stitch-dili-inline-fields .field input {
-  background: var(--color-surface);
-  border-color: var(--color-border);
 }
 
 .stitch-dili-actions {
@@ -404,31 +378,10 @@ app-root {
    ============================================ */
 
 .model-config-cloud-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  padding: 0;
   min-height: 0;
-  overflow: auto;
-}
-
-.model-config-cloud-row {
-  border-left: 1px solid rgba(148, 163, 184, 0.38);
-  padding-left: clamp(16px, 1.8vw, 28px);
-}
-
-.model-config-cloud-row {
-  grid-column: 2;
-  grid-row: 1;
-  overflow: visible;
 }
 
 .model-config-search {
-  width: min(220px, 100%);
-  flex: 0 1 220px;
   min-width: 180px;
 }
 
@@ -858,8 +811,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 .app-header {
   padding: 0 var(--space-2xl);
-  border-bottom: 1px solid rgba(172, 179, 178, 0.2);
-  background: color-mix(in srgb, var(--color-surface) 92%, #f8faf9);
   height: var(--app-top-nav-height);
   display: flex;
   align-items: center;
@@ -947,8 +898,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 .app-header-icon-btn:hover {
-  border-color: rgba(34, 197, 94, 0.58);
-  background: rgba(220, 252, 231, 0.45);
   color: var(--color-text-primary);
 }
 
@@ -984,7 +933,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: var(--color-text-secondary);
   cursor: pointer;
   font-size: var(--font-sm);
   font-weight: 700;
@@ -1016,9 +964,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 .tab-item.active {
-  color: var(--color-brand);
   background: transparent;
-  border-bottom-color: var(--color-brand);
 }
 
 .tab-label {
@@ -1272,10 +1218,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   gap: var(--space-md);
 }
 
-.model-config-search {
-  width: min(320px, 48%);
-}
-
 .model-config-filter-pill {
   border: 1px solid rgba(148, 163, 184, 0.55);
   border-radius: 999px;
@@ -1459,8 +1401,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .inspection-widget-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
 }
 
 .inspection-widget-header h2 {
@@ -1478,13 +1418,11 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  flex-wrap: nowrap;
   gap: var(--space-xs);
   min-width: 0;
 }
 
 .inspection-controls-knowledge {
-  width: 100%;
   justify-content: flex-start;
   flex: 1 1 auto;
 }
@@ -1519,7 +1457,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 .inspection-scroll-frame {
   min-height: 0;
-  max-height: min(54vh, 520px);
   flex: 1 1 auto;
   overflow-x: hidden;
   overflow-y: auto;
@@ -1580,11 +1517,9 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 .inspection-actions-cell {
   white-space: nowrap;
-  width: 84px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
 }
 
 .inspection-icon-button {
@@ -1742,7 +1677,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 .inspection-pager-actions {
   display: inline-flex;
-  gap: var(--space-xs);
 }
 
 .inspection-mini-btn {
@@ -1873,39 +1807,19 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   padding-bottom: 6px;
 }
 
-.inspection-controls-half {
-  width: 50%;
-  max-width: 50%;
-}
-
 .inspection-controls-half .inspection-search {
   width: 100%;
 }
 
 .inspection-header-actions-fixed {
-  width: 50%;
   justify-content: flex-end;
   gap: var(--space-sm);
   margin-left: auto;
 }
 
-.inspection-actions-cell {
-  width: 136px;
-  min-width: 136px;
-}
-
-.inspection-table th:last-child {
-  width: 136px;
-}
-
 /* ============================================
    Dark Mode Overrides
    ============================================ */
-:root[data-theme="dark"] .app-header {
-  background: rgba(6, 14, 30, 0.94);
-  border-bottom-color: var(--color-divider);
-}
-
 :root[data-theme="dark"] .app-header-brand {
   background: rgba(15, 23, 42, 0.78);
   border-color: rgba(100, 116, 139, 0.62);
@@ -1916,32 +1830,12 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   border-bottom-color: transparent;
 }
 
-:root[data-theme="dark"] .tab-item {
-  color: rgba(226, 232, 240, 0.92);
-}
-
 :root[data-theme="dark"] .tab-item:hover {
   background: rgba(2, 6, 23, 0.34);
 }
 
 :root[data-theme="dark"] .tab-item.active {
   background: rgba(2, 6, 23, 0.5);
-  border-bottom-color: rgba(110, 231, 183, 0.92);
-}
-
-:root[data-theme="dark"] .stitch-dili-input-group h3,
-:root[data-theme="dark"] .stitch-dili-patient h3,
-:root[data-theme="dark"] .stitch-dili-patient p {
-  color: var(--color-text-secondary);
-}
-
-:root[data-theme="dark"] .stitch-dili-inline-fields .field input {
-  background: var(--color-surface);
-  border-color: var(--color-border);
-}
-
-:root[data-theme="dark"] .stitch-dili-clear {
-  color: var(--color-text-secondary);
 }
 
 :root[data-theme="dark"] .stitch-dili-clear:hover:not(:disabled) {
@@ -2079,13 +1973,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 :root[data-theme="dark"] .stitch-dili-sidebar {
-  background: #224338;
   border-left-color: transparent;
-}
-
-:root[data-theme="dark"] .stitch-dili-inline-fields .field input {
-  background: var(--color-surface);
-  border-color: var(--color-border);
 }
 
 .app-header-icon-btn .theme-icon-image {
@@ -2118,10 +2006,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 :root[data-theme="dark"] .app-header-icon-btn:hover {
   border-color: rgba(100, 116, 139, 0.8);
   background: rgba(30, 41, 59, 0.92);
-}
-
-.stitch-dili-inline-fields {
-  margin-bottom: var(--space-xl);
 }
 
 .stitch-dili-avatar-button {
@@ -2176,10 +2060,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   width: 136px;
 }
 
-.inspection-actions-cell {
-  min-width: 136px;
-}
-
 .inspection-pager-actions {
   align-items: center;
   gap: var(--space-sm);
@@ -2187,9 +2067,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 .model-config-filter-pills {
   display: flex;
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 12px;
   min-width: 0;
 }
 
@@ -2249,25 +2126,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /* DILI sidebar texture without hard rectangular clipping */
-.stitch-dili-sidebar {
-  overflow: visible;
-}
-
-.stitch-dili-sidebar::after {
-  width: 300px;
-  height: 300px;
-  right: -8px;
-  bottom: -6px;
-  opacity: 0.96;
-  -webkit-mask-image: radial-gradient(circle at 100% 100%, #000 36%, rgba(0, 0, 0, 0.72) 54%, transparent 83%);
-  mask-image: radial-gradient(circle at 100% 100%, #000 36%, rgba(0, 0, 0, 0.72) 54%, transparent 83%);
-}
-
-:root[data-theme="dark"] .stitch-dili-sidebar::after {
-  width: 300px;
-  height: 300px;
-}
-
 /* Icon-only RAG folder picker */
 .inspection-mini-btn[aria-label="Select RAG folder"] {
   width: var(--inspection-control-height);
@@ -2408,26 +2266,9 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   box-shadow: none;
 }
 
-.stitch-dili-sidebar {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-brand-bg) 36%, var(--color-surface)) 0%,
-    color-mix(in srgb, var(--color-brand-bg) 48%, var(--color-surface-alt)) 100%
-  );
-  position: relative;
-}
-
 .stitch-dili-sidebar::after {
-  content: "";
-  position: absolute;
   right: 0;
   bottom: 0;
-  width: 180px;
-  height: 180px;
-  background:
-    linear-gradient(135deg, transparent 36%, rgba(152, 223, 197, 0.28) 36%, rgba(152, 223, 197, 0.28) 56%, transparent 56%),
-    linear-gradient(145deg, transparent 52%, rgba(107, 191, 160, 0.2) 52%, rgba(107, 191, 160, 0.2) 72%, transparent 72%);
-  pointer-events: none;
 }
 
 .stitch-dili-workbench textarea {
@@ -2547,16 +2388,6 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 :root[data-theme="dark"] .stitch-dili-main.stitch-dili-workbench {
   background: #0c2430;
   border-right-color: rgba(68, 96, 104, 0.5);
-}
-
-:root[data-theme="dark"] .stitch-dili-sidebar {
-  background: linear-gradient(180deg, #10332e 0%, #0d2d29 100%);
-}
-
-:root[data-theme="dark"] .stitch-dili-sidebar::after {
-  background:
-    linear-gradient(135deg, transparent 36%, rgba(129, 216, 184, 0.22) 36%, rgba(129, 216, 184, 0.22) 56%, transparent 56%),
-    linear-gradient(145deg, transparent 52%, rgba(75, 177, 140, 0.17) 52%, rgba(75, 177, 140, 0.17) 72%, transparent 72%);
 }
 
 :root[data-theme="dark"] .stitch-dili-workbench textarea,
