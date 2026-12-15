@@ -2,6 +2,30 @@
 
 Release notes for DILIGENT Clinical Copilot. Earlier releases (v3.5.1 and before) are described on the [GitHub Releases](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases) page.
 
+## 3.8.1 (2026-12-15)
+
+Compared with v3.8.0 (2026-12-11). Patch release: desktop startup fixes, correct local times, and removal of code nothing used. There are no database migrations, and v3.8.0, v3.7.1, v3.7.0 and v3.6.0 installations upgrade in place.
+
+### Fixes
+
+- **Desktop:** the packaged backend now starts when `%LOCALAPPDATA%` is a long path, and its worker processes start, which parallel LiverTox parsing needs. The extracted runtime folder name is shortened to keep the executable path under the Windows path limit.
+- **Times:** session, report and other stored UTC timestamps are returned with a time zone and shown in your local time instead of as UTC.
+- **Appearance:** the dark-theme empty state of the access-key list and the timeline error, RAG folder and input styles use the defined theme tokens.
+- **Launcher:** the release cleanup removes the extracted desktop runtime under `rt` and takes its choices as parameters.
+
+### API
+
+- The per-source job status and cancel routes of the knowledge-update, terminology and model-download APIs are removed; `GET /api/jobs/{job_id}` and `DELETE /api/jobs/{job_id}` cover them. The bundled client is the only consumer.
+
+### Maintenance
+
+- Removed unused code across backend, client and launcher (an unused revision consultation pipeline, input extractor, uncalled helpers, dead styles and settings) and refreshed the matching tests and documentation.
+
+### Upgrade notes
+
+- Install over v3.8.0, v3.7.1, v3.7.0 or v3.6.0; data is kept. Earlier releases must first be upgraded to v3.6.0.
+- Both MSI and portable builds remain unsigned.
+
 ## 3.8.0 (2026-12-11)
 
 Compared with v3.7.1 (2026-12-01). Minor release: background work is tracked application-wide and survives navigation, refreshes and connection loss. There are no database migrations, and v3.7.1, v3.7.0 and v3.6.0 installations upgrade in place.
