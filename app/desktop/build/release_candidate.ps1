@@ -125,7 +125,7 @@ switch ($Action) {
             $smoke.msi_reinstall.product_absent -ne $true -or
             $smoke.msi_upgrade.sessions_versions_settings_preserved -ne $true -or
             $null -eq $smoke.portable_deep_path -or $smoke.deep_path.executable_length -ne 230 -or
-            $smoke.deep_path.localappdata_length -ne 107) { throw 'The full Windows lifecycle/deep-path receipt is required.' }
+            $smoke.deep_path.localappdata_length -ne 190) { throw 'The full Windows lifecycle/deep-path receipt is required.' }
         $hashes = @{}
         foreach ($file in $files) { $hashes[$file] = (Get-FileHash (Join-Path $ArtifactDirectory $file) -Algorithm SHA256).Hash.ToLowerInvariant() }
         $receipt = [pscustomobject]@{
