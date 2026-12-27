@@ -12,6 +12,7 @@ import { isNotFoundError } from './http-api';
 import { JobSummary, TrackedJobStatus, cancelJob, fetchJob, fetchJobs } from './jobs-api';
 import { cancelSessionRevisionJob } from './session-revision-api';
 import { cancelInspectionSessionTimelineJob } from './session-timeline-api';
+import { t } from '../i18n/i18n';
 
 const ACTIVE_POLL_MS = 1000;
 const IDLE_POLL_MS = 10000;
@@ -19,7 +20,6 @@ const MAX_BACKOFF_MS = 30000;
 const MAX_INTERRUPTED = 20;
 /** Identifiers only, so a refresh across a backend restart is still reported. */
 export const TRACKED_JOBS_STORAGE_KEY = 'diligent.jobs.active';
-const INTERRUPTED_MESSAGE = 'Interrupted: the application stopped before this job finished.';
 
 export interface JobMatch {
   jobId?: string | null;
@@ -294,7 +294,7 @@ export class JobMonitorService {
     return {
       ...previous,
       status: 'interrupted',
-      error: INTERRUPTED_MESSAGE,
+      error: t('core.interruptedTheApplicationStoppedBeforeThis'),
       finished_at: Date.now() / 1000,
       stop_requested: false,
       cancellable: false,

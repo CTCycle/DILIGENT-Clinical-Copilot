@@ -22,6 +22,7 @@ import {
   updateAgent,
 } from '../services/agents-api';
 import { ApiHttpError } from '../services/http-api';
+import { t } from '../i18n/i18n';
 
 /**
  * Launch failures that can mean the chosen agent changed (409), was deleted (404)
@@ -104,10 +105,10 @@ export class AgentsStateService {
     if (this.selectableFor(capability).some((agent) => agent.id === selectedId)) return null;
     const missing = this.byId(selectedId);
     const subject = missing
-      ? `The selected agent "${this.displayName(missing)}" is no longer available`
-      : 'The selected agent was deleted';
+      ? t('core.theSelectedAgentIsNoLonger', { missing: this.displayName(missing) })
+      : t('core.theSelectedAgentWasDeleted');
     const fallback = this.preferredFor(capability);
-    return fallback ? `${subject}; using "${this.displayName(fallback)}" instead.` : `${subject}.`;
+    return fallback ? t('core.usingInstead', { subject, fallback: this.displayName(fallback) }) : `${subject}.`;
   }
 
   byId(id: string): Agent | null {

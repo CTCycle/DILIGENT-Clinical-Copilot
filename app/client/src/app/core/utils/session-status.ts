@@ -1,6 +1,7 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
+import { MessageKey, t } from '../i18n/i18n';
 import { ClinicalSessionError, ClinicalSessionStatus } from '../models/types';
 
 export type SessionStatusTone = 'neutral' | 'info' | 'warning' | 'success' | 'error';
@@ -14,13 +15,13 @@ export const SESSION_STATUSES: readonly ClinicalSessionStatus[] = [
   'failed',
 ];
 
-const SESSION_STATUS_LABELS: Record<ClinicalSessionStatus, string> = {
-  draft: 'Draft',
-  queued: 'Queued',
-  running: 'Running',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-  failed: 'Failed',
+const SESSION_STATUS_LABELS: Record<ClinicalSessionStatus, MessageKey> = {
+  draft: 'common.draft',
+  queued: 'common.queued',
+  running: 'common.running',
+  completed: 'common.completed',
+  cancelled: 'common.cancelled',
+  failed: 'common.failed',
 };
 
 const SESSION_STATUS_TONES: Record<ClinicalSessionStatus, SessionStatusTone> = {
@@ -33,7 +34,8 @@ const SESSION_STATUS_TONES: Record<ClinicalSessionStatus, SessionStatusTone> = {
 };
 
 export function sessionStatusLabel(status: ClinicalSessionStatus): string {
-  return SESSION_STATUS_LABELS[status] ?? status;
+  const label = SESSION_STATUS_LABELS[status];
+  return label ? t(label) : status;
 }
 
 export function sessionStatusTone(status: ClinicalSessionStatus): SessionStatusTone {

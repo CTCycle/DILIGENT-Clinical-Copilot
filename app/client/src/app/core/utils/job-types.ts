@@ -3,26 +3,28 @@
 
 import type { JobSummary } from '../services/jobs-api';
 import type { NotificationTone } from '../services/notification.service';
+import { MessageKey, t } from '../i18n/i18n';
 
-const JOB_TYPE_INFO: Record<string, { name: string; kind: string }> = {
-  clinical: { name: 'Clinical analysis', kind: 'Analysis' },
-  ollama_pull: { name: 'Model download', kind: 'Download' },
-  rxnav_update: { name: 'RxNav catalog update', kind: 'Knowledge update' },
-  livertox_update: { name: 'LiverTox update', kind: 'Knowledge update' },
-  terminology_update: { name: 'Terminology update', kind: 'Knowledge update' },
-  dilirank_update: { name: 'DILIrank update', kind: 'Knowledge update' },
-  structured_sources_update: { name: 'Structured sources update', kind: 'Knowledge update' },
-  rag_update: { name: 'RAG embeddings update', kind: 'Indexing' },
-  session_timeline: { name: 'Patient timeline', kind: 'Timeline' },
-  session_revision: { name: 'Report revision', kind: 'Revision' },
+const JOB_TYPE_INFO: Record<string, { name: MessageKey; kind: MessageKey }> = {
+  clinical: { name: 'core.clinicalAnalysis', kind: 'core.analysis' },
+  ollama_pull: { name: 'core.modelDownload', kind: 'core.download' },
+  rxnav_update: { name: 'core.rxnavCatalogUpdate', kind: 'core.knowledgeUpdate' },
+  livertox_update: { name: 'core.livertoxUpdate', kind: 'core.knowledgeUpdate' },
+  terminology_update: { name: 'core.terminologyUpdate', kind: 'core.knowledgeUpdate' },
+  dilirank_update: { name: 'core.dilirankUpdate', kind: 'core.knowledgeUpdate' },
+  structured_sources_update: { name: 'core.structuredSourcesUpdate', kind: 'core.knowledgeUpdate' },
+  rag_update: { name: 'core.ragEmbeddingsUpdate', kind: 'core.indexing' },
+  session_timeline: { name: 'core.patientTimeline', kind: 'common.timeline' },
+  session_revision: { name: 'core.reportRevision', kind: 'common.revision' },
 };
 
 export function jobName(jobType: string): string {
-  return JOB_TYPE_INFO[jobType]?.name ?? jobType;
+  const info = JOB_TYPE_INFO[jobType];
+  return info ? t(info.name) : jobType;
 }
 
 export function jobKind(jobType: string): string {
-  return JOB_TYPE_INFO[jobType]?.kind ?? 'Job';
+  return JOB_TYPE_INFO[jobType]?.kind ?? t('core.job');
 }
 
 /** The application-wide message for a job that reached its final state. */
@@ -32,12 +34,12 @@ export function describeSettledJob(job: JobSummary): { message: string; tone: No
     const warning = job.result?.['warning'];
     return typeof warning === 'string' && warning
       ? { message: warning, tone: 'info' }
-      : { message: `${name} completed.`, tone: 'success' };
+      : { message: t('core.completed', { value: name }), tone: 'success' };
   }
-  if (job.status === 'cancelled') return { message: `${name} cancelled.`, tone: 'info' };
+  if (job.status === 'cancelled') return { message: t('core.cancelled', { value: name }), tone: 'info' };
   if (job.status === 'interrupted') {
-    return { message: `${name} was interrupted before it finished.`, tone: 'error' };
+    return { message: t('core.wasInterruptedBeforeItFinished', { value: name }), tone: 'error' };
   }
   const reason = job.error?.trim();
-  return { message: reason ? `${name} failed: ${reason}` : `${name} failed.`, tone: 'error' };
+  return { message: reason ? t('core.failed', { value: name, reason }) : t('core.failed2', { value: name }), tone: 'error' };
 }

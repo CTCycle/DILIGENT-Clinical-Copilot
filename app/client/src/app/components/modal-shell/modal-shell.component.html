@@ -22,7 +22,7 @@
           class="modal-close"
           type="button"
           (click)="requestClose()"
-          [attr.aria-label]="closeLabel"
+          [attr.aria-label]="closeLabel || ('shared.closeModal' | t)"
         >
           <svg
             viewBox="0 0 24 24"

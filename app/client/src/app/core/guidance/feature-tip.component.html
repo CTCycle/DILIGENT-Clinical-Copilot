@@ -6,11 +6,11 @@
     <div class="guidance-feature-tip-copy">
       <div class="guidance-feature-tip-heading">
         <strong>{{ title }}</strong>
-        <button type="button" class="guidance-feature-tip-dismiss" aria-label="Dismiss this tip" (click)="dismiss()"><svg lucideX size="16"></svg></button>
+        <button type="button" class="guidance-feature-tip-dismiss" [attr.aria-label]="'core.dismissThisTip' | t" (click)="dismiss()"><svg lucideX size="16"></svg></button>
       </div>
       <p>{{ body }}</p>
       <div class="guidance-feature-tip-actions">
-        <button type="button" class="guidance-feature-tip-action" (click)="showMore()">{{ actionLabel }}</button>
+        <button type="button" class="guidance-feature-tip-action" (click)="showMore()">{{ actionLabel || ('core.showMe' | t) }}</button>
         @if (secondaryLabel) {
           <button type="button" class="guidance-feature-tip-secondary" (click)="openSecondaryAction()">{{ secondaryLabel }}</button>
         }

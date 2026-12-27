@@ -7,23 +7,24 @@ import { RouterLink } from '@angular/router';
 
 import { JobMonitorService, isActiveJob } from '../../core/services/job-monitor.service';
 import { JobSummary, TrackedJobStatus } from '../../core/services/jobs-api';
-import { locale } from '../../core/i18n/i18n';
+import { MessageKey, locale, t } from '../../core/i18n/i18n';
 import { NotificationService } from '../../core/services/notification.service';
 import { jobKind, jobName } from '../../core/utils/job-types';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
-const STATUS_LABEL: Record<TrackedJobStatus, string> = {
-  pending: 'Queued',
-  running: 'Running',
-  completed: 'Completed',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
-  interrupted: 'Interrupted',
+const STATUS_LABEL: Record<TrackedJobStatus, MessageKey> = {
+  pending: 'common.queued',
+  running: 'common.running',
+  completed: 'common.completed',
+  failed: 'common.failed',
+  cancelled: 'common.cancelled',
+  interrupted: 'common.interrupted',
 };
 
 @Component({
   selector: 'app-jobs-monitor',
   standalone: true,
-  imports: [DecimalPipe, NgTemplateOutlet, RouterLink],
+  imports: [DecimalPipe, NgTemplateOutlet, RouterLink, TranslatePipe],
   templateUrl: './jobs-monitor.component.html',
   styleUrl: './jobs-monitor.component.scss',
 })
@@ -79,11 +80,11 @@ export class JobsMonitorComponent implements OnDestroy {
   }
 
   statusLabel(job: JobSummary): string {
-    return job.stop_requested && job.status === 'running' ? 'Stopping' : STATUS_LABEL[job.status];
+    return job.stop_requested && job.status === 'running' ? t('shared.stopping') : t(STATUS_LABEL[job.status]);
   }
 
   detail(job: JobSummary): string {
-    if (job.status === 'failed' || job.status === 'interrupted') return job.error ?? 'The job failed.';
+    if (job.status === 'failed' || job.status === 'interrupted') return job.error ?? t('shared.theJobFailed');
     return job.message ?? job.phase ?? '';
   }
 
@@ -94,11 +95,11 @@ export class JobsMonitorComponent implements OnDestroy {
   timing(job: JobSummary): string {
     const startMs = job.started_at * 1000;
     if (this.isActive(job)) {
-      return `Elapsed ${this.duration(Math.max(0, this.now() - startMs))}`;
+      return t('shared.elapsed', { duration: this.duration(Math.max(0, this.now() - startMs)) });
     }
     const finishedMs = (job.finished_at ?? job.started_at) * 1000;
     const time = new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(finishedMs);
-    return `${this.duration(Math.max(0, finishedMs - startMs))} · finished ${time}`;
+    return t('shared.finished', { duration: this.duration(Math.max(0, finishedMs - startMs)), time });
   }
 
   async cancel(job: JobSummary): Promise<void> {
@@ -106,7 +107,7 @@ export class JobsMonitorComponent implements OnDestroy {
     try {
       await this.monitor.cancel(job);
     } catch {
-      this.notifications.notify(`Could not cancel ${this.name(job).toLowerCase()}.`, 'error');
+      this.notifications.notify(t('shared.couldNotCancel', { job: this.name(job).toLowerCase() }), 'error');
     } finally {
       this.cancelling.update((ids) => {
         const next = new Set(ids);

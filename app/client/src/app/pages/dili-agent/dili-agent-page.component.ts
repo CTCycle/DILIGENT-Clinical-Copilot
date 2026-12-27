@@ -16,6 +16,7 @@ import { formatUnknownError, normalizeVisitDateInput, parsePositiveId } from '..
 import { AnalysisWizardComponent } from './components/analysis-wizard/analysis-wizard.component';
 import { SourceSelection } from './components/analysis-wizard/section-preview';
 import { locale } from '../../core/i18n/i18n';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 const todayIso = new Date().toISOString().slice(0, 10);
 const CLINICAL_INPUT_TEMPLATE_FALLBACK = `Chief concern:
@@ -29,7 +30,7 @@ Working clinical question:`;
 
 @Component({
   selector: 'app-dili-agent-page',
-  imports: [FormsModule, AnalysisWizardComponent, FeatureTipComponent],
+  imports: [FormsModule, AnalysisWizardComponent, FeatureTipComponent, TranslatePipe],
   templateUrl: './dili-agent-page.component.html',
   styleUrl: './dili-agent-page.component.scss',
 })

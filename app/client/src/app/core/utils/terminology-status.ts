@@ -2,14 +2,15 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import { TerminologyResolutionStatus } from '../models/inspection-types';
+import { MessageKey, t } from '../i18n/i18n';
 
 export type TerminologyStatusTone = 'is-successful' | 'is-warning' | 'is-failed' | 'is-info' | 'is-neutral';
 
-const STATUS_LABELS: Record<TerminologyResolutionStatus, string> = {
-  verified: 'Verified',
-  probable: 'Probable — review',
-  ambiguous: 'Ambiguous',
-  unresolved: 'Unresolved',
+const STATUS_LABELS: Record<TerminologyResolutionStatus, MessageKey> = {
+  verified: 'core.verified',
+  probable: 'core.probableReview',
+  ambiguous: 'core.ambiguous',
+  unresolved: 'core.unresolved',
 };
 
 const STATUS_TONES: Record<TerminologyResolutionStatus, TerminologyStatusTone> = {
@@ -24,7 +25,7 @@ function isTerminologyStatus(value: unknown): value is TerminologyResolutionStat
 }
 
 export function terminologyStatusLabel(status: unknown): string {
-  return isTerminologyStatus(status) ? STATUS_LABELS[status] : 'Not resolved';
+  return isTerminologyStatus(status) ? t(STATUS_LABELS[status]) : t('core.notResolved');
 }
 
 export function terminologyStatusTone(status: unknown): TerminologyStatusTone {

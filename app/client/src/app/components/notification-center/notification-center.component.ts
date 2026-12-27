@@ -6,9 +6,11 @@ import { Component, ElementRef, HostListener, inject, signal } from '@angular/co
 import { AppNotification, NotificationService } from '../../core/services/notification.service';
 
 import { locale } from '../../core/i18n/i18n';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 @Component({
   selector: 'app-notification-center',
+  imports: [TranslatePipe],
   standalone: true,
   templateUrl: './notification-center.component.html',
   styleUrl: './notification-center.component.scss',

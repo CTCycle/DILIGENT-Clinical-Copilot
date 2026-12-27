@@ -14,12 +14,12 @@ import {
 } from "../models/inspection-types";
 import {
   ApiHttpError,
-  GENERIC_REQUEST_ERROR,
   buildQueryString,
   fetchWithTimeout,
   parseApiResponse,
   requestJson,
 } from "./http-api";
+import { t } from "../i18n/i18n";
 
 export async function fetchInspectionSessions(
   query: InspectionSessionQuery,
@@ -105,7 +105,7 @@ export async function fetchSessionAttachmentBlob(
   );
   if (!response.ok) {
     const result = await parseApiResponse(response);
-    throw new ApiHttpError(result.message || GENERIC_REQUEST_ERROR, response.status);
+    throw new ApiHttpError(result.message || t("core.errorRequestCouldNotBeCompleted"), response.status);
   }
   return response.blob();
 }

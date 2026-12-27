@@ -4,12 +4,13 @@
 import { Component, input, output } from '@angular/core';
 
 import { ModalShellComponent } from '../modal-shell/modal-shell.component';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /** Confirmation dialog for destructive or hard-to-reverse actions, built on the shared modal shell. */
 @Component({
   selector: 'app-confirm-dialog',
   standalone: true,
-  imports: [ModalShellComponent],
+  imports: [ModalShellComponent, TranslatePipe],
   template: `
     <app-modal-shell
       [isOpen]="open()"
@@ -18,14 +19,14 @@ import { ModalShellComponent } from '../modal-shell/modal-shell.component';
       [ariaLabelledBy]="'confirm-dialog-title'"
       [ariaDescribedBy]="'confirm-dialog-message'"
       [footer]="true"
-      closeLabel="Cancel"
+      [closeLabel]="'common.cancel' | t"
       (close)="cancelled.emit()"
     >
       <p id="confirm-dialog-message" class="message">{{ message() }}</p>
       <div modal-footer class="actions">
-        <button type="button" class="btn" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
+        <button type="button" class="btn" (click)="cancelled.emit()">{{ cancelLabel() || ('common.cancel' | t) }}</button>
         <button type="button" class="btn" [class.is-danger]="destructive()" [class.is-primary]="!destructive()"
-          (click)="confirmed.emit()">{{ confirmLabel() }}</button>
+          (click)="confirmed.emit()">{{ confirmLabel() || ('common.confirm' | t) }}</button>
       </div>
     </app-modal-shell>
   `,
@@ -52,8 +53,8 @@ export class ConfirmDialogComponent {
   readonly open = input(false);
   readonly title = input.required<string>();
   readonly message = input.required<string>();
-  readonly confirmLabel = input('Confirm');
-  readonly cancelLabel = input('Cancel');
+  readonly confirmLabel = input('');
+  readonly cancelLabel = input('');
   readonly destructive = input(false);
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();

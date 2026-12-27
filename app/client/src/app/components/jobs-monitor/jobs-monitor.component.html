@@ -7,8 +7,8 @@
     (click)="toggle()"
     [attr.aria-expanded]="open()"
     aria-haspopup="dialog"
-    [attr.aria-label]="monitor.activeJobs().length > 0 ? 'Background jobs, ' + monitor.activeJobs().length + ' active' : 'Background jobs'"
-    title="Background jobs"
+    [attr.aria-label]="monitor.activeJobs().length > 0 ? ('shared.backgroundJobsActive' | t: { count: monitor.activeJobs().length }) : ('shared.backgroundJobs' | t)"
+    [title]="'shared.backgroundJobs' | t"
   >
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
@@ -19,30 +19,30 @@
   </button>
 
   @if (open()) {
-    <section class="jobs-monitor-panel" role="dialog" aria-label="Background jobs">
+    <section class="jobs-monitor-panel" role="dialog" [attr.aria-label]="'shared.backgroundJobs' | t">
       <header class="jobs-monitor-header">
-        <strong>Background jobs</strong>
-        <span>{{ monitor.activeJobs().length }} active</span>
+        <strong>{{ 'shared.backgroundJobs' | t }}</strong>
+        <span>{{ 'shared.active' | t: { count: monitor.activeJobs().length } }}</span>
       </header>
 
       @if (monitor.unavailable()) {
-        <p class="jobs-monitor-warning" role="status">Connection lost. Retrying; the list may be out of date.</p>
+        <p class="jobs-monitor-warning" role="status">{{ 'shared.connectionLostRetryingTheListMay' | t }}</p>
       }
 
       <div class="jobs-monitor-list">
         @if (monitor.jobs().length === 0) {
-          <p class="jobs-monitor-empty">No background jobs yet. Analyses, indexing and updates appear here.</p>
+          <p class="jobs-monitor-empty">{{ 'shared.noBackgroundJobsYetAnalysesIndexing' | t }}</p>
         }
 
         @if (monitor.activeJobs().length > 0) {
-          <h3 class="jobs-monitor-section">Active</h3>
+          <h3 class="jobs-monitor-section">{{ 'shared.active2' | t }}</h3>
           @for (job of monitor.activeJobs(); track job.job_id) {
             <ng-container *ngTemplateOutlet="row; context: { $implicit: job }" />
           }
         }
 
         @if (monitor.recentJobs().length > 0) {
-          <h3 class="jobs-monitor-section">Recent</h3>
+          <h3 class="jobs-monitor-section">{{ 'shared.recent' | t }}</h3>
           @for (job of monitor.recentJobs(); track job.job_id) {
             <ng-container *ngTemplateOutlet="row; context: { $implicit: job }" />
           }
@@ -78,7 +78,7 @@
           <span [style.width.%]="job.progress"></span>
         </div>
       } @else {
-        <div class="jobs-monitor-bar is-indeterminate" role="progressbar" aria-label="In progress"><span></span></div>
+        <div class="jobs-monitor-bar is-indeterminate" role="progressbar" [attr.aria-label]="'shared.inProgress' | t"><span></span></div>
       }
     }
 
@@ -100,7 +100,7 @@
           (click)="cancel(job)"
           [disabled]="cancelling().has(job.job_id)"
         >
-          Cancel
+          {{ 'common.cancel' | t }}
         </button>
       }
     </div>

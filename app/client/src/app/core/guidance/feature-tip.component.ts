@@ -6,11 +6,12 @@ import { LucideSparkles, LucideX } from '@lucide/angular';
 
 import { GuidanceStateService } from './guidance-state.service';
 import { GuidanceId } from './guidance.types';
+import { TranslatePipe } from '../i18n/translate.pipe';
 
 @Component({
   selector: 'app-feature-tip',
   standalone: true,
-  imports: [LucideSparkles, LucideX],
+  imports: [LucideSparkles, LucideX, TranslatePipe],
   templateUrl: './feature-tip.component.html',
   styleUrl: './feature-tip.component.scss',
 })
@@ -19,7 +20,7 @@ export class FeatureTipComponent {
   @Input() version = 1;
   @Input() title = '';
   @Input() body = '';
-  @Input() actionLabel = 'Show me';
+  @Input() actionLabel = '';
   @Input() secondaryLabel = '';
   @Output() primaryAction = new EventEmitter<void>();
   @Output() secondaryAction = new EventEmitter<void>();

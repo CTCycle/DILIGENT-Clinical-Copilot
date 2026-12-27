@@ -13,20 +13,21 @@ import {
   signal,
 } from '@angular/core';
 import { LucideCircleHelp, LucideX } from '@lucide/angular';
+import { TranslatePipe } from '../i18n/translate.pipe';
 
 let nextPopoverId = 0;
 
 @Component({
   selector: 'app-help-popover',
   standalone: true,
-  imports: [LucideCircleHelp, LucideX],
+  imports: [LucideCircleHelp, LucideX, TranslatePipe],
   templateUrl: './help-popover.component.html',
   styleUrl: './help-popover.component.scss',
 })
 export class HelpPopoverComponent implements AfterViewInit, OnDestroy {
-  @Input() title = 'More about this control';
+  @Input() title = '';
   @Input() body = '';
-  @Input() ariaLabel = 'More information';
+  @Input() ariaLabel = '';
 
   @ViewChild('trigger') private trigger?: ElementRef<HTMLButtonElement>;
   @ViewChild('panel') private panel?: ElementRef<HTMLElement>;

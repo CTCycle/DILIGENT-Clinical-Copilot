@@ -12,10 +12,11 @@ import {
   updateClinicalSessionInput,
 } from './clinical-session-lifecycle-api';
 import { ApiHttpError } from './http-api';
+import { t } from '../i18n/i18n';
 
 export class DraftNotEditableError extends Error {
   constructor() {
-    super('This session is no longer a draft and cannot be edited.');
+    super(t('core.thisSessionIsNoLongerA'));
     this.name = 'DraftNotEditableError';
   }
 }

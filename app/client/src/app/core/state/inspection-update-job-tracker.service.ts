@@ -25,6 +25,7 @@ import {
 import { JobMonitorService, isActiveJob } from '../services/job-monitor.service';
 import { JobSummary, TrackedJobStatus } from '../services/jobs-api';
 import { NotificationService } from '../services/notification.service';
+import { t } from '../i18n/i18n';
 
 export type InspectionUpdateTargetState = {
   jobId: string | null;
@@ -46,7 +47,6 @@ export const INSPECTION_UPDATE_JOB_TYPES: Record<InspectionUpdateTarget, string>
 };
 export const STRUCTURED_SOURCES_JOB_TYPE = 'structured_sources_update';
 
-const CANCELLING_MESSAGE = 'Cancellation requested. The update stops at the next safe checkpoint.';
 const TARGETS = Object.keys(INSPECTION_UPDATE_JOB_TYPES) as InspectionUpdateTarget[];
 
 function idleState(): InspectionUpdateTargetState {
@@ -54,7 +54,7 @@ function idleState(): InspectionUpdateTargetState {
 }
 
 function waitingState(): InspectionUpdateAllTargetState {
-  return { started: false, jobId: null, status: null, progress: 0, message: 'Waiting to start.', error: null };
+  return { started: false, jobId: null, status: null, progress: 0, message: t('core.waitingToStart'), error: null };
 }
 
 function skippedState(jobId: string | null): InspectionUpdateAllTargetState {
@@ -64,7 +64,7 @@ function skippedState(jobId: string | null): InspectionUpdateAllTargetState {
     jobId,
     status: 'completed',
     progress: 0,
-    message: 'Excluded from this run.',
+    message: t('core.excludedFromThisRun'),
     error: null,
   };
 }
@@ -83,16 +83,16 @@ function clampProgress(value: number): number {
 }
 
 function jobMessage(job: JobSummary): string {
-  if (job.status === 'cancelled') return 'Update cancelled.';
-  if (job.status === 'interrupted') return 'The update was interrupted before it finished.';
-  if (job.stop_requested && isActiveJob(job)) return CANCELLING_MESSAGE;
+  if (job.status === 'cancelled') return t('core.updateCancelled');
+  if (job.status === 'interrupted') return t('core.theUpdateWasInterruptedBeforeIt');
+  if (job.stop_requested && isActiveJob(job)) return t('core.cancellationRequestedTheUpdateStopsAt');
   const warning = job.result?.['warning'];
   if (job.status === 'completed' && typeof warning === 'string' && warning) return warning;
   if (job.message) return job.message;
   if (job.error) return job.error;
-  if (job.status === 'completed') return 'Update completed.';
-  if (job.status === 'failed') return 'Update failed.';
-  return 'Update running...';
+  if (job.status === 'completed') return t('core.updateCompleted');
+  if (job.status === 'failed') return t('core.updateFailed');
+  return t('core.updateRunning');
 }
 
 function sourceOf(
@@ -173,7 +173,7 @@ export class InspectionUpdateJobTrackerService {
       await this.jobs.refresh();
       this.setStarting(target, false);
       if (this.targetState()[target].running) return;
-      const message = error instanceof Error ? error.message : 'Failed to start update job.';
+      const message = error instanceof Error ? error.message : t('core.failedToStartUpdateJob');
       this.setStartError(target, message);
       this.notifications.notify(message, 'error');
       throw error;
@@ -184,7 +184,7 @@ export class InspectionUpdateJobTrackerService {
 
   async startAll(requests: InspectionUpdateAllStartRequestMap, includeTerminology = true): Promise<void> {
     if (this.startingAll()) return;
-    if (this.structuredRunning()) throw new Error('A structured source update is already running.');
+    if (this.structuredRunning()) throw new Error(t('core.aStructuredSourceUpdateIsAlready'));
     this.startingAll.set({ includeTerminology });
     INSPECTION_UPDATE_ALL_TARGETS.forEach((target) => this.setStartError(target, null));
     try {
@@ -202,7 +202,7 @@ export class InspectionUpdateJobTrackerService {
       this.startingAll.set(null);
       if (this.structuredRunning()) return;
       this.notifications.notify(
-        error instanceof Error ? error.message : 'Failed to start the source updates.',
+        error instanceof Error ? error.message : t('core.failedToStartTheSourceUpdates'),
         'error',
       );
       throw error;
@@ -246,7 +246,7 @@ export class InspectionUpdateJobTrackerService {
         && (target !== 'terminology' || this.startingAll()!.includeTerminology));
     const active = [own, combined].find((job) => job && isActiveJob(job));
     if (startingThis && !active) {
-      return { ...idleState(), status: 'pending', running: true, message: 'Starting update job...' };
+      return { ...idleState(), status: 'pending', running: true, message: t('core.startingUpdateJob') };
     }
 
     const useCombined = !!combined && (
@@ -268,7 +268,7 @@ export class InspectionUpdateJobTrackerService {
       return {
         phase: 'starting',
         progress: 0,
-        message: 'Starting source updates...',
+        message: t('core.startingSourceUpdates'),
         cancelRequested: false,
         targets: allTargets((target) =>
           target === 'terminology' && !starting.includeTerminology ? skippedState(null) : waitingState(),
@@ -292,14 +292,14 @@ export class InspectionUpdateJobTrackerService {
     const progress = Math.round(
       included.reduce((total, target) => total + clampProgress(target.progress), 0) / included.length,
     );
-    const count = `${completed} of ${included.length} source updates completed.`;
+    const count = t('core.ofSourceUpdatesCompleted', { completed, count: included.length });
     const cancelRequested = job.stop_requested || job.status === 'cancelled';
 
     if (isActiveJob(job)) {
       return {
         phase: 'running',
         progress,
-        message: cancelRequested ? 'Cancellation requested for the source updates.' : count,
+        message: cancelRequested ? t('core.cancellationRequestedForTheSourceUpdates') : count,
         cancelRequested,
         targets,
       };
@@ -307,13 +307,13 @@ export class InspectionUpdateJobTrackerService {
     const failed = job.status === 'failed' || job.status === 'interrupted'
       || included.some((target) => target.status === 'failed' || !!target.error);
     if (failed) {
-      const reason = job.status === 'interrupted' ? 'The run was interrupted.' : 'One or more sources failed.';
+      const reason = job.status === 'interrupted' ? t('core.theRunWasInterrupted') : t('core.oneOrMoreSourcesFailed');
       return { phase: 'partial_failure', progress, message: `${count} ${reason}`, cancelRequested, targets };
     }
     if (job.status === 'cancelled' || included.some((target) => target.status === 'cancelled')) {
-      return { phase: 'cancelled', progress, message: `${count} The operation was cancelled.`, cancelRequested, targets };
+      return { phase: 'cancelled', progress, message: t('core.theOperationWasCancelled', { count }), cancelRequested, targets };
     }
-    return { phase: 'completed', progress, message: 'All source updates completed.', cancelRequested, targets };
+    return { phase: 'completed', progress, message: t('core.allSourceUpdatesCompleted'), cancelRequested, targets };
   }
 
   private startRequest(request: InspectionUpdateStartRequest): Promise<JobStartResponse> {

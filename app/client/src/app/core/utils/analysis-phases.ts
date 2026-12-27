@@ -2,14 +2,14 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 export const ANALYSIS_PHASES = [
-  'Validating clinical information',
-  'Extracting medications',
-  'Normalizing drug names',
-  'Extracting conditions & laboratory results',
-  'Calculating clinical indicators',
-  'Retrieving evidence',
-  'Evaluating DILI & generating the assessment',
-  'Finalizing report',
+  'core.validatingClinicalInformation',
+  'core.extractingMedications',
+  'core.normalizingDrugNames',
+  'core.extractingConditionsLaboratoryResults',
+  'core.calculatingClinicalIndicators',
+  'core.retrievingEvidence',
+  'core.evaluatingDiliGeneratingTheAssessment',
+  'core.finalizingReport',
 ] as const;
 
 const PHASE_KEYS: ReadonlyArray<readonly [string, number]> = [

@@ -6,6 +6,7 @@ import { Component, computed, input } from '@angular/core';
 import { ClinicalSessionError, ClinicalSessionStatus } from '../../core/models/types';
 import { ANALYSIS_PHASES, resolvePhaseIndex } from '../../core/utils/analysis-phases';
 import { isActiveSessionStatus, isInterruptedSession, sessionStatusTone } from '../../core/utils/session-status';
+import { t } from '../../core/i18n/i18n';
 
 const BACKEND_STEP_PREFIX = /^Step\s+\d+\s*(?:\/|of)\s*\d+\s*:\s*/i;
 
@@ -29,23 +30,23 @@ export class ReportActivityComponent {
     const status = this.status();
     if (status === 'queued') {
       const position = this.queuePosition();
-      return position === null ? 'Waiting for capacity' : `Waiting for capacity (position ${position})`;
+      return position === null ? t('shared.waitingForCapacity') : t('shared.waitingForCapacityPosition', { position });
     }
     if (status === 'running') {
-      if (this.stopRequested()) return 'Stopping after the current step…';
+      if (this.stopRequested()) return t('shared.stoppingAfterTheCurrentStep');
       const index = resolvePhaseIndex(this.stage());
-      return index === null ? 'Starting analysis' : ANALYSIS_PHASES[index];
+      return index === null ? t('shared.startingAnalysis') : t(ANALYSIS_PHASES[index]);
     }
-    if (isInterruptedSession(status, this.error())) return 'Analysis interrupted';
+    if (isInterruptedSession(status, this.error())) return t('shared.analysisInterrupted');
     switch (status) {
       case 'completed':
-        return 'Analysis completed';
+        return t('shared.analysisCompleted');
       case 'failed':
-        return 'Analysis failed';
+        return t('shared.analysisFailed');
       case 'cancelled':
-        return 'Analysis cancelled';
+        return t('shared.analysisCancelled');
       default:
-        return 'Draft — not analysed yet';
+        return t('shared.draftNotAnalysedYet');
     }
   });
   readonly detail = computed(() => {
@@ -54,8 +55,8 @@ export class ReportActivityComponent {
       return this.message()?.replace(BACKEND_STEP_PREFIX, '').trim() || null;
     }
     if (status === 'failed') return this.error()?.message ?? null;
-    if (status === 'queued') return 'Starts automatically; you can leave this page.';
-    if (status === 'cancelled') return 'Stopped before it finished.';
+    if (status === 'queued') return t('shared.startsAutomaticallyYouCanLeaveThis');
+    if (status === 'cancelled') return t('shared.stoppedBeforeItFinished');
     return null;
   });
 }

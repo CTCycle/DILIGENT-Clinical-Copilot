@@ -2,25 +2,25 @@
 <!-- Licensed under the GNU General Public License, version 3 or later. -->
 <app-modal-shell
   [isOpen]="isOpen"
-  title="Tips & Tricks"
-  subtitle="Short reminders for the workflows that benefit from a little context."
+  [title]="'core.tipsTricks' | t"
+  [subtitle]="'core.shortRemindersForTheWorkflowsThat' | t"
   titleId="tips-and-tricks-title"
   ariaLabelledBy="tips-and-tricks-title"
   dialogClassName="modal-container guidance-tips-modal"
-  closeLabel="Close Tips & Tricks"
+  [closeLabel]="'core.closeTipsTricks' | t"
   (close)="close()"
 >
   <div class="guidance-tips-intro">
     <span class="guidance-tips-intro-mark" aria-hidden="true"><svg lucideSparkles size="18"></svg></span>
-    <p>You can reopen this help from the header whenever you need it. Nothing here changes your saved clinical work.</p>
+    <p>{{ 'core.youCanReopenThisHelpFrom' | t }}</p>
   </div>
   <div class="guidance-tips-grid">
     @for (tip of tips; track tip.id) {
       <article class="guidance-tip-card">
-        <h3>{{ tip.title }}</h3>
-        <p>{{ tip.body }}</p>
-        @if (tip.action) {
-          <button type="button" class="guidance-tip-action" (click)="handleAction(tip.action)">{{ tip.actionLabel }}</button>
+        <h3>{{ tip.title | t }}</h3>
+        <p>{{ tip.body | t }}</p>
+        @if (tip.action && tip.actionLabel) {
+          <button type="button" class="guidance-tip-action" (click)="handleAction(tip.action)">{{ tip.actionLabel | t }}</button>
         }
       </article>
     }

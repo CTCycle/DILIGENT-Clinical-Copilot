@@ -119,8 +119,8 @@
           <app-feature-tip
             [guidanceId]="'dili-first-assessment'"
             [version]="guidanceDefinitions.diliFirstAssessment.version"
-            [title]="guidanceDefinitions.diliFirstAssessment.title"
-            [body]="guidanceDefinitions.diliFirstAssessment.description"
+            [title]="guidanceDefinitions.diliFirstAssessment.title | t"
+            [body]="guidanceDefinitions.diliFirstAssessment.description | t"
             actionLabel="Show me"
             secondaryLabel="Open Agents"
             (primaryAction)="startAssessmentTour()"

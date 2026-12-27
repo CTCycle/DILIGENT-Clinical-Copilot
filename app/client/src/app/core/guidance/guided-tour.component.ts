@@ -13,6 +13,7 @@ import {
 import { LucideX } from '@lucide/angular';
 
 import { ActiveGuidedTour, GuidanceTourService } from './guidance-tour.service';
+import { TranslatePipe } from '../i18n/translate.pipe';
 
 const FOCUSABLE_SELECTOR = [
   'button:not([disabled])',
@@ -26,7 +27,7 @@ const FOCUSABLE_SELECTOR = [
 @Component({
   selector: 'app-guided-tour',
   standalone: true,
-  imports: [LucideX],
+  imports: [LucideX, TranslatePipe],
   templateUrl: './guided-tour.component.html',
   styleUrl: './guided-tour.component.scss',
 })

@@ -6,6 +6,7 @@ import {
   ClinicalRequestPayload,
   ClinicalSessionInputWrite,
 } from "./models/types";
+import { t } from './i18n/i18n';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -19,7 +20,7 @@ export function sanitizeField(value: string): string | null {
 export function formatErrorMessage(message: string): string {
   const normalized = message.trim();
   if (!normalized) {
-    return "[ERROR] Unexpected error";
+    return t('core.errorUnexpectedError');
   }
   return normalized.startsWith("[ERROR]") ? normalized : `[ERROR] ${normalized}`;
 }

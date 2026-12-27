@@ -5,11 +5,8 @@ import { HTTP_TIMEOUT_SECONDS } from "../constants";
 import { ApiResult } from "../models/types";
 import { isRecord } from "../utils";
 import { getDesktopSessionToken } from "./desktop-session";
+import { t } from "../i18n/i18n";
 
-export const GENERIC_REQUEST_ERROR = "[ERROR] Request could not be completed. Please try again.";
-export const TIMEOUT_REQUEST_ERROR = "[ERROR] Request timed out. Please retry.";
-export const NETWORK_REQUEST_ERROR =
-  "[ERROR] Network is unavailable. Check your connection and retry.";
 
 export class ApiHttpError extends Error {
   constructor(
@@ -65,37 +62,37 @@ function extractServerDetail(data: unknown): string {
 
 function buildHttpErrorMessage(statusCode: number, detail: string): string {
   if (statusCode === 404) {
-    return "[ERROR] Requested data was not found.";
+    return t("core.errorRequestedDataWasNotFound");
   }
   if (statusCode === 408 || statusCode === 504) {
-    return TIMEOUT_REQUEST_ERROR;
+    return t("core.errorRequestTimedOutPleaseRetry");
   }
   if (statusCode === 409) {
     // Conflicts carry their reason (blocked delete, locked agent, busy job).
     if (isSafeUserFacingMessage(detail)) {
       return `[ERROR] ${detail}`;
     }
-    return "[ERROR] Another operation is already running. Please wait and retry.";
+    return t("core.errorAnotherOperationIsAlreadyRunning");
   }
   if (statusCode === 422 || statusCode === 400) {
     if (isSafeUserFacingMessage(detail)) {
       return `[ERROR] ${detail}`;
     }
-    return "[ERROR] Some inputs are invalid. Review the data and retry.";
+    return t("core.errorSomeInputsAreInvalidReview");
   }
   if (statusCode === 429) {
-    return "[ERROR] Service is busy. Wait a moment and retry.";
+    return t("core.errorServiceIsBusyWaitA");
   }
   if (statusCode === 502 || statusCode === 503) {
-    return "[ERROR] A required service is unavailable. Please retry shortly.";
+    return t("core.errorARequiredServiceIsUnavailable");
   }
   if (statusCode >= 500) {
-    return "[ERROR] Service is temporarily unavailable. Please retry.";
+    return t("core.errorServiceIsTemporarilyUnavailablePlease");
   }
   if (isSafeUserFacingMessage(detail)) {
     return `[ERROR] ${detail}`;
   }
-  return GENERIC_REQUEST_ERROR;
+  return t("core.errorRequestCouldNotBeCompleted");
 }
 
 export function normalizeThrownError(error: unknown, fallback: string): string {
@@ -103,10 +100,10 @@ export function normalizeThrownError(error: unknown, fallback: string): string {
     error instanceof DOMException &&
     (error.name === "AbortError" || error.name === "TimeoutError")
   ) {
-    return TIMEOUT_REQUEST_ERROR;
+    return t("core.errorRequestTimedOutPleaseRetry");
   }
   if (error instanceof TypeError) {
-    return NETWORK_REQUEST_ERROR;
+    return t("core.errorNetworkIsUnavailableCheckYour");
   }
   if (error instanceof Error && isSafeUserFacingMessage(error.message)) {
     return error.message.startsWith("[ERROR]")
@@ -168,7 +165,7 @@ export async function fetchWithTimeout(
     }
     return await fetch(url, { ...options, headers, signal });
   } catch (error) {
-    throw new Error(normalizeThrownError(error, GENERIC_REQUEST_ERROR));
+    throw new Error(normalizeThrownError(error, t("core.errorRequestCouldNotBeCompleted")));
   }
 }
 
@@ -233,13 +230,13 @@ export async function requestJson<T>(
   try {
     result = await parseApiResponse(response);
   } catch (error) {
-    throw new Error(normalizeThrownError(error, GENERIC_REQUEST_ERROR));
+    throw new Error(normalizeThrownError(error, t("core.errorRequestCouldNotBeCompleted")));
   }
   if (!response.ok) {
-    throw new ApiHttpError(result.message || GENERIC_REQUEST_ERROR, response.status);
+    throw new ApiHttpError(result.message || t("core.errorRequestCouldNotBeCompleted"), response.status);
   }
   if (!result.json) {
-    throw new Error("[ERROR] Service returned an invalid response. Please retry.");
+    throw new Error(t("core.errorServiceReturnedAnInvalidResponse"));
   }
   return result.json as T;
 }

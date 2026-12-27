@@ -7,8 +7,8 @@
     (click)="toggleHistory()"
     [attr.aria-expanded]="historyOpen()"
     aria-haspopup="dialog"
-    aria-label="Notifications"
-    title="Notifications"
+    [attr.aria-label]="'shared.notifications' | t"
+    [title]="'shared.notifications' | t"
   >
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
@@ -20,14 +20,14 @@
   </button>
 
   @if (historyOpen()) {
-    <section class="notification-history" role="dialog" aria-label="Notification history">
+    <section class="notification-history" role="dialog" [attr.aria-label]="'shared.notificationHistory' | t">
       <header class="notification-history-header">
         <div>
-          <strong>Notifications</strong>
-          <span>{{ notifications.history().length }} recent</span>
+          <strong>{{ 'shared.notifications' | t }}</strong>
+          <span>{{ 'shared.recent2' | t: { count: notifications.history().length } }}</span>
         </div>
         @if (notifications.history().length > 0) {
-          <button type="button" class="notification-history-clear" (click)="clearHistory()">Clear</button>
+          <button type="button" class="notification-history-clear" (click)="clearHistory()">{{ 'common.clear' | t }}</button>
         }
       </header>
 
@@ -45,7 +45,7 @@
             </div>
           </article>
         } @empty {
-          <p class="notification-history-empty">No notifications yet.</p>
+          <p class="notification-history-empty">{{ 'shared.noNotificationsYet' | t }}</p>
         }
       </div>
     </section>

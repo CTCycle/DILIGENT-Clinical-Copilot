@@ -4,6 +4,7 @@
 import { Component, ElementRef, HostListener, inject, input, output, signal } from '@angular/core';
 
 import { LucideEllipsis } from '@lucide/angular';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 export interface OverflowMenuItem {
   id: string;
@@ -17,10 +18,10 @@ export interface OverflowMenuItem {
 @Component({
   selector: 'app-overflow-menu',
   standalone: true,
-  imports: [LucideEllipsis],
+  imports: [LucideEllipsis, TranslatePipe],
   template: `
     <button type="button" class="trigger" aria-haspopup="menu" [attr.aria-expanded]="open()"
-      [attr.aria-label]="label()" [title]="label()" [disabled]="disabled()" (click)="toggle()">
+      [attr.aria-label]="label() || ('common.moreActions' | t)" [title]="label() || ('common.moreActions' | t)" [disabled]="disabled()" (click)="toggle()">
       <svg lucideEllipsis aria-hidden="true"></svg>
     </button>
     @if (open()) {
@@ -65,7 +66,7 @@ export interface OverflowMenuItem {
 })
 export class OverflowMenuComponent {
   readonly items = input.required<OverflowMenuItem[]>();
-  readonly label = input('More actions');
+  readonly label = input('');
   readonly disabled = input(false);
   readonly selected = output<string>();
   readonly open = signal(false);

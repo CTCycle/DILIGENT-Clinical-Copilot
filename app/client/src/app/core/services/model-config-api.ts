@@ -17,6 +17,7 @@ import {
   requestJson,
 } from "./http-api";
 import { serializeApplicationConfigurationWrite } from "./application-configuration-write-queue";
+import { t } from "../i18n/i18n";
 
 const ACCESS_KEYS_TIMEOUT_SECONDS = 15;
 
@@ -68,7 +69,7 @@ export async function startModelPullJob(
 ): Promise<JobStartResponse> {
   const candidate = modelName.trim();
   if (!candidate) {
-    throw new Error("[ERROR] Enter a model name to pull from Ollama.");
+    throw new Error(t("core.errorEnterAModelNameTo"));
   }
   const queryString = buildQueryString({ name: candidate, stream: "true" });
   return requestJson<JobStartResponse>(

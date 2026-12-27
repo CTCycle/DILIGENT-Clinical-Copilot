@@ -5,7 +5,7 @@
     #trigger
     type="button"
     class="guidance-help-trigger"
-    [attr.aria-label]="ariaLabel"
+    [attr.aria-label]="ariaLabel || ('core.moreInformation' | t)"
     [attr.aria-expanded]="open()"
     [attr.aria-controls]="open() ? panelId : null"
     (click)="toggle()"
@@ -20,13 +20,13 @@
       role="dialog"
       tabindex="-1"
       [id]="panelId"
-      [attr.aria-label]="title"
+      [attr.aria-label]="title || ('core.moreAboutThisControl' | t)"
       [style.top.px]="panelPosition().top"
       [style.left.px]="panelPosition().left"
     >
       <div class="guidance-help-panel-heading">
-        <h3>{{ title }}</h3>
-        <button type="button" class="guidance-help-panel-close" aria-label="Close help" (click)="close()"><svg lucideX size="16"></svg></button>
+        <h3>{{ title || ('core.moreAboutThisControl' | t) }}</h3>
+        <button type="button" class="guidance-help-panel-close" [attr.aria-label]="'core.closeHelp' | t" (click)="close()"><svg lucideX size="16"></svg></button>
       </div>
       <p>{{ body }}</p>
     </section>

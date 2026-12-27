@@ -1,6 +1,8 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
+import { MessageKey } from '../i18n/i18n';
+
 export type GuidanceStatus = 'seen' | 'dismissed' | 'skipped' | 'completed';
 
 export type GuidanceId =
@@ -21,14 +23,14 @@ export interface PersistedGuidanceState {
 export interface GuidanceDefinition {
   id: GuidanceId;
   version: number;
-  title: string;
-  description: string;
+  title: MessageKey;
+  description: MessageKey;
 }
 
 export interface GuidedTourStep {
   target: string;
-  title: string;
-  body: string;
+  title: MessageKey;
+  body: MessageKey;
   preferredPlacement?: 'top' | 'bottom' | 'left' | 'right';
 }
 
@@ -41,8 +43,8 @@ export type TipAction = 'tour' | 'agents' | 'sessions' | 'data';
 
 export interface TipDefinition {
   id: string;
-  title: string;
-  body: string;
-  actionLabel?: string;
+  title: MessageKey;
+  body: MessageKey;
+  actionLabel?: MessageKey;
   action?: TipAction;
 }

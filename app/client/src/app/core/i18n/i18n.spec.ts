@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, Routes, TitleStrategy, provideRouter } from '@angular/router';
 
 import { routes } from '../../app.routes';
+import { normalizeThrownError } from '../services/http-api';
 import { formatAppDateTime } from '../utils/date-formatting';
 import { language, resolveInitialLanguage, setLanguage } from './i18n';
 import { MESSAGES_EN, MessageKey } from './messages.en';
@@ -80,6 +81,15 @@ describe('i18n', () => {
   it('keeps the same placeholders in both languages', () => {
     for (const key of Object.keys(MESSAGES_EN) as MessageKey[]) {
       expect(placeholders(MESSAGES_IT[key]), key).toEqual(placeholders(MESSAGES_EN[key]));
+    }
+  });
+
+  it('keeps request errors displayable by the HTTP safety filter in both languages', () => {
+    for (const key of Object.keys(MESSAGES_EN) as MessageKey[]) {
+      if (!MESSAGES_EN[key].startsWith('[ERROR]')) continue;
+      for (const message of [MESSAGES_EN[key], MESSAGES_IT[key]]) {
+        expect(normalizeThrownError(new Error(message), 'hidden')).toBe(message);
+      }
     }
   });
 });

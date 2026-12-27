@@ -1,38 +1,40 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
+import { MessageKey, t } from './i18n/i18n';
 import { EvidenceSourceId } from "./models/types";
 
 export type EvidenceSourceOption = {
   id: EvidenceSourceId;
-  label: string;
-  description: string;
+  label: MessageKey;
+  description: MessageKey;
 };
 
 export const EVIDENCE_SOURCE_OPTIONS: readonly EvidenceSourceOption[] = [
   {
     id: "livertox",
-    label: "LiverTox",
-    description: "NIH drug-level hepatotoxicity monographs and likelihood grades.",
+    label: 'common.liverTox',
+    description: 'core.nihDrugLevelHepatotoxicityMonographsAnd',
   },
   {
     id: "dilirank",
-    label: "FDA DILIrank 2.0",
-    description: "FDA drug-level DILI concern classification.",
+    label: 'core.fdaDilirank20',
+    description: 'core.fdaDrugLevelDiliConcernClassification',
   },
   {
     id: "documents",
-    label: "Indexed documents",
-    description: "Passages retrieved from the document library you indexed.",
+    label: 'core.indexedDocuments',
+    description: 'core.passagesRetrievedFromTheDocumentLibrary',
   },
 ];
 
 export function evidenceSourceLabel(id: string): string {
-  return EVIDENCE_SOURCE_OPTIONS.find((option) => option.id === id)?.label ?? id;
+  const label = EVIDENCE_SOURCE_OPTIONS.find((option) => option.id === id)?.label;
+  return label ? t(label) : id;
 }
 
 export function describeEvidenceSources(sources: readonly string[]): string {
   return sources.length
     ? sources.map(evidenceSourceLabel).join(", ")
-    : "None (LLM knowledge only)";
+    : t('core.noneLlmKnowledgeOnly');
 }

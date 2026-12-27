@@ -16,6 +16,7 @@ import {
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 export type ModalShellDialogClassName =
   | 'modal-container'
@@ -34,6 +35,7 @@ const FOCUSABLE_SELECTOR = [
 @Component({
   selector: 'app-modal-shell',
   standalone: true,
+  imports: [TranslatePipe],
   templateUrl: './modal-shell.component.html',
   styleUrl: './modal-shell.component.scss',
 })
@@ -47,7 +49,7 @@ export class ModalShellComponent implements AfterViewInit, OnChanges, OnDestroy 
   @Input() subtitle?: string;
   @Input() titleId?: string;
   @Input() dialogClassName: ModalShellDialogClassName = 'modal-container';
-  @Input() closeLabel = 'Close modal';
+  @Input() closeLabel = '';
   @Input() footer = false;
   @Input() restoreFocus = true;
 

@@ -14,6 +14,7 @@ import {
   refreshModelCatalog,
 } from '../services/model-config-api';
 import { formatUnknownError } from '../utils';
+import { t } from '../i18n/i18n';
 
 export type ModelConfigLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -84,7 +85,7 @@ export class ModelConfigStateService {
   applyPersistedResponse(payload: ModelConfigPersistResponse): ModelConfigStateResponse {
     const current = this.data();
     if (!current) {
-      throw new Error('Model configuration must be loaded before applying an update.');
+      throw new Error(t('core.modelConfigurationMustBeLoadedBefore'));
     }
     const next = { ...current, ...payload } as ModelConfigStateResponse;
     this.setFromApiState(next);
@@ -138,10 +139,10 @@ export class ModelConfigStateService {
             const result = await refreshModelCatalog(provider);
             this.setFromApiState(result.state);
             if (result.outcome === 'failed') {
-              failures[provider] = result.error || 'Unable to refresh the model catalog.';
+              failures[provider] = result.error || t('core.unableToRefreshTheModelCatalog');
             }
           } catch (error) {
-            failures[provider] = formatUnknownError(error, 'Unable to refresh the model catalog.');
+            failures[provider] = formatUnknownError(error, t('core.unableToRefreshTheModelCatalog'));
           }
         }),
       );

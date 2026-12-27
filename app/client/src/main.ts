@@ -10,12 +10,13 @@ import {
   setDesktopSessionToken,
   storeDesktopSession,
 } from './app/core/services/desktop-session';
+import { t } from './app/core/i18n/i18n';
 
 const DESKTOP_BOOTSTRAP_PREFIX = '#desktop-bootstrap=';
 
 function showStartupError(): void {
   document.body.textContent =
-    'DILIGENT could not start its local interface. Please restart the application.';
+    t('core.diligentCouldNotStartItsLocal');
 }
 
 async function bootstrapDesktopSession(): Promise<void> {
@@ -48,7 +49,7 @@ async function bootstrapDesktopSession(): Promise<void> {
     body: JSON.stringify({ token }),
   });
   if (!response.ok) {
-    throw new Error('Desktop session bootstrap failed');
+    throw new Error(t('core.desktopSessionBootstrapFailed'));
   }
   setDesktopSessionToken(token);
   storeDesktopSession({ apiOrigin, token });

@@ -1,14 +1,14 @@
 <!-- Copyright © 2023–2025 Thomas Virdis -->
 <!-- Licensed under the GNU General Public License, version 3 or later. -->
-<footer class="status-bar" role="status" aria-label="System status">
+<footer class="status-bar" role="status" [attr.aria-label]="'shared.systemStatus' | t">
   <div class="status-group">
-    <span class="status-item" title="Application backend connection">
-      <span class="status-label">Backend</span>
+    <span class="status-item" [title]="'shared.applicationBackendConnection' | t">
+      <span class="status-label">{{ 'shared.backend' | t }}</span>
       <span class="status-led" [class]="'status-led is-' + backend().led" aria-hidden="true"></span>
       <span class="status-value">{{ backend().label }}</span>
     </span>
     <span class="status-item" [title]="providersTitle()">
-      <span class="status-label">Providers</span>
+      <span class="status-label">{{ 'shared.providers' | t }}</span>
       <span class="status-value">{{ providers() }}</span>
     </span>
     <span class="status-item models-anchor">
@@ -19,16 +19,16 @@
         [attr.aria-expanded]="modelsOpen()"
         (click)="toggleModels()"
       >
-        <span class="status-label">Models</span>
+        <span class="status-label">{{ 'shared.models' | t }}</span>
         <span class="status-led" [class]="'status-led is-' + models().led" aria-hidden="true"></span>
         <span class="status-value">{{ models().label }}</span>
       </button>
       @if (modelsOpen()) {
-        <div class="models-popover" role="dialog" aria-label="Default agent models">
+        <div class="models-popover" role="dialog" [attr.aria-label]="'shared.defaultAgentModels' | t">
           @for (entry of modelRoles(); track entry.role) {
             <div class="models-row">
               <span class="status-label">{{ entry.role }}</span>
-              <span [class]="entry.model ? 'status-value' : 'models-unassigned'">{{ entry.model || 'Not selected' }}</span>
+              <span [class]="entry.model ? 'status-value' : 'models-unassigned'">{{ entry.model || ('shared.notSelected' | t) }}</span>
             </div>
           }
         </div>
@@ -38,12 +38,12 @@
       <button
         type="button"
         class="status-button"
-        title="Local Ollama inference service"
+        [title]="'shared.localOllamaInferenceService' | t"
         aria-haspopup="dialog"
         [attr.aria-expanded]="localOpen()"
         (click)="toggleLocal()"
       >
-        <span class="status-label">Local</span>
+        <span class="status-label">{{ 'shared.local' | t }}</span>
         <span class="status-led" [class]="'status-led is-' + local().led" aria-hidden="true"></span>
         <span class="status-value">{{ local().label }}</span>
       </button>
@@ -51,8 +51,8 @@
         <div class="models-popover local-popover" role="dialog" aria-labelledby="local-popover-title">
           <div class="local-header">
             <span class="local-title">
-              <strong id="local-popover-title">Ollama</strong>
-              <small>Local runtime</small>
+              <strong id="local-popover-title">{{ 'shared.ollama' | t }}</strong>
+              <small>{{ 'shared.localRuntime' | t }}</small>
             </span>
             <span class="local-state" role="status">
               <span class="status-led" [class]="'status-led is-' + local().led" aria-hidden="true"></span>
@@ -69,15 +69,15 @@
                 <button type="button" class="btn btn-primary local-action" [disabled]="localStarting()" (click)="startLocal()">
                   @if (localStarting()) {
                     <span class="local-spinner" aria-hidden="true"></span>
-                    Starting…
+                    {{ 'shared.starting' | t }}
                   } @else {
-                    {{ control.state === 'error' ? 'Retry' : 'Start' }}
+                    {{ control.state === 'error' ? ('common.retry' | t) : ('shared.start' | t) }}
                   }
                 </button>
               </div>
             } @else if (control.can_stop) {
               <div class="local-actions">
-                <button type="button" class="btn btn-secondary local-action" (click)="stopLocal()">Stop</button>
+                <button type="button" class="btn btn-secondary local-action" (click)="stopLocal()">{{ 'shared.stop' | t }}</button>
               </div>
             }
           }
@@ -85,13 +85,13 @@
       }
     </span>
   </div>
-  <div class="status-group status-metrics" title="System-wide hardware usage, not limited to this application">
+  <div class="status-group status-metrics" [title]="'shared.systemWideHardwareUsageNotLimited' | t">
     <span class="status-item">
-      <span class="status-label">CPU</span>
+      <span class="status-label">{{ 'shared.cpu' | t }}</span>
       <span class="status-value">{{ cpu() }}</span>
     </span>
     <span class="status-item">
-      <span class="status-label">RAM</span>
+      <span class="status-label">{{ 'shared.ram' | t }}</span>
       @if (ram(); as reading) {
         <span class="status-value"><span class="status-detail">{{ reading.detail }} · </span>{{ reading.percent }}</span>
       } @else {
@@ -99,7 +99,7 @@
       }
     </span>
     <span class="status-item">
-      <span class="status-label">GPU VRAM</span>
+      <span class="status-label">{{ 'shared.gpuVram' | t }}</span>
       @if (vram(); as reading) {
         <span class="status-value"><span class="status-detail">{{ reading.detail }} · </span>{{ reading.percent }}</span>
       } @else {

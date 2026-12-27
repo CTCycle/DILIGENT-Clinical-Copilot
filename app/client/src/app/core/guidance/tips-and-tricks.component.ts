@@ -9,11 +9,12 @@ import { ModalShellComponent } from '../../components/modal-shell/modal-shell.co
 import { DILI_ASSESSMENT_TOUR, TIPS_AND_TRICKS } from './guidance-content';
 import { GuidanceTourService } from './guidance-tour.service';
 import { TipAction } from './guidance.types';
+import { TranslatePipe } from '../i18n/translate.pipe';
 
 @Component({
   selector: 'app-tips-and-tricks',
   standalone: true,
-  imports: [ModalShellComponent, LucideSparkles],
+  imports: [ModalShellComponent, LucideSparkles, TranslatePipe],
   templateUrl: './tips-and-tricks.component.html',
   styleUrl: './tips-and-tricks.component.scss',
 })
