@@ -8,7 +8,7 @@
           <textarea
             id="clinical-input"
             data-guidance-target="dili-clinical-input"
-            aria-label="Clinical Input"
+            [attr.aria-label]="'dili.clinicalInput' | t"
             class="stitch-dili-input-unified"
             maxlength="100000"
             [placeholder]="clinicalInputTemplate()"
@@ -26,11 +26,11 @@
             type="button"
             class="stitch-dili-avatar stitch-dili-avatar-button"
             (click)="openPatientImagePicker()"
-            aria-label="Upload patient profile image"
-            title="Upload patient profile image"
+            [attr.aria-label]="'dili.uploadPatientProfileImage' | t"
+            [title]="'dili.uploadPatientProfileImage' | t"
           >
             @if (patientImageDataUrl) {
-              <img [src]="patientImageDataUrl" alt="Patient profile preview" class="stitch-dili-avatar-image" />
+              <img [src]="patientImageDataUrl" [alt]="'dili.patientProfilePreview' | t" class="stitch-dili-avatar-image" />
             } @else {
               <span aria-hidden="true">{{ patientNameLabel.charAt(0).toUpperCase() }}</span>
             }
@@ -40,7 +40,7 @@
             type="file"
             accept="image/*"
             class="inspection-folder-input"
-            aria-label="Patient profile image file picker"
+            [attr.aria-label]="'dili.patientProfileImageFilePicker' | t"
             (change)="handlePatientImageSelection($event)"
           />
           <h3>{{ patientNameLabel }}</h3>
@@ -48,18 +48,18 @@
 
         <div class="stitch-dili-inline-fields" data-guidance-target="dili-patient-details">
           <div class="field">
-            <label class="field-label" for="patient-name">Patient Name</label>
+            <label class="field-label" for="patient-name">{{ 'dili.patientName' | t }}</label>
             <input
               id="patient-name"
               type="text"
               maxlength="200"
-              placeholder="e.g., Marco Rossi"
+              [placeholder]="'dili.eGMarcoRossi' | t"
               [ngModel]="vm.form.patientName"
               (ngModelChange)="handleFormChange('patientName', $event)"
             />
           </div>
           <div class="field">
-            <label class="field-label" for="visit-date">Visit Date</label>
+            <label class="field-label" for="visit-date">{{ 'dili.visitDate2' | t }}</label>
             <input
               id="visit-date"
               type="date"
@@ -80,7 +80,7 @@
             [disabled]="loadingDraft()"
             (click)="runAnalysis()"
           >
-            Run DILI analysis
+            {{ 'dili.runDiliAnalysis' | t }}
           </button>
           <button
             id="save-draft-button"
@@ -89,14 +89,14 @@
             [disabled]="loadingDraft() || vm.saveStatus === 'saving'"
             (click)="saveDraft()"
           >
-            Save as draft
+            {{ 'dili.saveAsDraft' | t }}
           </button>
           <button class="stitch-dili-clear" type="button" (click)="clearAll()">
-            Clear all
+            {{ 'dili.clearAll' | t }}
           </button>
         </div>
 
-        <section class="dili-draft-panel" aria-label="Draft status">
+        <section class="dili-draft-panel" [attr.aria-label]="'dili.draftStatus' | t">
           <div class="dili-draft-status-row">
             <p
               class="dili-draft-status"
@@ -107,7 +107,7 @@
               {{ draftStatusText }}
             </p>
             @if (vm.saveStatus === 'conflict' && vm.draftSessionId !== null) {
-              <button class="dili-draft-link" type="button" (click)="reloadDraft()">Reload draft</button>
+              <button class="dili-draft-link" type="button" (click)="reloadDraft()">{{ 'dili.reloadDraft' | t }}</button>
             }
           </div>
           @if (pageError(); as error) {
@@ -121,8 +121,8 @@
             [version]="guidanceDefinitions.diliFirstAssessment.version"
             [title]="guidanceDefinitions.diliFirstAssessment.title | t"
             [body]="guidanceDefinitions.diliFirstAssessment.description | t"
-            actionLabel="Show me"
-            secondaryLabel="Open Agents"
+            [actionLabel]="'dili.showMe' | t"
+            [secondaryLabel]="'dili.openAgents' | t"
             (primaryAction)="startAssessmentTour()"
             (secondaryAction)="openConfigurations()"
           ></app-feature-tip>

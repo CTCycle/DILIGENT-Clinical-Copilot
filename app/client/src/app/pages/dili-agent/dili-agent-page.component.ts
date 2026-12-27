@@ -15,7 +15,7 @@ import { AppStateService } from '../../core/state/app-state.service';
 import { formatUnknownError, normalizeVisitDateInput, parsePositiveId } from '../../core/utils';
 import { AnalysisWizardComponent } from './components/analysis-wizard/analysis-wizard.component';
 import { SourceSelection } from './components/analysis-wizard/section-preview';
-import { locale } from '../../core/i18n/i18n';
+import { locale, t } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 const todayIso = new Date().toISOString().slice(0, 10);
@@ -59,7 +59,7 @@ export class DiliAgentPageComponent {
       .subscribe((params) => {
         const requested = parsePositiveId(params.get('session'));
         if (requested !== null && requested !== this.vm.draftSessionId) {
-          if (this.vm.isDirty && !globalThis.confirm('Open this draft? Unsaved changes in the current case will be discarded.')) {
+          if (this.vm.isDirty && !globalThis.confirm(t('dili.openThisDraftUnsavedChangesIn'))) {
             // Stay on the current case: put its id (or none) back in the URL.
             void this.router.navigate([], {
               queryParams: { session: this.vm.draftSessionId },
@@ -178,7 +178,7 @@ export class DiliAgentPageComponent {
   clearAll(): void {
     if (
       this.vm.isDirty &&
-      !globalThis.confirm('Clear all case input? Unsaved changes will be discarded and cannot be recovered.')
+      !globalThis.confirm(t('dili.clearAllCaseInputUnsavedChanges'))
     ) {
       return;
     }
@@ -200,7 +200,7 @@ export class DiliAgentPageComponent {
       if (error instanceof DraftNotEditableError) {
         void this.router.navigate(['/report', sessionId], { replaceUrl: true });
       } else {
-        this.pageError.set(formatUnknownError(error, 'The draft could not be opened.'));
+        this.pageError.set(formatUnknownError(error, t('dili.theDraftCouldNotBeOpened')));
       }
     } finally {
       this.loadingDraft.set(false);
@@ -211,26 +211,26 @@ export class DiliAgentPageComponent {
     const { saveStatus, isDirty, draftSessionId, lastSavedAt } = this.vm;
     switch (saveStatus) {
       case 'saving':
-        return 'Saving draft…';
+        return t('dili.savingDraft');
       case 'conflict':
-        return 'This draft changed elsewhere or was already launched. Reload it before saving.';
+        return t('dili.thisDraftChangedElsewhereOrWas');
       case 'error':
-        return 'Unsaved changes. The draft could not be saved.';
+        return t('dili.unsavedChangesTheDraftCouldNot');
       default:
         break;
     }
     if (isDirty) {
-      return draftSessionId === null ? 'Not saved yet' : 'Unsaved changes';
+      return draftSessionId === null ? t('dili.notSavedYet') : t('dili.unsavedChanges');
     }
     if (draftSessionId !== null && lastSavedAt) {
       const time = new Date(lastSavedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-      return `Draft #${draftSessionId} · Saved ${time}`;
+      return t('dili.draftSaved', { draftSessionId, time });
     }
     return '';
   }
 
   get patientNameLabel(): string {
-    return this.vm.form.patientName.trim() || 'Unnamed patient';
+    return this.vm.form.patientName.trim() || t('dili.unnamedPatient');
   }
 
   get patientImageDataUrl(): string | null {

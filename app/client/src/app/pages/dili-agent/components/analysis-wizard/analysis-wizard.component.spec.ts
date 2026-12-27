@@ -14,6 +14,7 @@ import {
 } from '../../../../core/models/types';
 import { jsonResponse, sessionState } from '../../../../core/testing/clinical-session-fixtures';
 import { AppStateService } from '../../../../core/state/app-state.service';
+import { t } from '../../../../core/i18n/i18n';
 import { AnalysisWizardComponent, AGENT_CHANGED_MESSAGE, LIVERTOX_WARNING } from './analysis-wizard.component';
 
 function issue(severity: 'blocking' | 'non_blocking', code: string, field: string): ClinicalInputPreflightIssue {
@@ -154,12 +155,12 @@ describe('AnalysisWizardComponent', () => {
     expect(card.textContent).toContain('Revision 2');
     expect(card.textContent).toContain('openai / gpt-x');
     expect(card.textContent).toContain('Focus on RUCAM');
-    expect(card.textContent).not.toContain(LIVERTOX_WARNING);
+    expect(card.textContent).not.toContain(t(LIVERTOX_WARNING));
     expect(root().querySelector('a[href="/agents"]')).not.toBeNull();
 
     component.selectAgent('a2');
     fixture.detectChanges();
-    expect(root().textContent).toContain(LIVERTOX_WARNING);
+    expect(root().textContent).toContain(t(LIVERTOX_WARNING));
   });
 
   it('blocks Next and later steps while preflight has blocking issues', async () => {
@@ -251,7 +252,7 @@ describe('AnalysisWizardComponent', () => {
 
       expect(component.step()).toBe('preflight');
       expect(navigate).not.toHaveBeenCalled();
-      expect(root().textContent).toContain(AGENT_CHANGED_MESSAGE);
+      expect(root().textContent).toContain(t(AGENT_CHANGED_MESSAGE));
     });
 
     it('reports an unrelated 409 conflict instead of claiming the agent changed', async () => {
@@ -262,7 +263,7 @@ describe('AnalysisWizardComponent', () => {
 
       expect(component.step()).toBe('review');
       expect(navigate).not.toHaveBeenCalled();
-      expect(root().textContent).not.toContain(AGENT_CHANGED_MESSAGE);
+      expect(root().textContent).not.toContain(t(AGENT_CHANGED_MESSAGE));
       expect(root().textContent).toContain('Another operation is running.');
     });
 

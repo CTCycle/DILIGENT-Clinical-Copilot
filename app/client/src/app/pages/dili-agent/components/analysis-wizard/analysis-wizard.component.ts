@@ -20,24 +20,25 @@ import { AgentsStateService, mayReflectAgentChange } from '../../../../core/stat
 import { AppStateService } from '../../../../core/state/app-state.service';
 import { buildClinicalPayload } from '../../../../core/utils';
 import { buildSectionPreviews, SourceSelection } from './section-preview';
+import { TranslatePipe } from '../../../../core/i18n/translate.pipe';
+import { MessageKey, t } from '../../../../core/i18n/i18n';
 
 export type WizardStepId = 'preflight' | 'agent' | 'review';
 
-export const WIZARD_STEPS: ReadonlyArray<{ id: WizardStepId; label: string }> = [
-  { id: 'preflight', label: 'Preflight' },
-  { id: 'agent', label: 'Agent' },
-  { id: 'review', label: 'Review' },
+export const WIZARD_STEPS: ReadonlyArray<{ id: WizardStepId; label: MessageKey }> = [
+  { id: 'preflight', label: 'dili.preflight' },
+  { id: 'agent', label: 'dili.agent' },
+  { id: 'review', label: 'dili.review' },
 ];
 
-export const AGENT_CHANGED_MESSAGE = 'The agent changed after it was checked — re-run checks.';
+export const AGENT_CHANGED_MESSAGE: MessageKey = 'dili.theAgentChangedAfterItWas';
 
 function excerpt(text: string, limit = 160): string {
   const normalized = text.trim().replace(/\s+/g, ' ');
   return normalized.length > limit ? `${normalized.slice(0, limit - 1)}…` : normalized;
 }
 
-export const LIVERTOX_WARNING =
-  'Excluding LiverTox removes drug-level hepatotoxicity evidence from the causality assessment and may reduce accuracy.';
+export const LIVERTOX_WARNING: MessageKey = 'dili.excludingLivertoxRemovesDrugLevelHepatotoxicity';
 
 type PreflightRecord = {
   result: ClinicalInputPreflightResponse;
@@ -48,8 +49,7 @@ type PreflightRecord = {
 };
 
 function preflightUnavailable(): ClinicalInputPreflightResponse {
-  const description =
-    'The application could not complete the safety checks. Verify backend connectivity and runtime configuration, then retry.';
+  const description = t('dili.theApplicationCouldNotCompleteThe');
   return {
     ready: false,
     blocking_issues: [
@@ -58,10 +58,10 @@ function preflightUnavailable(): ClinicalInputPreflightResponse {
         code: 'preflight_request_failed',
         message: description,
         field: null,
-        title: 'Pre-flight checks are unavailable',
+        title: t('dili.preFlightChecksAreUnavailable'),
         description,
-        affected_section: 'Analysis readiness',
-        consequence: 'The analysis cannot start until the safety checks complete successfully.',
+        affected_section: t('dili.analysisReadiness'),
+        consequence: t('dili.theAnalysisCannotStartUntilThe'),
         continuation_allowed: false,
       },
     ],
@@ -76,7 +76,7 @@ function preflightUnavailable(): ClinicalInputPreflightResponse {
 
 @Component({
   selector: 'app-analysis-wizard',
-  imports: [ModalShellComponent, RouterLink],
+  imports: [ModalShellComponent, RouterLink, TranslatePipe],
   templateUrl: './analysis-wizard.component.html',
   styleUrl: './analysis-wizard.component.scss',
 })
@@ -150,8 +150,8 @@ export class AnalysisWizardComponent {
     if (!config) return [];
     const { instructions } = config;
     return [
-      { label: 'Custom instructions', text: excerpt(instructions.custom_instructions) },
-      { label: 'Report template', text: config.report_template?.file_name ?? '' },
+      { label: t('dili.customInstructions'), text: excerpt(instructions.custom_instructions) },
+      { label: t('dili.reportTemplate'), text: config.report_template?.file_name ?? '' },
     ].filter((row) => row.text);
   });
   readonly livertoxExcluded = computed(() => {
@@ -270,7 +270,7 @@ export class AnalysisWizardComponent {
       const { draftSessionId, isDirty } = this.stateService.state().diliAgent;
       const savedId = draftSessionId !== null && !isDirty ? draftSessionId : await this.drafts.save();
       if (savedId === null) {
-        throw new Error('The session could not be saved before starting. Your input is unchanged.');
+        throw new Error(t('dili.theSessionCouldNotBeSaved'));
       }
       sessionId = savedId;
       await launchClinicalSession(sessionId, payload);
@@ -284,12 +284,12 @@ export class AnalysisWizardComponent {
         const launchedRevision = typeof checkedRevision === 'number' ? checkedRevision : checked.agentRevision;
         if (!current || current.id !== checked.agentId || current.current_revision !== launchedRevision) {
           this.record.set(null);
-          this.startError.set(AGENT_CHANGED_MESSAGE);
+          this.startError.set(t(AGENT_CHANGED_MESSAGE));
           this.step.set('preflight');
           return;
         }
       }
-      this.startError.set(error instanceof Error ? error.message : 'The analysis could not be started.');
+      this.startError.set(error instanceof Error ? error.message : t('dili.theAnalysisCouldNotBeStarted'));
       return;
     }
     // The analysis runs on the server whatever the user does now; the job store reports its outcome.

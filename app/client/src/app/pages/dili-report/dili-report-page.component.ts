@@ -25,12 +25,14 @@ import { MarkdownRendererService } from '../../core/services/markdown-renderer.s
 import { downloadBlob, formatUnknownError, parsePositiveId } from '../../core/utils';
 import { isActiveSessionStatus, isInterruptedSession, sessionStatusLabel, sessionStatusTone } from '../../core/utils/session-status';
 import { previewReport } from '../clinical-sessions/clinical-session-preview';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { t } from '../../core/i18n/i18n';
 
 type CancelStep = 'idle' | 'confirming' | 'requesting';
 
 @Component({
   selector: 'app-dili-report-page',
-  imports: [RouterLink, LucideCheck, LucideCopy, LucideDownload, ClinicalReportViewerComponent, ReportActivityComponent],
+  imports: [RouterLink, LucideCheck, LucideCopy, LucideDownload, ClinicalReportViewerComponent, ReportActivityComponent, TranslatePipe],
   templateUrl: './dili-report-page.component.html',
   styleUrl: './dili-report-page.component.scss',
 })
@@ -65,7 +67,7 @@ export class DiliReportPageComponent {
   readonly statusLabel = computed(() => {
     const status = this.status();
     if (!status) return '';
-    return this.interrupted() ? 'Interrupted' : sessionStatusLabel(status);
+    return this.interrupted() ? t('common.interrupted') : sessionStatusLabel(status);
   });
   readonly statusTone = computed(() => {
     const status = this.status();
@@ -79,7 +81,7 @@ export class DiliReportPageComponent {
   readonly stopRequested = computed(() => this.isActive() && Boolean(this.state()?.stop_requested));
   readonly title = computed(() => {
     const name = (this.state()?.patient_name ?? this.detail()?.patient_name)?.trim();
-    return name || `Session #${this.sessionId()}`;
+    return name || t('dili.session2', { sessionId: this.sessionId() });
   });
   readonly visitDate = computed(() => this.state()?.visit_date ?? this.detail()?.visit_date ?? null);
   readonly reportMarkdown = computed(() => {
@@ -101,8 +103,8 @@ export class DiliReportPageComponent {
     const detail = this.detail();
     if (!detail) return [];
     return [
-      { role: 'Text extraction', name: detail.text_extraction_model },
-      { role: 'Clinical', name: detail.clinical_model },
+      { role: t('dili.textExtraction'), name: detail.text_extraction_model },
+      { role: t('dili.clinical'), name: detail.clinical_model },
     ].filter((model) => model.name);
   });
 
@@ -137,7 +139,7 @@ export class DiliReportPageComponent {
       this.applyState(next, generation);
     } catch (error) {
       if (generation !== this.loadGeneration) return;
-      this.cancelError.set(formatUnknownError(error, 'Cancellation could not be requested.'));
+      this.cancelError.set(formatUnknownError(error, t('dili.cancellationCouldNotBeRequested')));
       // A 409 means the session already finished; pick up its real state.
       try {
         this.applyState(await fetchClinicalSessionStatus(sessionId), generation);
@@ -195,7 +197,7 @@ export class DiliReportPageComponent {
     this.cancelStep.set('idle');
     this.cancelError.set(null);
     if (sessionId === null) {
-      this.loadError.set('Invalid session id.');
+      this.loadError.set(t('dili.invalidSessionId'));
       return;
     }
     this.startPolling(sessionId, generation);
@@ -212,7 +214,7 @@ export class DiliReportPageComponent {
         // A 404 ends the poll: the session is gone, so its snapshot is dropped.
         if (isNotFoundError(error)) this.state.set(null);
         if (this.state() === null) {
-          this.loadError.set(formatUnknownError(error, 'Failed to load the session.'));
+          this.loadError.set(formatUnknownError(error, t('dili.failedToLoadTheSession')));
         }
       },
       (connection) => {
@@ -241,7 +243,7 @@ export class DiliReportPageComponent {
       if (generation === this.loadGeneration) this.detail.set(detail);
     } catch (error) {
       if (generation === this.loadGeneration) {
-        this.detailError.set(formatUnknownError(error, 'Failed to load the report.'));
+        this.detailError.set(formatUnknownError(error, t('dili.failedToLoadTheReport')));
       }
     }
   }

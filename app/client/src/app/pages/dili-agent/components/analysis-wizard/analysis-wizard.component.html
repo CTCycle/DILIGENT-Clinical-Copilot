@@ -2,16 +2,16 @@
 <!-- Licensed under the GNU General Public License, version 3 or later. -->
 <app-modal-shell
   [isOpen]="isOpen()"
-  title="Prepare analysis"
+  [title]="'dili.prepareAnalysis' | t"
   titleId="analysis-wizard-title"
   ariaLabelledBy="analysis-wizard-title"
   dialogClassName="modal-container analysis-wizard-modal"
-  closeLabel="Cancel and return to the workspace"
+  [closeLabel]="'dili.cancelAndReturnToTheWorkspace' | t"
   [footer]="true"
   [restoreFocus]="false"
   (close)="cancelled.emit()"
 >
-  <nav class="wizard-stepper" aria-label="Analysis setup steps">
+  <nav class="wizard-stepper" [attr.aria-label]="'dili.analysisSetupSteps' | t">
     <ol>
       @for (item of steps; track item.id; let i = $index) {
         <li>
@@ -24,38 +24,38 @@
             (click)="goTo(i)"
           >
             <span class="wizard-step-index" aria-hidden="true">{{ i + 1 }}</span>
-            {{ item.label }}
+            {{ item.label | t }}
           </button>
         </li>
       }
     </ol>
   </nav>
 
-  <section class="wizard-panel" [attr.aria-label]="steps[stepIndex()].label">
+  <section class="wizard-panel" [attr.aria-label]="steps[stepIndex()].label | t">
     @switch (step()) {
       @case ('preflight') {
         <div class="wizard-preflight-head">
           @if (checking()) {
-            <p role="status">Checking clinical input and runtime configuration...</p>
+            <p role="status">{{ 'dili.checkingClinicalInputAndRuntimeConfiguration' | t }}</p>
           } @else if (result()) {
             <div class="wizard-badges">
               @if (blockingCount()) {
-                <span class="wizard-badge is-blocking">{{ blockingCount() }} blocking</span>
+                <span class="wizard-badge is-blocking">{{ 'dili.blocking' | t: { blockingCount: blockingCount() } }}</span>
               }
               @if (warningCount()) {
-                <span class="wizard-badge is-warning">{{ warningCount() }} warning{{ warningCount() === 1 ? '' : 's' }}</span>
+                <span class="wizard-badge is-warning">{{ (warningCount() === 1 ? 'dili.warningOne' : 'dili.warningMany') | t: { count: warningCount() } }}</span>
               }
               @if (!issues().length) {
-                <span class="wizard-badge is-success">All checks passed</span>
+                <span class="wizard-badge is-success">{{ 'dili.allChecksPassed' | t }}</span>
               }
             </div>
           }
           <div class="wizard-inline-actions">
             <button class="btn btn-secondary" type="button" [disabled]="checking()" (click)="runPreflight()">
-              Re-run checks
+              {{ 'dili.reRunChecks' | t }}
             </button>
             @if (blockingCount()) {
-              <button class="btn btn-secondary" type="button" (click)="fixInInput()">Fix in input</button>
+              <button class="btn btn-secondary" type="button" (click)="fixInInput()">{{ 'dili.fixInInput' | t }}</button>
             }
           </div>
         </div>
@@ -70,41 +70,41 @@
               [class.is-warning]="issue.severity === 'non_blocking'"
             >
               <h3>
-                <span class="wizard-severity">{{ issue.severity === 'blocking' ? 'Blocking' : 'Warning' }}</span>
+                <span class="wizard-severity">{{ issue.severity === 'blocking' ? ('dili.blocking2' | t) : ('dili.warning2' | t) }}</span>
                 {{ issue.title }}
               </h3>
               <dl>
-                <div><dt>Affected section</dt><dd>{{ issue.affected_section }}</dd></div>
-                <div><dt>What needs attention</dt><dd>{{ issue.description }}</dd></div>
-                <div><dt>Consequence</dt><dd>{{ issue.consequence }}</dd></div>
+                <div><dt>{{ 'dili.affectedSection' | t }}</dt><dd>{{ issue.affected_section }}</dd></div>
+                <div><dt>{{ 'dili.whatNeedsAttention' | t }}</dt><dd>{{ issue.description }}</dd></div>
+                <div><dt>{{ 'dili.consequence' | t }}</dt><dd>{{ issue.consequence }}</dd></div>
               </dl>
             </article>
           }
         </div>
         @if (sectionPreviews().length) {
           <section class="wizard-sections" data-testid="section-preview" aria-labelledby="wizard-sections-title">
-            <h3 id="wizard-sections-title">What DILIGENT understood</h3>
-            <p class="wizard-lede">Deterministic section preview. This is not the final clinical extraction.</p>
+            <h3 id="wizard-sections-title">{{ 'dili.whatDiligentUnderstood' | t }}</h3>
+            <p class="wizard-lede">{{ 'dili.deterministicSectionPreviewThisIsNot' | t }}</p>
             @for (section of sectionPreviews(); track section.key) {
               <details class="wizard-section" [class.is-review]="section.requiresReview" [open]="section.requiresReview">
                 <summary>
-                  <span class="wizard-section-name">{{ section.label }}</span>
+                  <span class="wizard-section-name">{{ section.label | t }}</span>
                   <span class="wizard-section-meta">
                     {{ section.basis }}@if (section.lines) { · {{ section.lines }}}
                   </span>
                   <span class="wizard-badge" [class.is-warning]="section.requiresReview" [class.is-success]="!section.requiresReview">
-                    {{ section.requiresReview ? 'Review' : 'Identified' }}
+                    {{ section.requiresReview ? ('dili.review' | t) : ('dili.identified' | t) }}
                   </span>
                 </summary>
                 @if (section.excerpt) {
                   <blockquote class="wizard-section-excerpt">{{ section.excerpt }}</blockquote>
                 } @else if (section.found) {
-                  <p class="wizard-section-meta">The source passage could not be located reliably.</p>
+                  <p class="wizard-section-meta">{{ 'dili.theSourcePassageCouldNotBe' | t }}</p>
                 } @else {
-                  <p class="wizard-section-meta">No passage was assigned to this section.</p>
+                  <p class="wizard-section-meta">{{ 'dili.noPassageWasAssignedToThis' | t }}</p>
                 }
                 <button class="btn btn-secondary" type="button" (click)="editInInput(section.selection)">
-                  Edit in clinical input
+                  {{ 'dili.editInClinicalInput' | t }}
                 </button>
               </details>
             }
@@ -113,10 +113,10 @@
       }
 
       @case ('agent') {
-        <p class="wizard-lede">Choose the agent that runs this analysis. Only active agents with the DILI Assessment capability enabled are listed. Its models, instructions and evidence sources are applied for the whole session.</p>
+        <p class="wizard-lede">{{ 'dili.chooseTheAgentThatRunsThis' | t }}</p>
         @if (agents().length) {
           <div class="field">
-            <label class="field-label" for="wizard-agent">Agent</label>
+            <label class="field-label" for="wizard-agent">{{ 'dili.agent' | t }}</label>
             <select
               id="wizard-agent"
               [value]="agent()?.id ?? ''"
@@ -124,79 +124,79 @@
             >
               @for (option of agents(); track option.id) {
                 <option [value]="option.id" [selected]="option.id === agent()?.id">
-                  {{ agentsState.displayName(option) }}{{ option.is_default ? ' (default)' : '' }}
+                  {{ agentsState.displayName(option) }}{{ option.is_default ? ('dili.default' | t) : '' }}
                 </option>
               }
             </select>
           </div>
         } @else {
-          <p class="wizard-notice" role="status">No active agent has the DILI Assessment capability enabled. Enable it on an agent in Agents.</p>
+          <p class="wizard-notice" role="status">{{ 'dili.noActiveAgentHasTheDili' | t }}</p>
         }
         @if (agentNotice(); as notice) {
           <p class="wizard-notice" role="status" data-testid="agent-fallback-notice">{{ notice }}</p>
         }
         @if (agent(); as current) {
-          <section class="wizard-agent-card" data-testid="agent-summary" [attr.aria-label]="agentsState.displayName(current) + ' summary'">
-            <h3>{{ agentsState.displayName(current) }} <span class="wizard-tag">Revision {{ current.current_revision }}</span></h3>
+          <section class="wizard-agent-card" data-testid="agent-summary" [attr.aria-label]="'dili.agentSummary' | t: { agent: agentsState.displayName(current) }">
+            <h3>{{ agentsState.displayName(current) }} <span class="wizard-tag">{{ 'dili.revision' | t: { currentRevision: current.current_revision } }}</span></h3>
             @if (current.description) {
               <p>{{ current.description }}</p>
             }
             <dl class="wizard-review">
-              <div><dt>Clinical model</dt><dd>{{ agentSummary()?.clinicalModel }}</dd></div>
-              <div><dt>Extraction model</dt><dd>{{ agentSummary()?.extractionModel }}</dd></div>
-              <div><dt>Evidence sources</dt><dd>{{ sourcesSummary() }}</dd></div>
+              <div><dt>{{ 'dili.clinicalModel' | t }}</dt><dd>{{ agentSummary()?.clinicalModel }}</dd></div>
+              <div><dt>{{ 'dili.extractionModel' | t }}</dt><dd>{{ agentSummary()?.extractionModel }}</dd></div>
+              <div><dt>{{ 'dili.evidenceSources' | t }}</dt><dd>{{ sourcesSummary() }}</dd></div>
               @for (row of instructionExcerpts(); track row.label) {
                 <div><dt>{{ row.label }}</dt><dd>{{ row.text }}</dd></div>
               }
             </dl>
             @if (livertoxExcluded()) {
-              <p class="wizard-notice" role="status">{{ livertoxWarning }}</p>
+              <p class="wizard-notice" role="status">{{ livertoxWarning | t }}</p>
             }
           </section>
         }
         <div class="wizard-inline-actions">
-          <a class="btn btn-secondary" routerLink="/agents">Open Agents</a>
+          <a class="btn btn-secondary" routerLink="/agents">{{ 'dili.openAgents' | t }}</a>
         </div>
       }
 
       @case ('review') {
         <dl class="wizard-review">
-          <div><dt>Patient</dt><dd>{{ form().patientName || 'Unnamed patient' }}</dd></div>
-          <div><dt>Visit date</dt><dd>{{ form().visitDate || 'Not provided' }}</dd></div>
+          <div><dt>{{ 'dili.patient' | t }}</dt><dd>{{ form().patientName || ('dili.unnamedPatient' | t) }}</dd></div>
+          <div><dt>{{ 'dili.visitDate' | t }}</dt><dd>{{ form().visitDate || ('dili.notProvided' | t) }}</dd></div>
           <div>
-            <dt>Input readiness</dt>
+            <dt>{{ 'dili.inputReadiness' | t }}</dt>
             <dd>
               @if (checking()) {
-                Checking...
+                {{ 'dili.checking' | t }}
               } @else if (!result()) {
-                Not checked
+                {{ 'dili.notChecked' | t }}
               } @else if (blockingCount()) {
-                {{ blockingCount() }} blocking issue{{ blockingCount() === 1 ? '' : 's' }}
+                {{ (blockingCount() === 1 ? 'dili.blockingIssueOne' : 'dili.blockingIssueMany') | t: { count: blockingCount() } }}
               } @else if (warningCount()) {
-                Ready with {{ warningCount() }} warning{{ warningCount() === 1 ? '' : 's' }}
+                {{ (warningCount() === 1 ? 'dili.readyWithWarningOne' : 'dili.readyWithWarningMany') | t: { count: warningCount() } }}
               } @else {
-                Ready
+                {{ 'dili.ready' | t }}
               }
             </dd>
           </div>
           <div>
-            <dt>Agent</dt>
+            <dt>{{ 'dili.agent' | t }}</dt>
             <dd>
-              {{ agent() ? agentsState.displayName(agent()!) : 'Default DILI agent' }}
+              {{ agent() ? agentsState.displayName(agent()!) : ('dili.defaultDiliAgent' | t) }}
               @if (agent(); as current) {
-                <span class="wizard-tag">Revision {{ current.current_revision }}</span>
+                <span class="wizard-tag">{{ 'dili.revision' | t: { currentRevision: current.current_revision } }}</span>
               }
             </dd>
           </div>
-          <div><dt>Evidence sources</dt><dd>{{ sourcesSummary() }}</dd></div>
+          <div><dt>{{ 'dili.evidenceSources' | t }}</dt><dd>{{ sourcesSummary() }}</dd></div>
         </dl>
         @if (livertoxExcluded()) {
-          <p class="wizard-notice" role="status">{{ livertoxWarning }}</p>
+          <p class="wizard-notice" role="status">{{ livertoxWarning | t }}</p>
         }
         @if (blockingCount() && !checking()) {
           <p class="wizard-notice is-error" role="alert">
-            Pre-flight found blocking issues.
-            <button class="wizard-link" type="button" (click)="goTo(0)">View issues</button>
+            {{ 'dili.preFlightFoundBlockingIssues' | t }}
+            <button class="wizard-link" type="button" (click)="goTo(0)">{{ 'dili.viewIssues' | t }}</button>
           </p>
         }
         @if (startError(); as error) {
@@ -207,10 +207,10 @@
   </section>
 
   <div modal-footer class="wizard-footer">
-    <button class="btn btn-secondary" type="button" (click)="cancelled.emit()">Cancel</button>
+    <button class="btn btn-secondary" type="button" (click)="cancelled.emit()">{{ 'common.cancel' | t }}</button>
     <span class="wizard-footer-spacer"></span>
     @if (stepIndex() > 0) {
-      <button class="btn btn-secondary" type="button" (click)="back()">Back</button>
+      <button class="btn btn-secondary" type="button" (click)="back()">{{ 'common.back' | t }}</button>
     }
     @if (step() !== 'review') {
       <button
@@ -220,11 +220,11 @@
         [disabled]="checking() || !canVisit(stepIndex() + 1)"
         (click)="next()"
       >
-        Next
+        {{ 'common.next' | t }}
       </button>
     } @else {
       <button class="btn btn-primary" type="button" [disabled]="!canStart()" (click)="start()">
-        {{ starting() ? 'Starting...' : checking() ? 'Checking...' : 'Start analysis' }}
+        {{ starting() ? ('dili.starting' | t) : checking() ? ('dili.checking' | t) : ('dili.startAnalysis' | t) }}
       </button>
     }
   </div>

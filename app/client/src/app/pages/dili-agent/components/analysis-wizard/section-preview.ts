@@ -1,11 +1,12 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
+import { MessageKey, t } from '../../../../core/i18n/i18n';
 export type SourceSelection = { start: number; end: number };
 
 export type SectionPreview = {
   key: string;
-  label: string;
+  label: MessageKey;
   /** False when the parser did not locate the section. */
   found: boolean;
   basis: string;
@@ -17,10 +18,10 @@ export type SectionPreview = {
   selection: SourceSelection | null;
 };
 
-const SECTIONS: ReadonlyArray<{ key: string; label: string }> = [
-  { key: 'anamnesis', label: 'Anamnesis' },
-  { key: 'drugs', label: 'Current therapy' },
-  { key: 'laboratory_analysis', label: 'Laboratory analysis' },
+const SECTIONS: ReadonlyArray<{ key: string; label: MessageKey }> = [
+  { key: 'anamnesis', label: 'dili.anamnesis' },
+  { key: 'drugs', label: 'dili.currentTherapy' },
+  { key: 'laboratory_analysis', label: 'dili.laboratoryAnalysis' },
 ];
 
 const HEADING_STRATEGIES = new Set(['exact', 'phrase']);
@@ -39,10 +40,10 @@ function asSpan(value: unknown): [number, number] | null {
 }
 
 function describeBasis(strategy: unknown): string {
-  if (typeof strategy !== 'string') return 'Unknown basis';
-  if (HEADING_STRATEGIES.has(strategy)) return 'Explicit heading';
-  if (strategy === 'content_inference' || strategy === 'fallback_assignment') return 'Inferred from content';
-  return 'Approximate heading';
+  if (typeof strategy !== 'string') return t('dili.unknownBasis');
+  if (HEADING_STRATEGIES.has(strategy)) return t('dili.explicitHeading');
+  if (strategy === 'content_inference' || strategy === 'fallback_assignment') return t('dili.inferredFromContent');
+  return t('dili.approximateHeading');
 }
 
 /**
@@ -65,7 +66,7 @@ export function buildSectionPreviews(
     const meta = asRecord(sections[key]);
     if (!meta) {
       return {
-        key, label, found: false, basis: 'Not found', lines: null,
+        key, label, found: false, basis: t('dili.notFound'), lines: null,
         confidence: null, requiresReview: true, excerpt: null, selection: null,
       };
     }
@@ -78,7 +79,7 @@ export function buildSectionPreviews(
       label,
       found: true,
       basis: describeBasis(meta['match_strategy']),
-      lines: lineSpan ? `Lines ${lineSpan[0]}–${lineSpan[1]}` : null,
+      lines: lineSpan ? t('dili.lines', { first: lineSpan[0], last: lineSpan[1] }) : null,
       confidence: typeof confidence === 'number' ? confidence : null,
       requiresReview: meta['requires_review'] === true,
       excerpt: valid ? truncate(source.slice(span[0], span[1])) : null,
