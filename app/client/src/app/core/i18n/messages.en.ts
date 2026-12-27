@@ -234,6 +234,7 @@ export const MESSAGES_EN = {
   'shared.ofCloudProvidersHaveAnActive': '{active} of {total} cloud providers have an active access key and a usable model catalog',
   'shared.providerAvailabilityIsUnknown': 'Provider availability is unknown',
   'shared.starting2': 'Starting',
+  'shared.localRunning': 'Running',
   'shared.error': 'Error',
   'shared.stopped': 'Stopped',
   'shared.unreachable': 'Unreachable',

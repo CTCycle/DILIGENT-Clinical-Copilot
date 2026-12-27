@@ -72,7 +72,7 @@ export class StatusBarComponent implements OnDestroy {
       const control = status.ollama_control;
       switch (control.state) {
         case 'running':
-          return { led: 'ok', label: t('common.running') };
+          return { led: 'ok', label: t('shared.localRunning') };
         case 'starting':
           return { led: 'pending', label: t('shared.starting2') };
         case 'error':
