@@ -70,6 +70,11 @@ Use **Settings → Database** to choose SQLite or PostgreSQL and enter the
 connection details. A successful switch reloads settings from that database;
 application settings are kept separately in each database and are not copied.
 
+## Interface Language
+Use the **EN / IT** button in the header to switch the interface between English and Italian. The change is immediate and keeps what you have entered. On first launch DILIGENT follows the system language: Italian on an Italian system, English otherwise. Your choice is remembered in the same browser or desktop installation.
+
+The language of a generated report does not depend on this setting: it follows the language detected in the clinical notes. Some detailed messages from the backend remain in English.
+
 ## Optional Help And Tips
 The **Help** action in the existing header opens **Tips & Tricks**. It is a short, optional reference for model roles, RAG behavior, Clinical Session sections, and timeline review. Use **Show me** to restart the three-step DILI assessment walkthrough at any time. The walkthrough can be closed with its X button.
 

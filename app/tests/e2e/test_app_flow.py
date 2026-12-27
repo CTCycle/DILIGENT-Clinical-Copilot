@@ -692,6 +692,32 @@ def test_home_form_state_persists_across_back_forward_navigation(
 
 
 ###############################################################################
+def test_language_switch_keeps_the_form_and_survives_a_reload(
+    page: Page, base_url: str
+):
+    page.goto(base_url)
+    expect(page.locator("html")).to_have_attribute("lang", "en-GB")
+    page.locator("#patient-name").fill("Language Switch")
+    page.locator("#clinical-input").fill("ALT 210 U/L")
+
+    page.get_by_test_id("language-switch").click()
+
+    expect(page.get_by_role("tab", name="Sessioni cliniche")).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("lang", "it")
+    expect(page).to_have_title(re.compile("Agente DILI"))
+    expect(page.locator("#patient-name")).to_have_value("Language Switch")
+    expect(page.locator("#clinical-input")).to_have_value("ALT 210 U/L")
+
+    page.reload()
+    page.get_by_role("tab", name="Impostazioni").click()
+    expect(page.get_by_role("link", name="Provider e modelli")).to_be_visible()
+
+    page.get_by_test_id("language-switch").click()
+    expect(page.get_by_role("tab", name="Clinical Sessions")).to_be_visible()
+    expect(page.get_by_role("link", name="Providers & Models")).to_be_visible()
+
+
+###############################################################################
 def test_clinical_sessions_row_selection_loads_matching_detail(
     page: Page, base_url: str, api_base_url: str
 ):

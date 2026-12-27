@@ -1,5 +1,5 @@
 # TypeScript Rules
-Last updated: 2026-08-02
+Last updated: 2026-12-27
 
 ## Type Safety And Contracts
 - Keep strict typing and avoid `any` for untrusted inputs.
@@ -14,6 +14,14 @@ Last updated: 2026-08-02
 - Keep shared app state in `app/client/src/app/core/state/app-state.service.ts`.
 - Prefer Angular `signal` and `computed` state for page-local view state and update signals immutably. Current model-configuration and access-key components use this pattern, including sequence guards so stale provider responses cannot overwrite the active selection.
 - Keep reusable clinical-session preview logic in focused components rather than expanding the page component with unrelated rendering state.
+
+## Interface Text
+- Interface text lives in `app/client/src/app/core/i18n/messages.en.ts` and `messages.it.ts`. The Italian catalog is typed by the English keys, so a missing translation fails the build.
+- Use `{{ 'area.key' | t }}` in templates and `t('area.key', { name })` in TypeScript. Format dates and numbers with `locale()`.
+- Call `t()` when the text is displayed. Module-level maps and field definitions hold a `MessageKey`; a stored translation keeps the language it was created in.
+- Write whole sentences with `{name}` placeholders and separate singular and plural keys. Do not join translated fragments.
+- Never branch on translated text. Compare the underlying state or value.
+- Messages passed to `http-api.ts` errors must pass its safe-message filter in both languages and keep the `[ERROR]` prefix.
 
 ## Interaction And UX Behavior
 - Preserve deterministic job state transitions:

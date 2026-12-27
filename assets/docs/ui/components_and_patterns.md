@@ -1,5 +1,5 @@
 # Components And Patterns
-Last updated: 2026-11-02
+Last updated: 2026-12-27
 
 ## Page Layout Patterns
 - Primary route pages render inside the shared `.page-container` frame under the root shell. Keep the 59px navigation header and shared content origin stable; route components should not add duplicate outer gutters or independent page-width limits.
@@ -38,6 +38,12 @@ Last updated: 2026-11-02
 
 ### Navigation
 - Sidebar and tab patterns must support keyboard navigation.
+- The header language button (EN/IT) sits beside the theme button and switches the whole interface without a reload.
+
+### Interface Language
+- Every visible string, `aria-label`, `title` and `placeholder` comes from the message catalog in both English and Italian. See `assets/docs/coding/typescript.md`.
+- Italian text is usually longer: check headers, tabs, buttons and table columns in both languages.
+- Reports follow the language detected in the clinical notes, not the interface language. User content, agent, drug, source and model names, and messages written by the backend are shown as they are.
 
 ### Contextual Guidance
 - Use `HelpPopoverComponent` for a small explanation tied to a non-obvious control.

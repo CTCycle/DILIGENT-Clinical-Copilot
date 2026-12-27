@@ -231,6 +231,12 @@ def base_url() -> str:
 
 ###############################################################################
 @pytest.fixture(scope="session")
+def browser_context_args(browser_context_args: dict[str, Any]) -> dict[str, Any]:
+    """The interface follows the system language; the tests expect English."""
+    return {**browser_context_args, "locale": "en-GB"}
+
+
+@pytest.fixture(scope="session")
 def api_base_url() -> str:
     """Returns the base URL of the backend API."""
     return API_BASE_URL
