@@ -2046,9 +2046,15 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 .inspection-header-actions-fixed {
+  flex-shrink: 1;
   width: auto;
   max-width: none;
   min-width: 0;
+}
+
+.inspection-header-actions-fixed app-inspection-progress-button,
+.inspection-header-actions-fixed .inspection-rag-picker-btn {
+  flex-shrink: 0;
 }
 
 .inspection-table {
