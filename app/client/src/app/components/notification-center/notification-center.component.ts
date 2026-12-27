@@ -5,6 +5,8 @@ import { Component, ElementRef, HostListener, inject, signal } from '@angular/co
 
 import { AppNotification, NotificationService } from '../../core/services/notification.service';
 
+import { locale } from '../../core/i18n/i18n';
+
 @Component({
   selector: 'app-notification-center',
   standalone: true,
@@ -34,7 +36,7 @@ export class NotificationCenterComponent {
   }
 
   formatTime(item: AppNotification): string {
-    return new Intl.DateTimeFormat('en-GB', {
+    return new Intl.DateTimeFormat(locale(), {
       hour: '2-digit',
       minute: '2-digit',
       day: '2-digit',

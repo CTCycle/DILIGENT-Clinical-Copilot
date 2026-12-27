@@ -91,6 +91,7 @@ import {
   sessionStatusTone,
 } from '../../core/utils/session-status';
 import { terminologyStatusLabel, terminologyStatusTone } from '../../core/utils/terminology-status';
+import { locale } from '../../core/i18n/i18n';
 
 function selectPersistedRevision(
   versions: SessionVersionSummary[],
@@ -149,6 +150,7 @@ function parseSection(value: string | null): ClinicalSessionSection | null {
   styleUrl: './clinical-sessions-page.component.scss',
 })
 export class ClinicalSessionsPageComponent implements OnInit, OnDestroy {
+  readonly locale = locale;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly markdownRenderer = inject(MarkdownRendererService);

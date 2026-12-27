@@ -15,6 +15,7 @@ import { AppStateService } from '../../core/state/app-state.service';
 import { formatUnknownError, normalizeVisitDateInput, parsePositiveId } from '../../core/utils';
 import { AnalysisWizardComponent } from './components/analysis-wizard/analysis-wizard.component';
 import { SourceSelection } from './components/analysis-wizard/section-preview';
+import { locale } from '../../core/i18n/i18n';
 
 const todayIso = new Date().toISOString().slice(0, 10);
 const CLINICAL_INPUT_TEMPLATE_FALLBACK = `Chief concern:
@@ -221,7 +222,7 @@ export class DiliAgentPageComponent {
       return draftSessionId === null ? 'Not saved yet' : 'Unsaved changes';
     }
     if (draftSessionId !== null && lastSavedAt) {
-      const time = new Date(lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const time = new Date(lastSavedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
       return `Draft #${draftSessionId} · Saved ${time}`;
     }
     return '';

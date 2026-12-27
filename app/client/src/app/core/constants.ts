@@ -38,7 +38,6 @@ export function configureDesktopApiOrigin(origin: string | null): void {
   API_BASE_URL = `${parsed.origin}/api`;
 }
 
-export const APP_LOCALE = "en-GB";
 
 export const DEFAULT_FORM_STATE: ClinicalFormState = {
   patientName: "",

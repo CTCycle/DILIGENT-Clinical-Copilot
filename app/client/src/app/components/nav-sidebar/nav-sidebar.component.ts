@@ -8,10 +8,12 @@ import { LucideCircleHelp } from '@lucide/angular';
 import { AppStateService, PageId } from '../../core/state/app-state.service';
 import { JobsMonitorComponent } from '../jobs-monitor/jobs-monitor.component';
 import { NotificationCenterComponent } from '../notification-center/notification-center.component';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { MessageKey, language, setLanguage, t } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-nav-sidebar',
-  imports: [JobsMonitorComponent, NotificationCenterComponent, LucideCircleHelp],
+  imports: [JobsMonitorComponent, NotificationCenterComponent, LucideCircleHelp, TranslatePipe],
   templateUrl: './nav-sidebar.component.html',
   styleUrl: './nav-sidebar.component.scss',
 })
@@ -20,15 +22,16 @@ export class NavSidebarComponent {
   @Output() helpRequested = new EventEmitter<void>();
 
   readonly stateService = inject(AppStateService);
+  readonly language = language;
 
   @ViewChildren('navTab') private readonly navTabs!: QueryList<ElementRef<HTMLButtonElement>>;
 
-  readonly navItems: Array<{ pageId: PageId; label: string }> = [
-    { pageId: 'dili-agent', label: 'DILI Agent' },
-    { pageId: 'clinical-sessions', label: 'Clinical Sessions' },
-    { pageId: 'agents', label: 'Agents' },
-    { pageId: 'data-inspection', label: 'Knowledge' },
-    { pageId: 'settings', label: 'Settings' },
+  readonly navItems: Array<{ pageId: PageId; label: MessageKey }> = [
+    { pageId: 'dili-agent', label: 'nav.diliAgent' },
+    { pageId: 'clinical-sessions', label: 'nav.clinicalSessions' },
+    { pageId: 'agents', label: 'nav.agents' },
+    { pageId: 'data-inspection', label: 'nav.knowledge' },
+    { pageId: 'settings', label: 'nav.settings' },
   ];
 
   onNavigate(pageId: PageId): void {
@@ -73,6 +76,10 @@ export class NavSidebarComponent {
     queueMicrotask(() => this.navTabs.get(nextIndex)?.nativeElement.focus());
   }
 
+  toggleLanguage(): void {
+    setLanguage(language() === 'en' ? 'it' : 'en');
+  }
+
   toggleTheme(): void {
     this.stateService.toggleTheme();
   }
@@ -82,6 +89,6 @@ export class NavSidebarComponent {
   }
 
   get themeAriaLabel(): string {
-    return this.isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme';
+    return this.isDarkTheme ? t('nav.switchToLightTheme') : t('nav.switchToDarkTheme');
   }
 }

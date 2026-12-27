@@ -14,6 +14,12 @@
   background: var(--color-border);
 }
 
+.app-header-actions .app-header-language-btn {
+  font-size: var(--font-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+
 @media (max-width: 640px) {
   .app-header-actions::before {
     display: none;

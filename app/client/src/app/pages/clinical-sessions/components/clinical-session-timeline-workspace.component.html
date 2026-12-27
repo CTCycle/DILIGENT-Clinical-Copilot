@@ -78,7 +78,7 @@
                 </p>
               }
               <div class="timeline-row-summary">
-                <span>{{ preview.generated_at | date:'mediumDate' }}</span>
+                <span>{{ preview.generated_at | date:'mediumDate':undefined:locale() }}</span>
                 <span>{{ preview.source_kind === 'cloud' ? 'Cloud' : 'Local' }} · {{ timelineProviderLabel(preview) }} · {{ timelineModelLabel(preview) }}</span>
                 <span>{{ preview.event_count }} events · {{ preview.source_evidence_event_count }} with evidence</span>
               </div>
@@ -102,7 +102,7 @@
 </div>
 
 <app-modal-shell [isOpen]="timelinePendingDeletion() !== null" title="Delete timeline" [footer]="true" (close)="cancelTimelineDeletion()">
-  @if (timelinePendingDeletion(); as preview) { <p>Delete Timeline #{{ preview.timeline_id }} generated {{ preview.generated_at | date:'medium' }} with {{ timelineProviderLabel(preview) }} · {{ timelineModelLabel(preview) }}?</p><p>This cannot be undone.</p> }
+  @if (timelinePendingDeletion(); as preview) { <p>Delete Timeline #{{ preview.timeline_id }} generated {{ preview.generated_at | date:'medium':undefined:locale() }} with {{ timelineProviderLabel(preview) }} · {{ timelineModelLabel(preview) }}?</p><p>This cannot be undone.</p> }
   @if (deleteError()) { <p class="is-error" role="alert">{{ deleteError() }}</p> }
   <div modal-footer><button type="button" class="btn btn-secondary" (click)="cancelTimelineDeletion()" [disabled]="deletingTimelineId() !== null">Cancel</button><button type="button" class="btn btn-danger" (click)="confirmTimelineDeletion()" [disabled]="deletingTimelineId() !== null">{{ deletingTimelineId() !== null ? 'Deleting…' : 'Delete Timeline' }}</button></div>
 </app-modal-shell>

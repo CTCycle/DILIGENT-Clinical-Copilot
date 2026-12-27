@@ -73,7 +73,7 @@
           role="progressbar"
           aria-valuemin="0"
           aria-valuemax="100"
-          [attr.aria-valuenow]="job.progress | number: '1.0-0'"
+          [attr.aria-valuenow]="job.progress | number: '1.0-0' : locale()"
         >
           <span [style.width.%]="job.progress"></span>
         </div>
@@ -89,7 +89,7 @@
     <div class="jobs-monitor-item-foot">
       <span>
         @if (job.progress !== null && isActive(job)) {
-          {{ job.progress | number: '1.0-0' }}% ·
+          {{ job.progress | number: '1.0-0' : locale() }}% ·
         }
         {{ timing(job) }}
       </span>

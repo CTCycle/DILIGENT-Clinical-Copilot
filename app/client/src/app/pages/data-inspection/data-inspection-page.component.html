@@ -313,11 +313,11 @@
               }
               @if (terminologySummary(); as summary) {
                 <dl class="inspection-terminology-stats" aria-label="Terminology coverage">
-                  <div><dt>Concepts</dt><dd>{{ summary.concepts | number }}</dd></div>
-                  <div><dt>Resolvable aliases</dt><dd>{{ summary.resolvable_aliases | number }}</dd></div>
-                  <div><dt>Verified products</dt><dd>{{ summary.verified_products | number }} / {{ summary.products | number }}</dd></div>
-                  <div><dt>LiverTox monographs linked</dt><dd>{{ summary.linked_monographs | number }} / {{ summary.total_monographs | number }}</dd></div>
-                  <div><dt>Open conflicts</dt><dd>{{ summary.open_conflicts | number }}</dd></div>
+                  <div><dt>Concepts</dt><dd>{{ summary.concepts | number: undefined : locale() }}</dd></div>
+                  <div><dt>Resolvable aliases</dt><dd>{{ summary.resolvable_aliases | number: undefined : locale() }}</dd></div>
+                  <div><dt>Verified products</dt><dd>{{ summary.verified_products | number: undefined : locale() }} / {{ summary.products | number: undefined : locale() }}</dd></div>
+                  <div><dt>LiverTox monographs linked</dt><dd>{{ summary.linked_monographs | number: undefined : locale() }} / {{ summary.total_monographs | number: undefined : locale() }}</dd></div>
+                  <div><dt>Open conflicts</dt><dd>{{ summary.open_conflicts | number: undefined : locale() }}</dd></div>
                 </dl>
 
                 <h3 class="inspection-terminology-heading">Sources</h3>
@@ -346,8 +346,8 @@
                         </td>
                         <td class="inspection-nowrap">{{ source.last_status ? formatDateTime(source.last_finished_at) : 'Never imported' }}</td>
                         <td [title]="source.last_completed_version || ''">{{ source.last_completed_version || '—' }}</td>
-                        <td>{{ source.aliases | number }}</td>
-                        <td>{{ source.products | number }}</td>
+                        <td>{{ source.aliases | number: undefined : locale() }}</td>
+                        <td>{{ source.products | number: undefined : locale() }}</td>
                         <td [title]="source.attribution">{{ source.license }}</td>
                       </tr>
                     }
@@ -356,7 +356,7 @@
               }
 
               @if (terminologyConflicts().length > 0) {
-                <h3 class="inspection-terminology-heading">Open conflicts ({{ terminologyConflictTotal() | number }})</h3>
+                <h3 class="inspection-terminology-heading">Open conflicts ({{ terminologyConflictTotal() | number: undefined : locale() }})</h3>
                 <table class="inspection-table inspection-table-dense" aria-label="Terminology conflicts">
                   <thead>
                     <tr>

@@ -55,6 +55,7 @@ import {
 } from './timeline-presentation';
 import { TimelineEventDetailsComponent } from './components/timeline-event-details.component';
 import { TimelineHorizontalViewComponent } from './components/timeline-horizontal-view.component';
+import { locale } from '../../core/i18n/i18n';
 
 type TimelineCategorySummary = {
   id: TimelineCategory;
@@ -94,6 +95,7 @@ const PRECISION_HINTS: Record<NormalizedTimelineDate['precision'], string> = {
   styleUrl: './patient-timetable-page.component.scss',
 })
 export class PatientTimetablePageComponent implements OnInit {
+  readonly locale = locale;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

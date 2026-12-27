@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
 
 import { JobMonitorService, isActiveJob } from '../../core/services/job-monitor.service';
 import { JobSummary, TrackedJobStatus } from '../../core/services/jobs-api';
+import { locale } from '../../core/i18n/i18n';
 import { NotificationService } from '../../core/services/notification.service';
 import { jobKind, jobName } from '../../core/utils/job-types';
 
@@ -27,6 +28,7 @@ const STATUS_LABEL: Record<TrackedJobStatus, string> = {
   styleUrl: './jobs-monitor.component.scss',
 })
 export class JobsMonitorComponent implements OnDestroy {
+  readonly locale = locale;
   readonly monitor = inject(JobMonitorService);
   private readonly notifications = inject(NotificationService);
   private readonly host = inject(ElementRef<HTMLElement>);
@@ -95,7 +97,7 @@ export class JobsMonitorComponent implements OnDestroy {
       return `Elapsed ${this.duration(Math.max(0, this.now() - startMs))}`;
     }
     const finishedMs = (job.finished_at ?? job.started_at) * 1000;
-    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(finishedMs);
+    const time = new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(finishedMs);
     return `${this.duration(Math.max(0, finishedMs - startMs))} · finished ${time}`;
   }
 

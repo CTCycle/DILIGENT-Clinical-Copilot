@@ -9,8 +9,8 @@
         </span>
         <span class="app-header-wordmark">DILIGENT Clinical Copilot</span>
       </div>
-      <nav class="tab-bar" aria-label="Main navigation">
-        <div class="tab-items" role="tablist" aria-label="Main navigation tabs">
+      <nav class="tab-bar" [attr.aria-label]="'nav.mainNavigation' | t">
+        <div class="tab-items" role="tablist" [attr.aria-label]="'nav.mainNavigationTabs' | t">
           @for (item of navItems; track item.pageId) {
             <button
               #navTab
@@ -23,9 +23,9 @@
               (click)="onNavigate(item.pageId)"
               (keydown)="onNavTabKeydown($event, item.pageId)"
               [attr.aria-current]="stateService.state().activePage === item.pageId ? 'page' : null"
-              [title]="item.label"
+              [title]="item.label | t"
             >
-              <span class="tab-label">{{ item.label }}</span>
+              <span class="tab-label">{{ item.label | t }}</span>
             </button>
           }
         </div>
@@ -37,10 +37,20 @@
           type="button"
           class="app-header-icon-btn"
           (click)="openHelp()"
-          aria-label="Open Help and Tips"
-          title="Open Help and Tips"
+          [attr.aria-label]="'nav.openHelpAndTips' | t"
+          [title]="'nav.openHelpAndTips' | t"
         >
           <svg lucideCircleHelp aria-hidden="true"></svg>
+        </button>
+        <button
+          type="button"
+          class="app-header-icon-btn app-header-language-btn"
+          data-testid="language-switch"
+          (click)="toggleLanguage()"
+          [attr.aria-label]="'nav.switchLanguage' | t"
+          [title]="'nav.switchLanguage' | t"
+        >
+          {{ language() === 'en' ? 'EN' : 'IT' }}
         </button>
         <button
           type="button"

@@ -64,7 +64,7 @@
           </div>
           <div>
             <dt>Generated on</dt>
-            <dd>{{ currentTimeline.generated_at | date: 'mediumDate' }}</dd>
+            <dd>{{ currentTimeline.generated_at | date: 'mediumDate' : undefined : locale() }}</dd>
           </div>
         </dl>
       </section>

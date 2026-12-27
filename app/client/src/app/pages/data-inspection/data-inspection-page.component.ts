@@ -81,6 +81,7 @@ import {
 } from './components/inspection-update-controls.component';
 import { InspectionUpdateAllModalComponent } from './components/inspection-update-all-modal.component';
 import { KnowledgeHelpComponent } from './components/knowledge-help.component';
+import { locale } from '../../core/i18n/i18n';
 
 const INSPECTION_VIEWS: InspectionViewOption[] = [
   {
@@ -146,6 +147,7 @@ const RAG_SUMMARY_FIELDS: ReadonlyArray<{
   styleUrl: './data-inspection-page.component.scss',
 })
 export class DataInspectionPageComponent implements OnInit {
+  readonly locale = locale;
   private readonly jobs = inject(JobMonitorService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly desktopDialog = inject(DesktopDialogService);
@@ -448,7 +450,7 @@ export class DataInspectionPageComponent implements OnInit {
     ] as const) {
       const value = stats[key];
       if (typeof value === 'number' && value > 0) {
-        parts.push(`${value.toLocaleString()} ${label}`);
+        parts.push(`${value.toLocaleString(locale())} ${label}`);
       }
     }
     if (stats['reason'] === 'unchanged') {

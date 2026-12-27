@@ -36,9 +36,9 @@
                       {{ statusLabel(session.status) }}
                     </span>
                   </span>
-                  <small>#{{ session.session_id }} · Created {{ session.created_at | date:'d MMM y, HH:mm' }}</small>
+                  <small>#{{ session.session_id }} · Created {{ session.created_at | date:'d MMM y, HH:mm':undefined:locale() }}</small>
                   <small class="clinical-session-row-updated">
-                    <span>Updated {{ session.updated_at | date:'d MMM y, HH:mm' }}</span>
+                    <span>Updated {{ session.updated_at | date:'d MMM y, HH:mm':undefined:locale() }}</span>
                     @if (session.has_report) { <span title="Has report">Report</span> }
                     @if (session.has_timeline) { <span title="Has timeline">Timeline</span> }
                   </small>
@@ -87,7 +87,7 @@
             <h2>{{ detail.patient_name || 'Session #' + detail.session_id }}</h2>
             <p>
               <span class="session-status-chip" [attr.data-tone]="statusTone(detail.status)">{{ statusLabel(detail.status) }}</span>
-              Session {{ detail.session_id }} · Version {{ detail.version }} · {{ detail.session_timestamp ? (detail.session_timestamp | date:'medium') : 'No timestamp' }}
+              Session {{ detail.session_id }} · Version {{ detail.version }} · {{ detail.session_timestamp ? (detail.session_timestamp | date:'medium':undefined:locale()) : 'No timestamp' }}
             </p>
           </div>
           @if (detail.status === 'draft') {

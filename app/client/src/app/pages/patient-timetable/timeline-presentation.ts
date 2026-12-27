@@ -1,7 +1,9 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
-import { APP_LOCALE } from '../../core/constants';
+import { computed } from '@angular/core';
+
+import { locale } from '../../core/i18n/i18n';
 import {
   InspectionTimelineEvent,
   InspectionTimelineEventType,
@@ -54,9 +56,15 @@ const TIMING_LABELS: Record<InspectionTimelineTimingType, string> = {
   ordering: 'Relative order',
 };
 
-const DAY_FORMATTER = new Intl.DateTimeFormat(APP_LOCALE, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-const MONTH_FORMATTER = new Intl.DateTimeFormat(APP_LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const YEAR_FORMATTER = new Intl.DateTimeFormat(APP_LOCALE, { year: 'numeric', timeZone: 'UTC' });
+function createFormatters(tag: string) {
+  return {
+    day: new Intl.DateTimeFormat(tag, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+    month: new Intl.DateTimeFormat(tag, { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+    year: new Intl.DateTimeFormat(tag, { year: 'numeric', timeZone: 'UTC' }),
+  };
+}
+
+const formatters = computed(() => createFormatters(locale()));
 
 export function eventCategory(event: InspectionTimelineEvent): TimelineCategory {
   return CATEGORY_BY_TYPE[event.event_type] ?? 'other';
@@ -81,13 +89,13 @@ export function confidenceLabel(value: number | null): string {
 
 export function formatTimelineDate(value: NormalizedTimelineDate, edge: 'start' | 'end' = 'start'): string {
   const date = dayToUtcDate(edge === 'start' ? value.startDay : value.endDay);
-  if (value.precision === 'day') return DAY_FORMATTER.format(date);
-  if (value.precision === 'month') return MONTH_FORMATTER.format(dayToUtcDate(value.startDay));
-  return YEAR_FORMATTER.format(date);
+  if (value.precision === 'day') return formatters().day.format(date);
+  if (value.precision === 'month') return formatters().month.format(dayToUtcDate(value.startDay));
+  return formatters().year.format(date);
 }
 
 export function formatMonth(value: Date): string {
-  return MONTH_FORMATTER.format(value);
+  return formatters().month.format(value);
 }
 
 export function eventDateLabel(event: InspectionTimelineEvent): string {

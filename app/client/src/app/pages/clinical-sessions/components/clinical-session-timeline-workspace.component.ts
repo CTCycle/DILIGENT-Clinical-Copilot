@@ -13,6 +13,7 @@ import { JobMonitorService, isActiveJob } from '../../../core/services/job-monit
 import { JobSummary } from '../../../core/services/jobs-api';
 import { AgentsStateService, mayReflectAgentChange } from '../../../core/state/agents-state.service';
 import { formatUnknownError } from '../../../core/utils';
+import { locale } from '../../../core/i18n/i18n';
 
 @Component({
   selector: 'app-clinical-session-timeline-workspace',
@@ -22,6 +23,7 @@ import { formatUnknownError } from '../../../core/utils';
   styleUrl: './clinical-session-timeline-workspace.component.scss',
 })
 export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChanges {
+  readonly locale = locale;
   private readonly router = inject(Router);
   private readonly jobs = inject(JobMonitorService);
   private readonly destroyRef = inject(DestroyRef);
