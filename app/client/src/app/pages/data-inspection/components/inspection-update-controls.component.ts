@@ -5,6 +5,8 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { InspectionUpdateTarget } from '../../../core/models/inspection-types';
+import { t } from '../../../core/i18n/i18n';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 export type InspectionUpdateFieldChange = {
   key: string;
@@ -14,22 +16,22 @@ export type InspectionUpdateFieldChange = {
 @Component({
   selector: 'app-inspection-update-controls',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, TranslatePipe],
   template: `
-    <section class="inspection-update-parameters" aria-label="Knowledge update parameters">
+    <section class="inspection-update-parameters" [attr.aria-label]="'knowledge.knowledgeUpdateParameters' | t">
       @if (target === 'rxnav') {
         <div class="inspection-update-field-grid">
           <label class="inspection-update-field">
-            <span>Refresh mode</span>
+            <span>{{ 'knowledge.refreshMode' | t }}</span>
             <select
               [ngModel]="booleanValue('force_full', false) ? 'full' : 'incremental'"
               (ngModelChange)="updateBoolean('force_full', $event === 'full')"
               [disabled]="disabled"
             >
-              <option value="incremental">Skip unchanged releases</option>
-              <option value="full">Force full re-import</option>
+              <option value="incremental">{{ 'knowledge.skipUnchangedReleases' | t }}</option>
+              <option value="full">{{ 'knowledge.forceFullReImport' | t }}</option>
             </select>
-            <small>RxNorm Prescribable Content and curated aliases; a source is replaced only after a complete download.</small>
+            <small>{{ 'knowledge.rxnormPrescribableContentAndCuratedAliases' | t }}</small>
           </label>
         </div>
       }
@@ -37,7 +39,7 @@ export type InspectionUpdateFieldChange = {
       @if (target === 'terminology') {
         <div class="inspection-update-terminology">
           <div class="inspection-update-field">
-            <span id="terminology-refresh-mode">Refresh mode</span>
+            <span id="terminology-refresh-mode">{{ 'knowledge.refreshMode' | t }}</span>
             <div class="inspection-segmented" role="radiogroup" aria-labelledby="terminology-refresh-mode">
               <label [class.is-selected]="!booleanValue('force_full', false)">
                 <input
@@ -47,7 +49,7 @@ export type InspectionUpdateFieldChange = {
                   [disabled]="disabled"
                   (change)="updateBoolean('force_full', false)"
                 />
-                Skip unchanged
+                {{ 'knowledge.skipUnchanged' | t }}
               </label>
               <label [class.is-selected]="booleanValue('force_full', false)">
                 <input
@@ -57,17 +59,17 @@ export type InspectionUpdateFieldChange = {
                   [disabled]="disabled"
                   (change)="updateBoolean('force_full', true)"
                 />
-                Full re-import
+                {{ 'knowledge.fullReImport' | t }}
               </label>
             </div>
-            <small>Unchanged source versions are skipped unless a full re-import is chosen.</small>
+            <small>{{ 'knowledge.unchangedSourceVersionsAreSkippedUnless' | t }}</small>
           </div>
 
           <fieldset class="inspection-update-sources" [disabled]="disabled">
-            <legend>Sources to update</legend>
+            <legend>{{ 'knowledge.sourcesToUpdate' | t }}</legend>
             <p class="inspection-update-source-fixed">
-              <strong>RxNorm and curated aliases</strong>
-              <small>Always included. Public domain (NLM) and project-maintained.</small>
+              <strong>{{ 'knowledge.rxnormAndCuratedAliases' | t }}</strong>
+              <small>{{ 'knowledge.alwaysIncludedPublicDomainNlmAnd' | t }}</small>
             </p>
             @for (source of terminologySources; track source.key) {
               <label class="inspection-update-source">
@@ -78,19 +80,19 @@ export type InspectionUpdateFieldChange = {
                 />
                 <span>
                   <strong>{{ source.label }}</strong>
-                  <small>{{ source.hint }}</small>
+                  <small>{{ source.hint | t }}</small>
                 </span>
               </label>
             }
           </fieldset>
-          <p class="inspection-update-summary" aria-live="polite">Will update: {{ terminologySummary() }}</p>
+          <p class="inspection-update-summary" aria-live="polite">{{ 'knowledge.willUpdate' | t: { terminologySummary: terminologySummary() } }}</p>
         </div>
       }
 
       @if (target === 'livertox') {
         <div class="inspection-update-field-grid">
           <label class="inspection-update-field">
-            <span>Monograph workers</span>
+            <span>{{ 'knowledge.monographWorkers' | t }}</span>
             <input
               type="number"
               min="1"
@@ -100,11 +102,11 @@ export type InspectionUpdateFieldChange = {
               (ngModelChange)="updateNumber('livertox_monograph_max_workers', $event, 1, 32, true)"
               [disabled]="disabled"
             />
-            <small>Parallel parsing workers, 1 to 32.</small>
+            <small>{{ 'knowledge.parallelParsingWorkers1To32' | t }}</small>
           </label>
 
           <label class="inspection-update-field inspection-update-field-wide">
-            <span>Archive name</span>
+            <span>{{ 'knowledge.archiveName' | t }}</span>
             <input
               type="text"
               maxlength="255"
@@ -113,20 +115,20 @@ export type InspectionUpdateFieldChange = {
               [disabled]="disabled"
               autocomplete="off"
             />
-            <small>Archive used for this update.</small>
+            <small>{{ 'knowledge.archiveUsedForThisUpdate' | t }}</small>
           </label>
 
           <label class="inspection-update-field">
-            <span>Archive handling</span>
+            <span>{{ 'knowledge.archiveHandling' | t }}</span>
             <select
               [ngModel]="booleanValue('redownload', false) ? 'fresh' : 'reuse'"
               (ngModelChange)="updateBoolean('redownload', $event === 'fresh')"
               [disabled]="disabled"
             >
-              <option value="reuse">Reuse local archive</option>
-              <option value="fresh">Download fresh archive</option>
+              <option value="reuse">{{ 'knowledge.reuseLocalArchive' | t }}</option>
+              <option value="fresh">{{ 'knowledge.downloadFreshArchive' | t }}</option>
             </select>
-            <small>Download a fresh source only when required.</small>
+            <small>{{ 'knowledge.downloadAFreshSourceOnlyWhen' | t }}</small>
           </label>
         </div>
       }
@@ -134,16 +136,16 @@ export type InspectionUpdateFieldChange = {
       @if (target === 'dilirank') {
         <div class="inspection-update-field-grid">
           <label class="inspection-update-field">
-            <span>Source handling</span>
+            <span>{{ 'knowledge.sourceHandling' | t }}</span>
             <select
               [ngModel]="booleanValue('redownload', false) ? 'fresh' : 'conditional'"
               (ngModelChange)="updateBoolean('redownload', $event === 'fresh')"
               [disabled]="disabled"
             >
-              <option value="conditional">Reuse when FDA source is unchanged</option>
-              <option value="fresh">Force fresh FDA download</option>
+              <option value="conditional">{{ 'knowledge.reuseWhenFdaSourceIsUnchanged' | t }}</option>
+              <option value="fresh">{{ 'knowledge.forceFreshFdaDownload' | t }}</option>
             </select>
-            <small>Validated downloads replace the local cache only after schema checks succeed.</small>
+            <small>{{ 'knowledge.validatedDownloadsReplaceTheLocalCache' | t }}</small>
           </label>
         </div>
       }
@@ -331,9 +333,9 @@ export type InspectionUpdateFieldChange = {
 })
 export class InspectionUpdateControlsComponent {
   readonly terminologySources = [
-    { key: 'drugcentral_enabled', label: 'DrugCentral', hint: 'International names and identifiers, CC BY-SA 4.0.' },
-    { key: 'chembl_enabled', label: 'ChEMBL', hint: 'INN, BAN, JAN and trade names, CC BY-SA 3.0.' },
-    { key: 'swissmedic_enabled', label: 'Swissmedic', hint: 'Swiss authorised products, open use with attribution.' },
+    { key: 'drugcentral_enabled', label: 'DrugCentral', hint: 'knowledge.internationalNamesAndIdentifiersCcBy' },
+    { key: 'chembl_enabled', label: 'ChEMBL', hint: 'knowledge.innBanJanAndTradeNames' },
+    { key: 'swissmedic_enabled', label: 'Swissmedic', hint: 'knowledge.swissAuthorisedProductsOpenUseWith' },
   ] as const;
 
   @Input() target: InspectionUpdateTarget | null = null;
@@ -344,7 +346,7 @@ export class InspectionUpdateControlsComponent {
   terminologySummary(): string {
     const names = ['RxNorm', ...this.terminologySources
       .filter((source) => this.booleanValue(source.key, true))
-      .map((source) => source.label), 'curated aliases'];
+      .map((source) => source.label), t('knowledge.curatedAliases')];
     return names.join(', ');
   }
 

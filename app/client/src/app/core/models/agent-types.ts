@@ -2,13 +2,14 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import { CatalogProvider, EvidenceSourceId, ReasoningLevel } from "./types";
+import { MessageKey } from '../i18n/i18n';
 
 export type Capability = "assessment" | "revision" | "timeline";
 export const CAPABILITIES: readonly Capability[] = ["assessment", "revision", "timeline"];
-export const CAPABILITY_LABELS: Record<Capability, string> = {
-  assessment: "DILI Assessment",
-  revision: "DILI Report Review",
-  timeline: "Timeline",
+export const CAPABILITY_LABELS: Record<Capability, MessageKey> = {
+  assessment: "core.capabilityAssessment",
+  revision: "core.capabilityRevision",
+  timeline: "core.capabilityTimeline",
 };
 
 export type ExtractionStage = "therapy_drugs" | "anamnesis_drugs" | "diseases" | "laboratory";

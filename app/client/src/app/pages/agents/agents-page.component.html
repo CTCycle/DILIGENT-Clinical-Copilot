@@ -2,8 +2,8 @@
 <!-- Licensed under the GNU General Public License, version 3 or later. -->
 <main class="page-container studio">
   <header class="studio-header">
-    <h1>Agents</h1>
-    <p>Each agent bundles DILI Assessment, DILI Report Review and Timeline configurations.</p>
+    <h1>{{ 'agents.agents' | t }}</h1>
+    <p>{{ 'agents.eachAgentBundlesDiliAssessmentDili' | t }}</p>
   </header>
 
   @if (message()) {
@@ -14,28 +14,28 @@
 
   <div class="toolbar">
     <label class="search">
-      <span class="visually-hidden">Search agents by name</span>
-      <input type="search" placeholder="Search agents" [value]="search()"
+      <span class="visually-hidden">{{ 'agents.searchAgentsByName' | t }}</span>
+      <input type="search" [placeholder]="'agents.searchAgents' | t" [value]="search()"
         (input)="search.set($any($event.target).value)" />
     </label>
     <label class="check">
       <input type="checkbox" [checked]="state.showArchived()"
         (change)="state.showArchived.set($any($event.target).checked)" />
-      Show archived
+      {{ 'agents.showArchived' | t }}
     </label>
     <span class="toolbar-spacer"></span>
     <a routerLink="/agents/new" class="btn is-primary new-agent">
-      <svg lucidePlus aria-hidden="true"></svg> New agent
+      <svg lucidePlus aria-hidden="true"></svg> {{ 'agents.newAgent' | t }}
     </a>
   </div>
 
   @if (state.status() === 'loading' && !state.all().length) {
-    <p class="empty" role="status">Loading agents...</p>
+    <p class="empty" role="status">{{ 'agents.loadingAgents' | t }}</p>
   } @else if (state.status() === 'error' && !state.all().length) {
     <p class="empty is-error" role="alert">{{ state.error() }}</p>
   } @else if (!visibleAgents().length) {
     <p class="empty">
-      {{ search() ? 'No agents match your search.' : 'No agents yet. Create one to get started.' }}
+      {{ search() ? ('agents.noAgentsMatchYourSearch' | t) : ('agents.noAgentsYetCreateOneTo' | t) }}
     </p>
   } @else {
     <ul class="agent-grid">
@@ -45,55 +45,55 @@
           [attr.data-testid]="'agent-card'">
           <div class="card-head">
             <a class="agent-name" [routerLink]="['/agents', agent.id]">{{ displayName }}</a>
-            <app-overflow-menu [label]="'More actions for ' + displayName" [items]="menuItems(agent)"
+            <app-overflow-menu [label]="'agents.moreActionsFor' | t: { agent: displayName }" [items]="menuItems(agent)"
               [disabled]="busy()" (selected)="onMenu(agent, $event)" />
           </div>
-          <p class="description">{{ agent.description || 'No description' }}</p>
+          <p class="description">{{ agent.description || ('agents.noDescription' | t) }}</p>
 
-          <ul class="statuses" aria-label="Status">
+          <ul class="statuses" [attr.aria-label]="'common.status' | t">
             @if (agent.is_default) {
               <li class="status is-default" [attr.title]="defaultDescription(agent)">
                 <svg lucideStar aria-hidden="true"></svg>
-                {{ agent.capabilities.length ? 'Default' : 'Default · no workflows enabled' }}
+                {{ agent.capabilities.length ? ('agents.default' | t) : ('agents.defaultNoWorkflowsEnabled' | t) }}
               </li>
             }
             @if (agent.is_locked) {
-              <li class="status" title="Configuration cannot change"><svg lucideLock aria-hidden="true"></svg> Locked</li>
+              <li class="status" [title]="'agents.configurationCannotChange' | t"><svg lucideLock aria-hidden="true"></svg> {{ 'agents.locked' | t }}</li>
             }
-            @if (!agent.is_active) { <li class="status" title="Cannot be chosen for new runs">Inactive</li> }
-            @if (agent.is_archived) { <li class="status" title="Hidden from selection">Archived</li> }
+            @if (!agent.is_active) { <li class="status" [title]="'agents.cannotBeChosenForNewRuns' | t">{{ 'agents.inactive' | t }}</li> }
+            @if (agent.is_archived) { <li class="status" [title]="'agents.hiddenFromSelection' | t">{{ 'agents.archived' | t }}</li> }
           </ul>
 
           <div class="card-foot">
-            <ul class="capabilities" aria-label="Supported workflows">
+            <ul class="capabilities" [attr.aria-label]="'agents.supportedWorkflows' | t">
               @for (capability of capabilities; track capability) {
                 <li class="capability" [class.is-on]="hasCapability(agent, capability)"
-                  [attr.title]="capabilityLabels[capability] + (hasCapability(agent, capability) ? ' enabled' : ' disabled')">
+                  [attr.title]="(hasCapability(agent, capability) ? 'agents.capabilityEnabled' : 'agents.capabilityDisabled2') | t: { capability: (capabilityLabels[capability] | t) }">
                   @switch (capability) {
                     @case ('assessment') { <svg lucideClipboardCheck aria-hidden="true"></svg> }
                     @case ('revision') { <svg lucideFileCheck aria-hidden="true"></svg> }
                     @default { <svg lucideStethoscope aria-hidden="true"></svg> }
                   }
                   <span class="visually-hidden">
-                    {{ capabilityLabels[capability] }}: {{ hasCapability(agent, capability) ? 'enabled' : 'disabled' }}
+                    {{ (hasCapability(agent, capability) ? 'agents.capabilityIsEnabled' : 'agents.capabilityIsDisabled') | t: { capability: (capabilityLabels[capability] | t) } }}
                   </span>
                 </li>
               }
             </ul>
             <button type="button" class="btn edit-btn" (click)="edit(agent)"
-              [attr.aria-label]="agent.editable ? 'Edit ' + displayName : 'View ' + displayName + ' (read-only)'">
-              <svg lucidePencil aria-hidden="true"></svg> {{ agent.editable ? 'Edit' : 'View' }}
+              [attr.aria-label]="(agent.editable ? 'agents.editAgent' : 'agents.viewAgentReadOnly') | t: { agent: displayName }">
+              <svg lucidePencil aria-hidden="true"></svg> {{ agent.editable ? ('common.edit' | t) : ('agents.view' | t) }}
             </button>
           </div>
-          <p class="meta">r{{ agent.current_revision }} · Modified {{ formatDate(agent.updated_at) }}</p>
+          <p class="meta">{{ 'agents.rModified' | t: { currentRevision: agent.current_revision, updatedAt: formatDate(agent.updated_at) } }}</p>
         </li>
       }
     </ul>
   }
 
   <app-confirm-dialog [open]="pendingDelete() !== null"
-    [title]="'Delete ' + (pendingDelete() ? state.displayName(pendingDelete()!) : 'agent') + '?'"
-    message="This permanently deletes the agent and its revision history. It cannot be undone."
-    confirmLabel="Delete agent" [destructive]="true"
+    [title]="'agents.deleteAgentQuestion' | t: { agent: pendingDelete() ? state.displayName(pendingDelete()!) : '' }"
+    [message]="'agents.thisPermanentlyDeletesTheAgentAnd' | t"
+    [confirmLabel]="'agents.deleteAgent' | t" [destructive]="true"
     (confirmed)="confirmDelete()" (cancelled)="pendingDelete.set(null)" />
 </main>

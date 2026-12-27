@@ -81,51 +81,52 @@ import {
 } from './components/inspection-update-controls.component';
 import { InspectionUpdateAllModalComponent } from './components/inspection-update-all-modal.component';
 import { KnowledgeHelpComponent } from './components/knowledge-help.component';
-import { locale } from '../../core/i18n/i18n';
+import { MessageKey, locale, t } from '../../core/i18n/i18n';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 const INSPECTION_VIEWS: InspectionViewOption[] = [
   {
     id: 'rxnav',
-    label: 'Drug Catalog',
-    group: 'Knowledge sources',
+    label: 'knowledge.drugCatalog',
+    group: 'knowledge.knowledgeSources',
     iconPath: 'M7.5 3.75h9a2.25 2.25 0 0 1 2.25 2.25v12a2.25 2.25 0 0 1-2.25 2.25h-9a2.25 2.25 0 0 1-2.25-2.25V6a2.25 2.25 0 0 1 2.25-2.25Z M9 8.25h6 M9 12h6 M9 15.75h3',
   },
   {
     id: 'livertox',
-    label: 'LiverTox',
-    group: 'Knowledge sources',
+    label: 'common.liverTox',
+    group: 'knowledge.knowledgeSources',
     iconPath: 'M8.25 4.5h7.5 M10.5 4.5v5.25l-3.75 7.5a2.25 2.25 0 0 0 2.01 3.25h6.48a2.25 2.25 0 0 0 2.01-3.25l-3.75-7.5V4.5 M8.5 15h7',
   },
   {
     id: 'dilirank',
-    label: 'DILIrank',
-    group: 'Knowledge sources',
+    label: 'common.diliRank',
+    group: 'knowledge.knowledgeSources',
     iconPath: 'M12 3 4.5 6v5.25c0 4.15 2.9 7.97 7.5 9.75 4.6-1.78 7.5-5.6 7.5-9.75V6L12 3Z M9 12h6 M12 9v6',
   },
   {
     id: 'terminology',
-    label: 'Terminology',
-    group: 'Mapping',
+    label: 'knowledge.terminology',
+    group: 'knowledge.mapping',
     iconPath: 'M4.5 6.75h6 M4.5 12h4.5 M4.5 17.25h6 M15.75 9.75a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M18 8.25l2.25 2.25 M13.5 14.25h6v6h-6z',
   },
   {
     id: 'rag',
-    label: 'RAG',
-    group: 'Retrieval',
+    label: 'common.rag',
+    group: 'knowledge.retrieval',
     iconPath: 'M5.25 6.75c0-1.24 2.99-2.25 6.75-2.25s6.75 1.01 6.75 2.25-2.99 2.25-6.75 2.25-6.75-1.01-6.75-2.25Z M5.25 6.75v5.25c0 1.24 2.99 2.25 6.75 2.25s6.75-1.01 6.75-2.25V6.75 M5.25 12v5.25c0 1.24 2.99 2.25 6.75 2.25s6.75-1.01 6.75-2.25V12',
   },
 ];
 
 const RAG_SUMMARY_FIELDS: ReadonlyArray<{
   key: keyof InspectionRagVectorizationSummary;
-  label: string;
+  label: MessageKey;
 }> = [
-  { key: 'chunk_size', label: 'Chunk size' },
-  { key: 'chunk_overlap', label: 'Chunk overlap' },
-  { key: 'embedding_batch_size', label: 'Embedding batch size' },
-  { key: 'vector_stream_batch_size', label: 'Vector stream batch size' },
-  { key: 'embedding_device', label: 'Embedding device' },
-  { key: 'embedding_offline_mode', label: 'Offline mode' },
+  { key: 'chunk_size', label: 'knowledge.chunkSize' },
+  { key: 'chunk_overlap', label: 'knowledge.chunkOverlap' },
+  { key: 'embedding_batch_size', label: 'knowledge.embeddingBatchSize' },
+  { key: 'vector_stream_batch_size', label: 'knowledge.vectorStreamBatchSize' },
+  { key: 'embedding_device', label: 'knowledge.embeddingDevice' },
+  { key: 'embedding_offline_mode', label: 'knowledge.offlineMode' },
 ];
 
 @Component({
@@ -142,6 +143,7 @@ const RAG_SUMMARY_FIELDS: ReadonlyArray<{
     InspectionProgressButtonComponent,
     InspectionUpdateAllModalComponent,
     KnowledgeHelpComponent,
+    TranslatePipe,
   ],
   templateUrl: './data-inspection-page.component.html',
   styleUrl: './data-inspection-page.component.scss',
@@ -157,7 +159,7 @@ export class DataInspectionPageComponent implements OnInit {
 
   private readonly rxnavCatalog = new InspectionPagedResource<InspectionRxNavItem>(
     (params) => fetchInspectionRxNavCatalog(params),
-    'Failed to load drug catalog.',
+    'knowledge.failedToLoadDrugCatalog',
   );
   readonly rxnavItems = this.rxnavCatalog.items;
   readonly rxnavVisibleItems = this.rxnavCatalog.visibleItems;
@@ -171,7 +173,7 @@ export class DataInspectionPageComponent implements OnInit {
 
   private readonly liverToxCatalog = new InspectionPagedResource<InspectionLiverToxItem>(
     (params) => fetchInspectionLiverToxCatalog(params),
-    'Failed to load LiverTox.',
+    'knowledge.failedToLoadLivertox',
   );
   readonly livertoxItems = this.liverToxCatalog.items;
   readonly livertoxVisibleItems = this.liverToxCatalog.visibleItems;
@@ -185,7 +187,7 @@ export class DataInspectionPageComponent implements OnInit {
 
   private readonly diliRankCatalog = new InspectionPagedResource<InspectionDiliRankItem>(
     (params) => fetchInspectionDiliRankCatalog(params),
-    'Failed to load FDA DILIrank 2.0.',
+    'knowledge.failedToLoadFdaDilirank2',
   );
   readonly dilirankItems = this.diliRankCatalog.items;
   readonly dilirankVisibleItems = this.diliRankCatalog.visibleItems;
@@ -199,7 +201,7 @@ export class DataInspectionPageComponent implements OnInit {
 
   private readonly ragCatalog = new InspectionPagedResource<InspectionRagDocumentRow>(
     (params) => fetchInspectionRagDocuments(params),
-    'Failed to load RAG state.',
+    'knowledge.failedToLoadRagState',
   );
   readonly ragDocuments = this.ragCatalog.items;
   readonly ragVisibleItems = this.ragCatalog.visibleItems;
@@ -249,13 +251,13 @@ export class DataInspectionPageComponent implements OnInit {
   readonly updateMessage = this.updateJob.updateMessage;
   readonly updateError = this.updateJob.updateError;
   readonly updateStatus = computed<{ label: string; tone: string }>(() => {
-    if (this.updateRunning()) return { label: 'Running', tone: 'running' };
+    if (this.updateRunning()) return { label: t('common.running'), tone: 'running' };
     const status = this.updateJob.updateJobStatus();
-    if (status === 'cancelled') return { label: 'Cancelled', tone: 'cancelled' };
-    if (status === 'interrupted') return { label: 'Interrupted', tone: 'failed' };
-    if (status === 'failed' || this.updateError()) return { label: 'Failed', tone: 'failed' };
-    if (status === 'completed') return { label: 'Completed', tone: 'completed' };
-    return { label: 'Ready', tone: 'ready' };
+    if (status === 'cancelled') return { label: t('common.cancelled'), tone: 'cancelled' };
+    if (status === 'interrupted') return { label: t('common.interrupted'), tone: 'failed' };
+    if (status === 'failed' || this.updateError()) return { label: t('common.failed'), tone: 'failed' };
+    if (status === 'completed') return { label: t('common.completed'), tone: 'completed' };
+    return { label: t('knowledge.ready'), tone: 'ready' };
   });
   readonly updateTargetState = this.updateJob.targetState;
   readonly updateAllModalOpen = signal(false);
@@ -278,8 +280,8 @@ export class DataInspectionPageComponent implements OnInit {
   readonly isRagUpdateModal = computed(() => this.activeUpdateTarget() === 'rag');
   readonly updateModalSubtitle = computed(() =>
     this.isRagUpdateModal()
-      ? 'Review current vectorization settings. Modify RAG settings only from Settings.'
-      : 'Configure update parameters and monitor progress.',
+      ? t('knowledge.reviewCurrentVectorizationSettingsModifyRag')
+      : t('knowledge.configureUpdateParametersAndMonitorProgress'),
   );
   readonly ragUpdateSummaryEntries = computed(() => {
     if (!this.isRagUpdateModal()) {
@@ -379,7 +381,7 @@ export class DataInspectionPageComponent implements OnInit {
       this.terminologyConflicts.set(conflicts.items);
       this.terminologyConflictTotal.set(conflicts.total);
     } catch (error) {
-      this.terminologyError.set(error instanceof Error ? error.message : 'Failed to load terminology.');
+      this.terminologyError.set(error instanceof Error ? error.message : t('knowledge.failedToLoadTerminology'));
     } finally {
       this.terminologyLoading.set(false);
     }
@@ -397,7 +399,7 @@ export class DataInspectionPageComponent implements OnInit {
       this.resolveResult.set(await resolveTerminologyName(name));
     } catch (error) {
       this.resolveResult.set(null);
-      this.resolveError.set(error instanceof Error ? error.message : 'Failed to resolve the name.');
+      this.resolveError.set(error instanceof Error ? error.message : t('knowledge.failedToResolveTheName'));
     } finally {
       this.resolveLoading.set(false);
     }
@@ -421,9 +423,12 @@ export class DataInspectionPageComponent implements OnInit {
     if (!result) {
       return;
     }
-    const verb = decision === 'confirm' ? 'Confirm' : 'Reject';
+
     const confirmed = globalThis.confirm(
-      `${verb} "${result.original}" as ${drugName}? This applies to all future assessments.`,
+      t(decision === 'confirm' ? 'knowledge.confirmAliasQuestion' : 'knowledge.rejectAliasQuestion', {
+        alias: result.original,
+        drug: drugName,
+      }),
     );
     if (!confirmed) {
       return;
@@ -432,9 +437,14 @@ export class DataInspectionPageComponent implements OnInit {
       try {
         const response = await decideTerminologyAlias(decision, result.original, drugId);
         await this.resolveName();
-        this.aliasDecisionMessage.set(`"${response.alias}" ${response.validation_status} for ${drugName}.`);
+        this.aliasDecisionMessage.set(
+          t(response.validation_status === 'confirmed' ? 'knowledge.aliasConfirmed' : 'knowledge.aliasRejected', {
+            alias: response.alias,
+            drug: drugName,
+          }),
+        );
       } catch (error) {
-        this.resolveError.set(error instanceof Error ? error.message : 'Failed to record the decision.');
+        this.resolveError.set(error instanceof Error ? error.message : t('knowledge.failedToRecordTheDecision'));
       }
     });
   }
@@ -443,18 +453,18 @@ export class DataInspectionPageComponent implements OnInit {
     const stats = run.stats ?? {};
     const parts: string[] = [];
     for (const [key, label] of [
-      ['concepts_created', 'new concepts'],
-      ['aliases', 'aliases'],
-      ['products', 'products'],
-      ['conflicts', 'conflicts'],
+      ['concepts_created', 'knowledge.newConceptsCount'],
+      ['aliases', 'knowledge.aliasesCount'],
+      ['products', 'knowledge.productsCount'],
+      ['conflicts', 'knowledge.conflictsCount'],
     ] as const) {
       const value = stats[key];
       if (typeof value === 'number' && value > 0) {
-        parts.push(`${value.toLocaleString(locale())} ${label}`);
+        parts.push(t(label, { count: value.toLocaleString(locale()) }));
       }
     }
     if (stats['reason'] === 'unchanged') {
-      parts.push('unchanged');
+      parts.push(t('knowledge.unchanged'));
     }
     return parts.join(', ') || '—';
   }
@@ -474,12 +484,12 @@ export class DataInspectionPageComponent implements OnInit {
       }
     } catch (error) {
       this.ragVectorStore.set(null);
-      this.ragError.set(error instanceof Error ? error.message : 'Failed to load RAG state.');
+      this.ragError.set(error instanceof Error ? error.message : t('knowledge.failedToLoadRagState'));
     }
   }
 
   async openAliases(drugId: number): Promise<void> {
-    await this.aliasDetail.load(() => fetchInspectionRxNavAliases(drugId), 'Failed to load aliases.');
+    await this.aliasDetail.load(() => fetchInspectionRxNavAliases(drugId), t('knowledge.failedToLoadAliases'));
   }
 
   closeAliases(): void {
@@ -488,7 +498,7 @@ export class DataInspectionPageComponent implements OnInit {
 
   async removeRxNavDrug(drugId: number): Promise<void> {
     const confirmed = globalThis.confirm(
-      'Delete this drug from the RxNav catalog? This action cannot be undone.',
+      t('knowledge.deleteThisDrugFromTheRxnav'),
     );
     if (!confirmed) {
       return;
@@ -499,14 +509,14 @@ export class DataInspectionPageComponent implements OnInit {
         await this.loadRxNav();
       } catch (error) {
         this.rxnavError.set(
-          error instanceof Error ? error.message : 'Failed to delete drug from RxNav catalog.',
+          error instanceof Error ? error.message : t('knowledge.failedToDeleteDrugFromRxnav'),
         );
       }
     });
   }
 
   async openExcerpt(drugId: number): Promise<void> {
-    await this.excerptDetail.load(() => fetchInspectionLiverToxExcerpt(drugId), 'Failed to load excerpt.');
+    await this.excerptDetail.load(() => fetchInspectionLiverToxExcerpt(drugId), t('knowledge.failedToLoadExcerpt'));
   }
 
   closeExcerpt(): void {
@@ -515,7 +525,7 @@ export class DataInspectionPageComponent implements OnInit {
 
   async removeLiverToxDrug(drugId: number): Promise<void> {
     const confirmed = globalThis.confirm(
-      'Delete this drug from the LiverTox catalog? This action cannot be undone.',
+      t('knowledge.deleteThisDrugFromTheLivertox'),
     );
     if (!confirmed) {
       return;
@@ -526,7 +536,7 @@ export class DataInspectionPageComponent implements OnInit {
         await this.loadLiverTox();
       } catch (error) {
         this.livertoxError.set(
-          error instanceof Error ? error.message : 'Failed to delete drug from LiverTox catalog.',
+          error instanceof Error ? error.message : t('knowledge.failedToDeleteDrugFromLivertox'),
         );
       }
     });
@@ -601,13 +611,13 @@ export class DataInspectionPageComponent implements OnInit {
   async openRagFolderPicker(): Promise<void> {
     if (this.isTauriSurface) {
       try {
-        const selectedPath = await this.desktopDialog.openDirectory('Select RAG documents folder');
+        const selectedPath = await this.desktopDialog.openDirectory(t('knowledge.selectRagDocumentsFolder'));
         if (selectedPath) {
           this.ragSelectedFolderPath.set(selectedPath);
           this.ragError.set(null);
         }
       } catch {
-        this.ragError.set('Unable to open the native RAG folder picker.');
+        this.ragError.set(t('knowledge.unableToOpenTheNativeRag'));
       }
       return;
     }
@@ -643,7 +653,7 @@ export class DataInspectionPageComponent implements OnInit {
       this.ragFolderBrowseError.set(
         error instanceof Error
           ? error.message
-          : 'Unable to browse local folders.',
+          : t('knowledge.unableToBrowseLocalFolders'),
       );
     } finally {
       if (requestId === this.ragFolderBrowseRequest) {
@@ -736,15 +746,15 @@ export class DataInspectionPageComponent implements OnInit {
 
   private formatRagSummaryValue(value: unknown): string {
     if (typeof value === 'boolean') {
-      return value ? 'Yes' : 'No';
+      return value ? t('knowledge.yes') : t('knowledge.no');
     }
     if (typeof value === 'number' && Number.isFinite(value)) {
       return String(value);
     }
     if (typeof value === 'string') {
       const normalized = value.trim();
-      return normalized || 'Not set';
+      return normalized || t('knowledge.notSet');
     }
-    return 'Not set';
+    return t('knowledge.notSet');
   }
 }

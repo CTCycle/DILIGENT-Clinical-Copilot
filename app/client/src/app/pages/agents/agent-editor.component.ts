@@ -32,10 +32,12 @@ import {
 import { AssessmentSectionsComponent } from './assessment-sections.component';
 import { RevisionSectionsComponent } from './revision-sections.component';
 import { TimelineSectionsComponent } from './timeline-sections.component';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { MessageKey, t } from '../../core/i18n/i18n';
 
 type EditorTab = 'overview' | Capability;
-const TABS: ReadonlyArray<{ id: EditorTab; label: string }> = [
-  { id: 'overview', label: 'Overview' },
+const TABS: ReadonlyArray<{ id: EditorTab; label: MessageKey }> = [
+  { id: 'overview', label: 'agents.overview' },
   { id: 'assessment', label: CAPABILITY_LABELS.assessment },
   { id: 'revision', label: CAPABILITY_LABELS.revision },
   { id: 'timeline', label: CAPABILITY_LABELS.timeline },
@@ -58,6 +60,7 @@ const stripPrefix = (message: string): string => message.replace(/^\[ERROR\]\s*/
     RevisionSectionsComponent,
     TimelineSectionsComponent,
     LucideArrowLeft,
+    TranslatePipe,
   ],
   styleUrls: ['./agent-sections.scss', './agent-editor.component.scss'],
   templateUrl: './agent-editor.component.html',
@@ -82,7 +85,7 @@ export class AgentEditorComponent implements OnInit {
     const agent = this.agent();
     return agent && this.name() === agent.name ? this.agents.displayName(agent) : this.name();
   });
-  readonly agentsError = computed(() => stripPrefix(this.agents.error() ?? 'Agents could not be loaded.'));
+  readonly agentsError = computed(() => stripPrefix(this.agents.error() ?? t('agents.agentsCouldNotBeLoaded')));
   readonly loadState = computed<'loading' | 'ready' | 'error' | 'missing' | 'no-seed'>(() => {
     if (this.agents.status() === 'idle' || this.agents.status() === 'loading') {
       return this.agents.all().length ? 'ready' : 'loading';
@@ -117,23 +120,23 @@ export class AgentEditorComponent implements OnInit {
   readonly readOnlyReason = computed(() => {
     const agent = this.agent();
     if (!agent || agent.editable) return '';
-    if (agent.is_archived) return 'This agent is archived. Restore it to edit its configuration.';
-    if (!agent.is_active) return 'This agent is inactive. Reactivate it to edit its configuration.';
-    return 'This agent is locked. Unlock it to edit its configuration.';
+    if (agent.is_archived) return t('agents.thisAgentIsArchivedRestoreIt');
+    if (!agent.is_active) return t('agents.thisAgentIsInactiveReactivateIt');
+    return t('agents.thisAgentIsLockedUnlockIt');
   });
   /** Short editing-context label shown in the header next to the active tab. */
   readonly stateLabel = computed(() => {
     const agent = this.agent();
-    if (this.creating() || agent?.editable) return 'Editable';
-    if (agent?.is_archived) return 'Read-only · archived';
-    if (agent && !agent.is_active) return 'Read-only · inactive';
-    return 'Read-only · locked';
+    if (this.creating() || agent?.editable) return t('agents.editable');
+    if (agent?.is_archived) return t('agents.readOnlyArchived');
+    if (agent && !agent.is_active) return t('agents.readOnlyInactive');
+    return t('agents.readOnlyLocked');
   });
   readonly capability = computed<Capability | null>(() => {
     const tab = this.activeTab();
     return tab === 'overview' ? null : tab;
   });
-  readonly activeTabLabel = computed(() => TABS.find((tab) => tab.id === this.activeTab())?.label ?? '');
+  readonly activeTabLabel = computed(() => t(TABS.find((tab) => tab.id === this.activeTab())!.label));
   readonly canSave = computed(
     () => !!this.config() && (this.creating() || this.dirty()) && this.errors().length === 0 && this.editable(),
   );
@@ -143,7 +146,7 @@ export class AgentEditorComponent implements OnInit {
   });
 
   readonly providerOptions = computed<ProviderOption[]>(() => [
-    { value: 'ollama', label: 'Ollama (local)' },
+    { value: 'ollama', label: t('agents.ollamaLocal') },
     ...(this.modelConfig.data()?.cloud_providers ?? []).map((p) => ({
       value: p.id,
       label: p.display_name,
@@ -218,7 +221,7 @@ export class AgentEditorComponent implements OnInit {
   }
 
   formatDate(value: string | null | undefined): string {
-    return value ? formatAppDateTime(value, 'Unknown date') : 'Not saved yet';
+    return value ? formatAppDateTime(value, t('agents.unknownDate')) : t('agents.notSavedYet');
   }
 
   summary(capability: Capability): string {
@@ -230,7 +233,7 @@ export class AgentEditorComponent implements OnInit {
         : capability === 'revision'
           ? config.revision.models.planning
           : config.timeline.model;
-    return ref.model ? `${ref.provider} / ${ref.model}` : 'No model selected';
+    return ref.model ? `${ref.provider} / ${ref.model}` : t('agents.noModelSelected');
   }
 
   setCapabilityEnabled(capability: Capability, enabled: boolean): void {
@@ -270,12 +273,12 @@ export class AgentEditorComponent implements OnInit {
         const created = await this.agents.create(this.name().trim(), this.description(), config);
         // The user may have left while the request ran: tell them, but do not pull them back here.
         if (this.destroyRef.destroyed) {
-          this.notifications.notify(`Agent "${created.name}" was created.`, 'success');
+          this.notifications.notify(t('agents.agentWasCreated', { created: created.name }), 'success');
           return;
         }
         this.reset(created);
         await this.router.navigate(['/agents', created.id], { replaceUrl: true });
-        this.savedNotice.set('Agent created.');
+        this.savedNotice.set(t('agents.agentCreated'));
         return;
       }
       const saved = await this.agents.save(
@@ -286,14 +289,14 @@ export class AgentEditorComponent implements OnInit {
         config,
       );
       if (this.destroyRef.destroyed) {
-        this.notifications.notify(`Agent "${saved.name}" was saved as revision ${saved.current_revision}.`, 'success');
+        this.notifications.notify(t('agents.agentWasSavedAsRevision', { saved: saved.name, currentRevision: saved.current_revision }), 'success');
         return;
       }
       this.reset(saved);
-      this.savedNotice.set(`Saved as revision ${saved.current_revision}.`);
+      this.savedNotice.set(t('agents.savedAsRevision', { currentRevision: saved.current_revision }));
     } catch (error) {
       if (this.destroyRef.destroyed) {
-        this.notifications.notify(`The agent was not saved: ${stripPrefix(error instanceof Error ? error.message : String(error))}`, 'error');
+        this.notifications.notify(t('agents.theAgentWasNotSaved', { error: stripPrefix(error instanceof Error ? error.message : String(error)) }), 'error');
         return;
       }
       if (error instanceof ApiHttpError && error.statusCode === 409 && !this.creating()) {
@@ -314,7 +317,7 @@ export class AgentEditorComponent implements OnInit {
     try {
       await this.agents.load({ force: true });
     } catch {
-      this.saveError.set('Could not reload agents. Please retry.');
+      this.saveError.set(t('agents.couldNotReloadAgentsPleaseRetry'));
       return;
     }
     const fresh = this.agent();
@@ -392,7 +395,7 @@ export class AgentEditorComponent implements OnInit {
   }
 
   private resetForCreate(): void {
-    this.name.set('New agent');
+    this.name.set(t('agents.newAgent'));
     this.description.set('');
     this.config.set(defaultNewAgentConfig(this.seed()));
     this.baseRevision.set(0);

@@ -20,6 +20,8 @@ import { AgentsStateService } from '../../core/state/agents-state.service';
 import { formatAppDateTime } from '../../core/utils/date-formatting';
 import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-dialog.component';
 import { OverflowMenuComponent, OverflowMenuItem } from '../../components/overflow-menu/overflow-menu.component';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { t } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-agents-page',
@@ -35,6 +37,7 @@ import { OverflowMenuComponent, OverflowMenuItem } from '../../components/overfl
     LucidePlus,
     LucideStar,
     LucideStethoscope,
+    TranslatePipe,
   ],
   templateUrl: './agents-page.component.html',
   styleUrl: './agents-page.component.scss',
@@ -66,7 +69,7 @@ export class AgentsPageComponent implements OnInit {
   }
 
   formatDate(value: string | null): string {
-    return formatAppDateTime(value, 'Unknown date');
+    return formatAppDateTime(value, t('agents.unknownDate'));
   }
 
   hasCapability(agent: Agent, capability: Capability): boolean {
@@ -75,46 +78,46 @@ export class AgentsPageComponent implements OnInit {
 
   /** Why the action is unavailable for this agent, or null when it can run. */
   defaultBlockedReason(agent: Agent): string | null {
-    if (agent.is_default) return 'Already the default agent';
-    if (agent.is_archived) return 'Restore this agent before making it the default';
-    if (!agent.is_active) return 'Reactivate this agent before making it the default';
+    if (agent.is_default) return t('agents.alreadyTheDefaultAgent');
+    if (agent.is_archived) return t('agents.restoreThisAgentBeforeMakingIt');
+    if (!agent.is_active) return t('agents.reactivateThisAgentBeforeMakingIt');
     return null;
   }
 
   defaultDescription(agent: Agent): string {
     if (!agent.capabilities.length) {
-      return 'Each workflow selects an eligible fallback when one is available.';
+      return t('agents.eachWorkflowSelectsAnEligibleFallback');
     }
-    const workflows = agent.capabilities.map((capability) => this.capabilityLabels[capability]);
-    return `Preferred for ${workflows.join(', ')}. Other workflows select an eligible fallback when available.`;
+    const workflows = agent.capabilities.map((capability) => t(this.capabilityLabels[capability]));
+    return t('agents.preferredForWorkflows', { workflows: workflows.join(', ') });
   }
 
   archiveBlockedReason(agent: Agent): string | null {
     return agent.is_default && !agent.is_archived
-      ? 'Make another agent the default before archiving this one'
+      ? t('agents.makeAnotherAgentTheDefaultBefore')
       : null;
   }
 
   deleteBlockedReason(agent: Agent): string | null {
-    if (agent.is_default) return 'The default agent cannot be deleted';
-    if (agent.is_locked) return 'Unlock this agent before deleting it';
+    if (agent.is_default) return t('agents.theDefaultAgentCannotBeDeleted');
+    if (agent.is_locked) return t('agents.unlockThisAgentBeforeDeletingIt');
     if (agent.reference_count > 0) {
-      return `Used by ${agent.reference_count} saved run${agent.reference_count === 1 ? '' : 's'}; archive it instead`;
+      return t(agent.reference_count === 1 ? 'agents.usedByRunOne' : 'agents.usedByRunMany', { count: agent.reference_count });
     }
     return null;
   }
 
   menuItems(agent: Agent): OverflowMenuItem[] {
     return [
-      { id: 'duplicate', label: 'Duplicate' },
+      { id: 'duplicate', label: t('agents.duplicate') },
       {
         id: 'default',
-        label: agent.capabilities.length ? 'Set as default' : 'Set as default (workflows need a fallback)',
+        label: agent.capabilities.length ? t('agents.setAsDefault') : t('agents.setAsDefaultWorkflowsNeedA'),
         reason: this.defaultBlockedReason(agent),
       },
-      { id: 'lock', label: agent.is_locked ? 'Unlock' : 'Lock' },
-      { id: 'archive', label: agent.is_archived ? 'Restore' : 'Archive', reason: this.archiveBlockedReason(agent) },
-      { id: 'delete', label: 'Delete', danger: true, reason: this.deleteBlockedReason(agent) },
+      { id: 'lock', label: agent.is_locked ? t('agents.unlock') : t('agents.lock') },
+      { id: 'archive', label: agent.is_archived ? t('agents.restore') : t('agents.archive'), reason: this.archiveBlockedReason(agent) },
+      { id: 'delete', label: t('common.delete'), danger: true, reason: this.deleteBlockedReason(agent) },
     ];
   }
 
@@ -133,11 +136,11 @@ export class AgentsPageComponent implements OnInit {
   }
 
   async duplicate(agent: Agent): Promise<void> {
-    await this.run(() => this.state.duplicate(agent.id), `Duplicated "${this.state.displayName(agent)}".`);
+    await this.run(() => this.state.duplicate(agent.id), t('agents.duplicated', { agent: this.state.displayName(agent) }));
   }
 
   async setDefault(agent: Agent): Promise<void> {
-    const message = `"${this.state.displayName(agent)}" is now the default agent.`;
+    const message = t('agents.isNowTheDefaultAgent', { agent: this.state.displayName(agent) });
     await this.run(
       () => this.state.setDefault(agent.id),
       agent.capabilities.length ? message : `${message} ${this.defaultDescription(agent)}`,
@@ -147,21 +150,21 @@ export class AgentsPageComponent implements OnInit {
   async toggleLock(agent: Agent): Promise<void> {
     await this.run(
       () => this.state.setLifecycle(agent.id, { is_locked: !agent.is_locked }),
-      `${agent.is_locked ? 'Unlocked' : 'Locked'} "${this.state.displayName(agent)}".`,
+      t(agent.is_locked ? 'agents.unlockedAgent' : 'agents.lockedAgent', { agent: this.state.displayName(agent) }),
     );
   }
 
   async toggleArchive(agent: Agent): Promise<void> {
     await this.run(
       () => this.state.setLifecycle(agent.id, { is_archived: !agent.is_archived }),
-      `${agent.is_archived ? 'Restored' : 'Archived'} "${this.state.displayName(agent)}".`,
+      t(agent.is_archived ? 'agents.restoredAgent' : 'agents.archivedAgent', { agent: this.state.displayName(agent) }),
     );
   }
 
   async confirmDelete(): Promise<void> {
     const agent = this.pendingDelete();
     this.pendingDelete.set(null);
-    if (agent) await this.run(() => this.state.remove(agent.id), `Deleted "${this.state.displayName(agent)}".`);
+    if (agent) await this.run(() => this.state.remove(agent.id), t('agents.deleted', { agent: this.state.displayName(agent) }));
   }
 
   private async run<T>(action: () => Promise<T>, success: string): Promise<T | null> {

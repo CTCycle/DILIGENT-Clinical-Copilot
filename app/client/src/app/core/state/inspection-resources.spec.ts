@@ -40,7 +40,7 @@ describe('InspectionPagedResource', () => {
       const request = deferred<InspectionPagedResponse<string>>();
       pending.set(search, request);
       return request.promise;
-    }, 'failed');
+    }, 'knowledge.failedToLoadLivertox');
 
     const older = resource.updateSearch('ab');
     const newer = resource.updateSearch('abc');

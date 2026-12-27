@@ -5,6 +5,8 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 
 import { AgentModelRef } from '../../core/models/agent-types';
 import { ModelConfigStateService } from '../../core/state/model-config-state.service';
+import { t } from '../../core/i18n/i18n';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /**
  * Model section shared by every capability tab: heading, one "Refresh models" action for all
@@ -12,6 +14,7 @@ import { ModelConfigStateService } from '../../core/state/model-config-state.ser
  */
 @Component({
   selector: 'app-agent-models-section',
+  imports: [TranslatePipe],
   standalone: true,
   styleUrl: './agent-sections.scss',
   // As the first block of a tab the section needs no top divider, like any first subsection.
@@ -19,14 +22,14 @@ import { ModelConfigStateService } from '../../core/state/model-config-state.ser
   template: `
     <section class="subsection" [attr.aria-labelledby]="headingId()">
       <div class="section-head">
-        <h3 [id]="headingId()">{{ heading() }}</h3>
+        <h3 [id]="headingId()">{{ heading() || ('agents.models' | t) }}</h3>
         <div class="section-head-actions">
           @if (message()) {
             <span class="field-hint" [class.is-warning]="failed()" role="status">{{ message() }}</span>
           }
           <button type="button" class="btn btn-secondary btn-compact" [disabled]="busy() || disabled()"
             (click)="refresh()">
-            {{ busy() ? 'Refreshing…' : 'Refresh models' }}
+            {{ busy() ? ('agents.refreshing' | t) : ('agents.refreshModels' | t) }}
           </button>
         </div>
       </div>
@@ -37,7 +40,7 @@ import { ModelConfigStateService } from '../../core/state/model-config-state.ser
 export class AgentModelsSectionComponent {
   private readonly modelConfig = inject(ModelConfigStateService);
 
-  readonly heading = input('Models');
+  readonly heading = input('');
   readonly headingId = input.required<string>();
   readonly refs = input<ReadonlyArray<AgentModelRef | null | undefined>>([]);
   readonly disabled = input(false);
@@ -54,7 +57,7 @@ export class AgentModelsSectionComponent {
     const failures = Object.entries(await this.modelConfig.refreshCatalogs(this.providers()));
     this.failed.set(failures.length > 0);
     this.message.set(
-      failures.length ? failures.map(([provider, error]) => `${provider}: ${error}`).join(' · ') : 'Models updated.',
+      failures.length ? failures.map(([provider, error]) => `${provider}: ${error}`).join(' · ') : t('agents.modelsUpdated'),
     );
   }
 }

@@ -3,6 +3,7 @@
 
 import { InspectionRagVectorStoreSummary } from '../models/inspection-types';
 import { formatAppDateTime } from './date-formatting';
+import { MessageKey } from '../i18n/i18n';
 
 export type InspectionViewId =
   | 'rxnav'
@@ -13,9 +14,9 @@ export type InspectionViewId =
 
 export type InspectionViewOption = {
   id: InspectionViewId;
-  label: string;
+  label: MessageKey;
   iconPath: string;
-  group: string;
+  group: MessageKey;
 };
 
 export function inspectionTabId(view: InspectionViewId): string {

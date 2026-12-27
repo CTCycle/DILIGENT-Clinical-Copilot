@@ -2,6 +2,7 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import { Agent, AgentConfig, AgentModelRef } from '../../core/models/agent-types';
+import { t } from '../../core/i18n/i18n';
 
 export const INSTRUCTION_MAX_LENGTH = 4000;
 export const REPORT_TEMPLATE_MAX_LENGTH = 20000;
@@ -24,14 +25,14 @@ export function defaultNewAgentConfig(seed: Agent | null): AgentConfig | null {
 function checkRef(errors: string[], label: string, ref: AgentModelRef | null | undefined): void {
   if (!ref) return;
   if (!ref.provider.trim() || !ref.model.trim()) {
-    errors.push(`${label}: choose a provider and a model.`);
+    errors.push(t('agents.chooseProviderAndModel', { label }));
   }
 }
 
 function checkInstructions(errors: string[], instructions: object): void {
-  for (const [field, text] of Object.entries(instructions)) {
+  for (const text of Object.values(instructions)) {
     if (String(text).length > INSTRUCTION_MAX_LENGTH) {
-      errors.push(`${field.replace(/_/g, ' ')} must be at most ${INSTRUCTION_MAX_LENGTH} characters.`);
+      errors.push(t('agents.customInstructionsTooLong', { max: INSTRUCTION_MAX_LENGTH }));
     }
   }
 }
@@ -46,10 +47,10 @@ export function validateAgentDraft(
   config: AgentConfig,
 ): string[] {
   const errors: string[] = [];
-  if (!name.trim()) errors.push('Name is required.');
-  if (name.length > NAME_MAX_LENGTH) errors.push(`Name must be at most ${NAME_MAX_LENGTH} characters.`);
+  if (!name.trim()) errors.push(t('agents.nameIsRequired'));
+  if (name.length > NAME_MAX_LENGTH) errors.push(t('agents.nameTooLong', { max: NAME_MAX_LENGTH }));
   if (description.length > DESCRIPTION_MAX_LENGTH) {
-    errors.push(`Description must be at most ${DESCRIPTION_MAX_LENGTH} characters.`);
+    errors.push(t('agents.descriptionTooLong', { max: DESCRIPTION_MAX_LENGTH }));
   }
 
   const { assessment, revision, timeline } = config;
@@ -57,20 +58,20 @@ export function validateAgentDraft(
   checkInstructions(errors, revision.instructions);
 
   const { models, retrieval } = assessment;
-  checkRef(errors, 'Extraction model', models.extraction);
-  checkRef(errors, 'Clinical model', models.clinical);
-  if (!retrieval.reranker_model.trim()) errors.push('Reranker model is required.');
+  checkRef(errors, t('agents.extractionModel'), models.extraction);
+  checkRef(errors, t('agents.clinicalModel'), models.clinical);
+  if (!retrieval.reranker_model.trim()) errors.push(t('agents.rerankerModelIsRequired'));
   const counts = [retrieval.retrieval_candidate_count, retrieval.retrieval_selected_count];
   if (counts.some((n) => !Number.isInteger(n) || n < 1 || n > 10000)) {
-    errors.push('Candidate and selected counts must be whole numbers between 1 and 10000.');
+    errors.push(t('agents.candidateAndSelectedCountsMustBe'));
   } else if (counts[0] < counts[1]) {
-    errors.push('Candidate count must be at least the selected count.');
+    errors.push(t('agents.candidateCountMustBeAtLeast'));
   }
   for (const weight of [retrieval.hybrid_vector_weight, retrieval.hybrid_text_weight]) {
-    if (!(weight >= 0 && weight <= 1)) errors.push('Hybrid weights must be between 0 and 1.');
+    if (!(weight >= 0 && weight <= 1)) errors.push(t('agents.hybridWeightsMustBeBetween0'));
   }
 
-  checkRef(errors, 'Review model', revision.models.planning);
-  checkRef(errors, 'Timeline model', timeline.model);
+  checkRef(errors, t('agents.reviewModel'), revision.models.planning);
+  checkRef(errors, t('agents.timelineModel'), timeline.model);
   return Array.from(new Set(errors));
 }

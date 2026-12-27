@@ -7,8 +7,17 @@ import { AgentModelRef } from '../../core/models/agent-types';
 import { ReasoningLevel } from '../../core/models/types';
 import { ModelConfigStateService } from '../../core/state/model-config-state.service';
 import { ModelCatalog, ProviderOption } from './agent-form';
+import { MessageKey, t } from '../../core/i18n/i18n';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 const REASONING: readonly ReasoningLevel[] = ['off', 'low', 'medium', 'high'];
+
+const REASONING_LABELS: Record<ReasoningLevel, MessageKey> = {
+  off: 'agents.reasoningOff',
+  low: 'agents.reasoningLow',
+  medium: 'agents.reasoningMedium',
+  high: 'agents.reasoningHigh',
+};
 
 let nextFieldId = 0;
 
@@ -21,42 +30,43 @@ let nextFieldId = 0;
  */
 @Component({
   selector: 'app-agent-model-field',
+  imports: [TranslatePipe],
   standalone: true,
   styleUrl: './agent-sections.scss',
   template: `
     @if (ref(); as current) {
       <div class="model-field" [class.is-stack]="layout() === 'stack'">
         <div class="model-row">
-          <label class="field">Provider
-            <select [attr.aria-label]="label() + ' provider'" (change)="setProvider($any($event.target).value)">
+          <label class="field">{{ 'agents.provider' | t }}
+            <select [attr.aria-label]="'agents.providerFor' | t: { label: label() }" (change)="setProvider($any($event.target).value)">
               @for (option of providers(); track option.value) {
                 <option [value]="option.value" [selected]="option.value === current.provider">{{ option.label }}</option>
               }
             </select>
           </label>
-          <label class="field">Model
-            <select [attr.aria-label]="label() + ' model'" [attr.aria-describedby]="modelNote() ? noteId : null"
+          <label class="field">{{ 'agents.model' | t }}
+            <select [attr.aria-label]="'agents.modelFor' | t: { label: label() }" [attr.aria-describedby]="modelNote() ? noteId : null"
               (change)="patch({ model: $any($event.target).value })" [disabled]="loading()">
               @if (loading()) {
-                <option value="" selected>Loading models…</option>
+                <option value="" selected>{{ 'agents.loadingModels' | t }}</option>
               } @else {
                 @if (!current.model) {
-                  <option value="" selected disabled>Select a model</option>
+                  <option value="" selected disabled>{{ 'agents.selectAModel' | t }}</option>
                 }
                 @for (model of models(); track model) {
                   <option [value]="model" [selected]="model === current.model">{{ model }}</option>
                 }
                 @if (current.model && !models().includes(current.model)) {
-                  <option [value]="current.model" selected>{{ current.model }} (not in catalog)</option>
+                  <option [value]="current.model" selected>{{ 'agents.notInCatalog' | t: { model: current.model } }}</option>
                 }
               }
             </select>
           </label>
-          <label class="field">Reasoning
-            <select [attr.aria-label]="label() + ' reasoning'" (change)="setReasoning($any($event.target).value)">
-              <option value="" [selected]="!current.reasoning_level">Model default</option>
+          <label class="field">{{ 'agents.reasoning' | t }}
+            <select [attr.aria-label]="'agents.reasoningFor' | t: { label: label() }" (change)="setReasoning($any($event.target).value)">
+              <option value="" [selected]="!current.reasoning_level">{{ 'agents.modelDefault' | t }}</option>
               @for (level of levelsFor(current); track level) {
-                <option [value]="level" [selected]="current.reasoning_level === level">{{ level }}</option>
+                <option [value]="level" [selected]="current.reasoning_level === level">{{ reasoningLabels[level] | t }}</option>
               }
             </select>
           </label>
@@ -78,6 +88,7 @@ export class AgentModelFieldComponent {
   readonly layout = input<'row' | 'stack'>('row');
   readonly refChange = output<AgentModelRef>();
 
+  readonly reasoningLabels = REASONING_LABELS;
   readonly noteId = `agent-model-note-${nextFieldId++}`;
   readonly providers = computed(() => {
     const options = this.providerOptions();
@@ -103,22 +114,22 @@ export class AgentModelFieldComponent {
     if (!current || this.loading()) return null;
     const info = this.modelConfig.catalogInfo(current.provider);
     if (!info && this.modelConfig.status() === 'error') {
-      return { text: 'The model catalog could not be loaded. Try Refresh.', warn: true };
+      return { text: t('agents.theModelCatalogCouldNotBe'), warn: true };
     }
     if (this.models().length === 0) {
       switch (info?.status) {
         case 'not_loaded':
-          return { text: 'Models have not been loaded yet. Use Refresh.', warn: false };
+          return { text: t('agents.modelsHaveNotBeenLoadedYet'), warn: false };
         case 'authentication_required':
-          return { text: info.message || 'An access key is required to list models.', warn: true };
+          return { text: info.message || t('agents.anAccessKeyIsRequiredTo'), warn: true };
         case 'unavailable':
-          return { text: info.message || 'The provider could not be reached.', warn: true };
+          return { text: info.message || t('agents.theProviderCouldNotBeReached'), warn: true };
         default:
-          return { text: 'The provider returned no models.', warn: true };
+          return { text: t('agents.theProviderReturnedNoModels'), warn: true };
       }
     }
     if (current.model && !this.models().includes(current.model)) {
-      return { text: 'The saved model is not in the provider’s current list.', warn: true };
+      return { text: t('agents.theSavedModelIsNotIn'), warn: true };
     }
     return null;
   });

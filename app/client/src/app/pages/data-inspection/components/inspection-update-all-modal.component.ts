@@ -17,6 +17,8 @@ import {
   InspectionUpdateControlsComponent,
   InspectionUpdateFieldChange,
 } from './inspection-update-controls.component';
+import { t } from '../../../core/i18n/i18n';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 type InspectionUpdateAllConfigChange = {
   target: InspectionUpdateAllTarget;
@@ -26,15 +28,15 @@ type InspectionUpdateAllConfigChange = {
 @Component({
   selector: 'app-inspection-update-all-modal',
   standalone: true,
-  imports: [ModalShellComponent, InspectionUpdateControlsComponent],
+  imports: [ModalShellComponent, InspectionUpdateControlsComponent, TranslatePipe],
   template: `
     <app-modal-shell
       [isOpen]="isOpen()"
-      title="Update All Sources"
-      subtitle="Configure the structured sources and run them together in order. RAG updates remain separate."
+      [title]="'knowledge.updateAllSources' | t"
+      [subtitle]="'knowledge.configureTheStructuredSourcesAndRun' | t"
       dialogClassName="modal-container inspection-modal inspection-update-all-modal"
       [footer]="true"
-      closeLabel="Close all sources update dialog"
+      [closeLabel]="'knowledge.closeAllSourcesUpdateDialog' | t"
       (close)="close.emit()"
     >
       <div class="inspection-update-all">
@@ -46,11 +48,11 @@ type InspectionUpdateAllConfigChange = {
             (change)="includeTerminologyChange.emit($any($event.target).checked)"
           />
           <span>
-            <strong>Include terminology mapping</strong>
-            <small>Refreshes drug name normalization (RxNorm aliases, DrugCentral, ChEMBL, Swissmedic) after LiverTox. Turn off for a faster run; existing mappings are kept.</small>
+            <strong>{{ 'knowledge.includeTerminologyMapping' | t }}</strong>
+            <small>{{ 'knowledge.refreshesDrugNameNormalizationRxnormAliases' | t }}</small>
           </span>
         </label>
-        <div class="inspection-update-all-tabs" role="tablist" aria-label="Structured data sources">
+        <div class="inspection-update-all-tabs" role="tablist" [attr.aria-label]="'knowledge.structuredDataSources' | t">
           @for (target of visibleTargets(); track target) {
             <button
               type="button"
@@ -78,19 +80,19 @@ type InspectionUpdateAllConfigChange = {
         >
           <div class="inspection-update-all-config-heading">
             <div>
-              <p class="inspection-update-all-eyebrow">Source configuration</p>
+              <p class="inspection-update-all-eyebrow">{{ 'knowledge.sourceConfiguration' | t }}</p>
               <h3>{{ targetLabel(activeTarget()) }}</h3>
             </div>
-            <span class="inspection-update-all-config-note">Saved for this update run</span>
+            <span class="inspection-update-all-config-note">{{ 'knowledge.savedForThisUpdateRun' | t }}</span>
           </div>
 
           @if (configLoading()[activeTarget()]) {
-            <p class="inspection-job-message">Loading {{ targetLabel(activeTarget()) }} configuration...</p>
+            <p class="inspection-job-message">{{ 'knowledge.loadingConfiguration' | t: { activeTarget: targetLabel(activeTarget()) } }}</p>
           } @else if (configErrors()[activeTarget()]; as configError) {
             <div class="inspection-update-all-inline-error">
               <p class="inspection-error-text">{{ configError }}</p>
               <button class="btn btn-secondary inspection-mini-btn" type="button" (click)="retry.emit(activeTarget())">
-                Retry configuration
+                {{ 'knowledge.retryConfiguration' | t }}
               </button>
             </div>
           } @else if (configs()[activeTarget()]; as config) {
@@ -101,15 +103,15 @@ type InspectionUpdateAllConfigChange = {
               (configChange)="configChange.emit({ target: activeTarget(), change: $event })"
             />
           } @else {
-            <p class="inspection-job-message">Configuration is not available yet.</p>
+            <p class="inspection-job-message">{{ 'knowledge.configurationIsNotAvailableYet' | t }}</p>
           }
         </section>
 
         <section class="inspection-update-all-status" aria-live="polite" [attr.aria-busy]="isRunning()">
           <div class="inspection-update-all-status-heading">
             <div>
-              <p class="inspection-update-all-eyebrow">Combined progress</p>
-              <p class="inspection-update-all-message">{{ state().message || 'Ready to start.' }}</p>
+              <p class="inspection-update-all-eyebrow">{{ 'knowledge.combinedProgress' | t }}</p>
+              <p class="inspection-update-all-message">{{ state().message || ('knowledge.readyToStart' | t) }}</p>
             </div>
             <span class="inspection-update-all-percent">{{ normalizedProgress() }}%</span>
           </div>
@@ -119,12 +121,12 @@ type InspectionUpdateAllConfigChange = {
             [attr.aria-valuenow]="normalizedProgress()"
             aria-valuemin="0"
             aria-valuemax="100"
-            aria-label="Combined update progress"
+            [attr.aria-label]="'knowledge.combinedUpdateProgress' | t"
           >
             <div class="inspection-job-bar-fill" [style.width.%]="normalizedProgress()"></div>
           </div>
 
-          <div class="inspection-update-all-source-list" aria-label="Source update status">
+          <div class="inspection-update-all-source-list" [attr.aria-label]="'knowledge.sourceUpdateStatus' | t">
             @for (target of visibleTargets(); track target) {
               <div class="inspection-update-all-source" [class.is-failed]="targetState(target).status === 'failed' || !!targetState(target).error">
                 <div class="inspection-update-all-source-heading">
@@ -137,7 +139,7 @@ type InspectionUpdateAllConfigChange = {
                   [attr.aria-valuenow]="targetProgress(target)"
                   aria-valuemin="0"
                   aria-valuemax="100"
-                  [attr.aria-label]="targetLabel(target) + ' update progress'"
+                  [attr.aria-label]="'knowledge.sourceUpdateProgress' | t: { source: targetLabel(target) }"
                 >
                   <div class="inspection-job-bar-fill" [style.width.%]="targetProgress(target)"></div>
                 </div>
@@ -156,14 +158,14 @@ type InspectionUpdateAllConfigChange = {
       </div>
 
       <div modal-footer class="inspection-pager-actions inspection-update-actions">
-        <button class="btn btn-secondary inspection-mini-btn" type="button" (click)="close.emit()">Close</button>
+        <button class="btn btn-secondary inspection-mini-btn" type="button" (click)="close.emit()">{{ 'common.close' | t }}</button>
         <button
           class="btn btn-secondary inspection-mini-btn"
           type="button"
           (click)="cancel.emit()"
           [disabled]="!isRunning()"
         >
-          Cancel
+          {{ 'common.cancel' | t }}
         </button>
         <button
           class="btn btn-primary inspection-mini-btn"
@@ -171,7 +173,7 @@ type InspectionUpdateAllConfigChange = {
           (click)="start.emit()"
           [disabled]="!canStart() || isRunning()"
         >
-          Update all
+          {{ 'knowledge.updateAll' | t }}
         </button>
       </div>
     </app-modal-shell>
@@ -410,7 +412,7 @@ export class InspectionUpdateAllModalComponent {
   targetLabel(target: InspectionUpdateAllTarget): string {
     if (target === 'livertox') return 'LiverTox';
     if (target === 'rxnav') return 'RxNav';
-    if (target === 'terminology') return 'Terminology';
+    if (target === 'terminology') return t('knowledge.terminology');
     return 'DILIrank';
   }
 
@@ -420,16 +422,16 @@ export class InspectionUpdateAllModalComponent {
 
   targetStatusLabel(target: InspectionUpdateAllTarget): string {
     const configError = this.configErrors()[target];
-    if (configError) return 'Configuration error';
+    if (configError) return t('knowledge.configurationError');
     const status = this.targetState(target).status;
-    if (status === 'completed') return 'Completed';
-    if (status === 'failed') return 'Failed';
-    if (status === 'cancelled') return 'Cancelled';
-    if (status === 'interrupted') return 'Interrupted';
-    if (status === 'running') return 'Running';
-    if (status === 'pending') return 'Queued';
-    if (this.configLoading()[target]) return 'Loading';
-    return 'Ready';
+    if (status === 'completed') return t('common.completed');
+    if (status === 'failed') return t('common.failed');
+    if (status === 'cancelled') return t('common.cancelled');
+    if (status === 'interrupted') return t('common.interrupted');
+    if (status === 'running') return t('common.running');
+    if (status === 'pending') return t('common.queued');
+    if (this.configLoading()[target]) return t('knowledge.loading');
+    return t('knowledge.ready');
   }
 
   targetProgress(target: InspectionUpdateAllTarget): number {

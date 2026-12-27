@@ -2,6 +2,7 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import { computed, signal } from '@angular/core';
+import { MessageKey, t } from '../i18n/i18n';
 
 const DEFAULT_BATCH_SIZE = 50;
 const LOAD_MORE_THRESHOLD_PX = 180;
@@ -65,7 +66,7 @@ export class InspectionPagedResource<TItem> {
 
   constructor(
     private readonly loader: InspectionPagedLoader<TItem>,
-    private readonly fallbackErrorMessage: string,
+    private readonly fallbackErrorMessage: MessageKey,
     private readonly batchSize: number = DEFAULT_BATCH_SIZE,
     private readonly rowHeightPx: number = DEFAULT_ROW_HEIGHT_PX,
     private readonly overscanRows: number = DEFAULT_OVERSCAN_ROWS,
@@ -143,7 +144,7 @@ export class InspectionPagedResource<TItem> {
         this.total.set(0);
         this.hasMore.set(false);
       }
-      this.error.set(error instanceof Error ? error.message : this.fallbackErrorMessage);
+      this.error.set(error instanceof Error ? error.message : t(this.fallbackErrorMessage));
     } finally {
       if (generation === this.generation) {
         if (isInitialLoad) this.loading.set(false);

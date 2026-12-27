@@ -7,12 +7,13 @@ import { AgentModelRef, RevisionConfig } from '../../core/models/agent-types';
 import { AgentModelFieldComponent } from './agent-model-field.component';
 import { AgentModelsSectionComponent } from './agent-models-section.component';
 import { INSTRUCTION_MAX_LENGTH, ModelCatalog, ProviderOption } from './agent-form';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /** Custom instructions and model of the DILI Report Review capability; the pipeline itself is fixed. */
 @Component({
   selector: 'app-revision-sections',
   standalone: true,
-  imports: [AgentModelFieldComponent, AgentModelsSectionComponent],
+  imports: [AgentModelFieldComponent, AgentModelsSectionComponent, TranslatePipe],
   styleUrl: './agent-sections.scss',
   templateUrl: './revision-sections.component.html',
 })

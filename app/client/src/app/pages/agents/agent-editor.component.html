@@ -2,62 +2,62 @@
 <!-- Licensed under the GNU General Public License, version 3 or later. -->
 <main class="page-container editor">
   @switch (loadState()) {
-    @case ('loading') { <p class="empty" role="status">Loading agent...</p> }
+    @case ('loading') { <p class="empty" role="status">{{ 'agents.loadingAgent' | t }}</p> }
     @case ('error') {
       <p class="empty is-error" role="alert">{{ agentsError() }}</p>
-      <button type="button" class="btn" (click)="retryLoad()">Retry</button>
+      <button type="button" class="btn" (click)="retryLoad()">{{ 'common.retry' | t }}</button>
     }
     @case ('missing') {
-      <p class="empty is-error" role="alert">This agent no longer exists.</p>
-      <a routerLink="/agents" class="btn">Back to Agents</a>
+      <p class="empty is-error" role="alert">{{ 'agents.thisAgentNoLongerExists' | t }}</p>
+      <a routerLink="/agents" class="btn">{{ 'agents.backToAgents' | t }}</a>
     }
     @case ('no-seed') {
-      <p class="empty is-error" role="alert">No agent exists to start from. Restart the app to recreate the default agent.</p>
-      <a routerLink="/agents" class="btn">Back to Agents</a>
+      <p class="empty is-error" role="alert">{{ 'agents.noAgentExistsToStartFrom' | t }}</p>
+      <a routerLink="/agents" class="btn">{{ 'agents.backToAgents' | t }}</a>
     }
     @default {
       <header class="editor-bar">
-        <a routerLink="/agents" class="back-link" aria-label="Back to Agents" title="Back to Agents">
+        <a routerLink="/agents" class="back-link" [attr.aria-label]="'agents.backToAgents' | t" [title]="'agents.backToAgents' | t">
           <svg lucideArrowLeft aria-hidden="true"></svg>
         </a>
         <div class="editor-title">
-          <h1>{{ creating() ? 'New agent' : displayName() || 'Agent' }}</h1>
+          <h1>{{ creating() ? ('agents.newAgent' | t) : displayName() || ('agents.agent' | t) }}</h1>
           <p class="editor-context">
             {{ activeTabLabel() }} · <span [class.is-readonly]="!editable()">{{ stateLabel() }}</span>
           </p>
         </div>
         <div class="editor-actions">
-          @if (dirty()) { <span class="dirty-note" role="status">Unsaved changes</span> }
+          @if (dirty()) { <span class="dirty-note" role="status">{{ 'agents.unsavedChanges' | t }}</span> }
           <button type="button" class="btn is-primary" (click)="save()" [disabled]="saving() || !canSave()"
             [title]="!editable() ? readOnlyReason() : ''">
-            {{ saving() ? 'Saving...' : creating() ? 'Create agent' : 'Save' }}
+            {{ saving() ? ('agents.saving' | t) : creating() ? ('agents.createAgent' | t) : ('common.save' | t) }}
           </button>
         </div>
       </header>
 
-      <div class="tabs" role="tablist" aria-label="Agent configuration sections">
+      <div class="tabs" role="tablist" [attr.aria-label]="'agents.agentConfigurationSections' | t">
         @for (item of tabs; track item.id; let i = $index) {
           <button type="button" role="tab" class="tab" [id]="'agent-tab-' + item.id"
             [class.active]="activeTab() === item.id" [attr.aria-selected]="activeTab() === item.id"
             [attr.aria-controls]="'agent-panel-' + item.id" [attr.tabindex]="activeTab() === item.id ? 0 : -1"
             (click)="selectTab(item.id)" (keydown)="onTabKeydown($event, i)">
-            {{ item.label }}
-            @if (!isCapabilityEnabled(item.id)) { <span class="tab-off" title="Capability disabled">Off</span> }
+            {{ item.label | t }}
+            @if (!isCapabilityEnabled(item.id)) { <span class="tab-off" [title]="'agents.capabilityDisabled' | t">{{ 'agents.off' | t }}</span> }
           </button>
         }
       </div>
 
       @if (conflict()) {
         <div class="notice is-error" role="alert">
-          This agent was changed elsewhere. Reload to get the latest revision; your unsaved edits will be discarded.
-          <button type="button" class="btn" (click)="reload()">Reload</button>
+          {{ 'agents.thisAgentWasChangedElsewhereReload' | t }}
+          <button type="button" class="btn" (click)="reload()">{{ 'agents.reload' | t }}</button>
         </div>
       }
       @if (saveError()) { <div class="notice is-error" role="alert">{{ saveError() }}</div> }
       @if (savedNotice() && !dirty()) { <div class="notice is-success" role="status">{{ savedNotice() }}</div> }
       @if (errors().length > 0 && (dirty() || creating())) {
         <div class="notice is-error" role="alert">
-          <strong>Fix before saving</strong>
+          <strong>{{ 'agents.fixBeforeSaving' | t }}</strong>
           <ul>@for (error of errors(); track error) { <li>{{ error }}</li> }</ul>
         </div>
       }
@@ -71,11 +71,11 @@
           @switch (activeTab()) {
             @case ('overview') {
               <div class="overview">
-                <label class="field">Name
+                <label class="field">{{ 'common.name' | t }}
                   <input type="text" [value]="name()" [attr.maxlength]="nameLimit" [disabled]="!editable()"
                     (input)="setName($any($event.target).value)" />
                 </label>
-                <label class="field">Description
+                <label class="field">{{ 'agents.description' | t }}
                   <textarea rows="3" [value]="description()" [disabled]="!editable()"
                     (input)="setDescription($any($event.target).value)"></textarea>
                   <span class="field-counter" [class.is-over]="description().length > descriptionLimit">
@@ -85,47 +85,47 @@
 
                 @if (agent(); as current) {
                   <dl class="meta-grid">
-                    <div><dt>Version</dt><dd>Revision {{ current.current_revision }}</dd></div>
-                    <div><dt>Created</dt><dd>{{ formatDate(current.created_at) }}</dd></div>
-                    <div><dt>Last modified</dt><dd>{{ formatDate(current.updated_at) }}</dd></div>
-                    <div><dt>Saved runs using it</dt><dd>{{ current.reference_count }}</dd></div>
+                    <div><dt>{{ 'agents.version' | t }}</dt><dd>{{ 'agents.revision' | t: { currentRevision: current.current_revision } }}</dd></div>
+                    <div><dt>{{ 'agents.created' | t }}</dt><dd>{{ formatDate(current.created_at) }}</dd></div>
+                    <div><dt>{{ 'agents.lastModified' | t }}</dt><dd>{{ formatDate(current.updated_at) }}</dd></div>
+                    <div><dt>{{ 'agents.savedRunsUsingIt' | t }}</dt><dd>{{ current.reference_count }}</dd></div>
                   </dl>
 
                   <fieldset class="lifecycle" [disabled]="lifecycleBusy()">
-                    <legend>Lifecycle</legend>
+                    <legend>{{ 'agents.lifecycle' | t }}</legend>
                     <div class="toggle-row">
                       <span class="toggle-label">
-                        <strong>Active</strong>
-                        <small>Inactive agents cannot be edited or chosen for new runs.</small>
+                        <strong>{{ 'agents.active' | t }}</strong>
+                        <small>{{ 'agents.inactiveAgentsCannotBeEditedOr' | t }}</small>
                       </span>
                       <label class="toggle-switch"
-                        [attr.title]="current.is_default ? 'The default agent must stay active. Choose another default first.' : null">
+                        [attr.title]="current.is_default ? ('agents.theDefaultAgentMustStayActive' | t) : null">
                         <input type="checkbox" role="switch" [checked]="current.is_active"
-                          [disabled]="current.is_default && current.is_active" aria-label="Active"
+                          [disabled]="current.is_default && current.is_active" [attr.aria-label]="'agents.active' | t"
                           (change)="setLifecycle({ is_active: $any($event.target).checked }, $any($event.target))" />
                         <span class="toggle-track"><span class="toggle-thumb"></span></span>
                       </label>
                     </div>
                     <div class="toggle-row">
                       <span class="toggle-label">
-                        <strong>Locked</strong>
-                        <small>Locked agents stay viewable and usable, but their configuration cannot change.</small>
+                        <strong>{{ 'agents.locked' | t }}</strong>
+                        <small>{{ 'agents.lockedAgentsStayViewableAndUsable' | t }}</small>
                       </span>
                       <label class="toggle-switch">
-                        <input type="checkbox" role="switch" [checked]="current.is_locked" aria-label="Locked"
+                        <input type="checkbox" role="switch" [checked]="current.is_locked" [attr.aria-label]="'agents.locked' | t"
                           (change)="setLifecycle({ is_locked: $any($event.target).checked }, $any($event.target))" />
                         <span class="toggle-track"><span class="toggle-thumb"></span></span>
                       </label>
                     </div>
                     <div class="toggle-row">
                       <span class="toggle-label">
-                        <strong>Archived</strong>
-                        <small>Archived agents are kept for past runs but hidden from selection.</small>
+                        <strong>{{ 'agents.archived' | t }}</strong>
+                        <small>{{ 'agents.archivedAgentsAreKeptForPast' | t }}</small>
                       </span>
                       <label class="toggle-switch"
-                        [attr.title]="current.is_default && !current.is_archived ? 'The default agent cannot be archived. Choose another default first.' : null">
+                        [attr.title]="current.is_default && !current.is_archived ? ('agents.theDefaultAgentCannotBeArchived' | t) : null">
                         <input type="checkbox" role="switch" [checked]="current.is_archived"
-                          [disabled]="current.is_default && !current.is_archived" aria-label="Archived"
+                          [disabled]="current.is_default && !current.is_archived" [attr.aria-label]="'agents.archived' | t"
                           (change)="setLifecycle({ is_archived: $any($event.target).checked }, $any($event.target))" />
                         <span class="toggle-track"><span class="toggle-thumb"></span></span>
                       </label>
@@ -134,17 +134,17 @@
                   </fieldset>
 
                   <details class="history-block">
-                    <summary>Revision history</summary>
+                    <summary>{{ 'agents.revisionHistory' | t }}</summary>
                     @if (revisions().length === 0) {
-                      <p class="agent-section-note">No revisions loaded.</p>
+                      <p class="agent-section-note">{{ 'agents.noRevisionsLoaded' | t }}</p>
                     } @else {
                       <ol class="history">
                         @for (item of revisions(); track item.revision_id) {
                           <li>
-                            <strong>Revision {{ item.revision_number }}</strong>
-                            @if (item.revision_number === current.current_revision) { <span class="chip is-default">Active</span> }
+                            <strong>{{ 'agents.revision2' | t: { revisionNumber: item.revision_number } }}</strong>
+                            @if (item.revision_number === current.current_revision) { <span class="chip is-default">{{ 'agents.active' | t }}</span> }
                             <span>{{ formatDate(item.created_at) }}</span>
-                            <code title="Configuration hash">{{ item.configuration_hash.slice(0, 8) }}</code>
+                            <code [title]="'agents.configurationHash' | t">{{ item.configuration_hash.slice(0, 8) }}</code>
                           </li>
                         }
                       </ol>
@@ -152,8 +152,7 @@
                   </details>
                 } @else {
                   <p class="agent-section-note">
-                    New agents start active and unlocked, so you can configure them straight away.
-                    Lifecycle controls appear after the first save.
+                    {{ 'agents.newAgentsStartActiveAndUnlocked' | t }}
                   </p>
                 }
               </div>
@@ -162,21 +161,20 @@
               @if (capability(); as cap) {
               <div class="capability-head">
                 <div class="capability-text">
-                  <h2>{{ labels[cap] }}</h2>
+                  <h2>{{ labels[cap] | t }}</h2>
                   <span class="capability-summary">{{ summary(cap) }}</span>
                 </div>
                 <label class="toggle-switch capability-switch" [attr.title]="editable() ? null : readOnlyReason()">
-                  <span class="capability-state">{{ cfg[cap].enabled ? 'Enabled' : 'Disabled' }}</span>
+                  <span class="capability-state">{{ cfg[cap].enabled ? ('agents.enabled' | t) : ('agents.disabled' | t) }}</span>
                   <input type="checkbox" role="switch" [checked]="cfg[cap].enabled" [disabled]="!editable()"
-                    [attr.aria-label]="labels[cap]"
+                    [attr.aria-label]="labels[cap] | t"
                     (change)="setCapabilityEnabled(cap, $any($event.target).checked)" />
                   <span class="toggle-track"><span class="toggle-thumb"></span></span>
                 </label>
               </div>
               @if (!cfg[cap].enabled) {
                 <p class="agent-section-note">
-                  Disabled: this agent cannot be used for {{ labels[cap] }}. Settings below are kept and
-                  take effect again when the capability is re-enabled.
+                  {{ 'agents.disabledThisAgentCannotBeUsed' | t: { cap: labels[cap] | t } }}
                 </p>
               }
               @switch (cap) {
@@ -201,8 +199,8 @@
     }
   }
 
-  <app-confirm-dialog [open]="leavePrompt() !== null" title="Discard unsaved changes?"
-    message="This agent has unsaved changes. Leaving the page will discard them."
-    confirmLabel="Discard changes" cancelLabel="Keep editing" [destructive]="true"
+  <app-confirm-dialog [open]="leavePrompt() !== null" [title]="'agents.discardUnsavedChanges' | t"
+    [message]="'agents.thisAgentHasUnsavedChangesLeaving' | t"
+    [confirmLabel]="'agents.discardChanges' | t" [cancelLabel]="'agents.keepEditing' | t" [destructive]="true"
     (confirmed)="resolveLeave(true)" (cancelled)="resolveLeave(false)" />
 </main>

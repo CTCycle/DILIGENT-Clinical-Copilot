@@ -2,13 +2,12 @@
 <!-- Copyright © 2023–2025 Thomas Virdis -->
 <!-- Licensed under the GNU General Public License, version 3 or later. -->
 <section class="subsection" aria-labelledby="dili-instructions-heading">
-  <h3 id="dili-instructions-heading">Custom instructions</h3>
+  <h3 id="dili-instructions-heading">{{ 'agents.customInstructions' | t }}</h3>
   <p class="agent-section-note">
-    Optional. Supplements the standard DILI assessment workflow; it cannot override clinical safety rules,
-    deterministic calculations or evidence handling.
+    {{ 'agents.optionalSupplementsTheStandardDiliAssessment' | t }}
   </p>
   <label class="field">
-    <span class="visually-hidden">Custom instructions</span>
+    <span class="visually-hidden">{{ 'agents.customInstructions' | t }}</span>
     <textarea rows="4" [value]="config().instructions.custom_instructions"
       (input)="setInstructions($any($event.target).value)"></textarea>
     <span class="field-counter" [class.is-over]="config().instructions.custom_instructions.length > limit">
@@ -18,10 +17,9 @@
 </section>
 
 <section class="subsection" aria-labelledby="dili-template-heading">
-  <h3 id="dili-template-heading">Report template</h3>
+  <h3 id="dili-template-heading">{{ 'agents.reportTemplate' | t }}</h3>
   <p class="agent-section-note">
-    Optional. Defines how the narrative parts of the report are structured and replaces the default formatting
-    rules; clinical content and safety rules still apply.
+    {{ 'agents.optionalDefinesHowTheNarrativeParts' | t }}
   </p>
   <app-report-template-field [template]="config().report_template" [disabled]="disabled()"
     (templateChange)="setTemplate($event)" />
@@ -31,30 +29,30 @@
   [refs]="[config().models.clinical, config().models.extraction]">
   <div class="model-columns">
     <div class="model-column">
-      <h4>Clinical model <span aria-hidden="true">*</span></h4>
-      <app-agent-model-field label="Clinical model" layout="stack" [ref]="config().models.clinical"
+      <h4>{{ 'agents.clinicalModel' | t }} <span aria-hidden="true">*</span></h4>
+      <app-agent-model-field [label]="'agents.clinicalModel' | t" layout="stack" [ref]="config().models.clinical"
         [providerOptions]="providerOptions()" [catalog]="catalog()" (refChange)="setModel('clinical', $event)" />
     </div>
     <div class="model-column">
-      <h4>Extraction model <span aria-hidden="true">*</span></h4>
-      <app-agent-model-field label="Extraction model" layout="stack" [ref]="config().models.extraction"
+      <h4>{{ 'agents.extractionModel' | t }} <span aria-hidden="true">*</span></h4>
+      <app-agent-model-field [label]="'agents.extractionModel' | t" layout="stack" [ref]="config().models.extraction"
         [providerOptions]="providerOptions()" [catalog]="catalog()" (refChange)="setModel('extraction', $event)" />
     </div>
   </div>
 </app-agent-models-section>
 
 <section class="subsection" aria-labelledby="dili-rag-heading">
-  <h3 id="dili-rag-heading">Evidence and retrieval</h3>
-  <p class="agent-section-note">Choose what the agent may cite, how candidates are found, and how many reach the report.</p>
+  <h3 id="dili-rag-heading">{{ 'agents.evidenceAndRetrieval' | t }}</h3>
+  <p class="agent-section-note">{{ 'agents.chooseWhatTheAgentMayCite' | t }}</p>
 
   <div class="rag-group">
-    <h4>Evidence sources</h4>
-    <div class="source-list" role="group" aria-label="Evidence sources">
+    <h4>{{ 'agents.evidenceSources' | t }}</h4>
+    <div class="source-list" role="group" [attr.aria-label]="'agents.evidenceSources' | t">
       @for (source of evidenceSources; track source.id) {
         <label class="check-option">
           <input type="checkbox" [checked]="config().retrieval.evidence_sources.includes(source.id)"
             (change)="toggleSource(source.id, $any($event.target).checked)" />
-          <span><strong>{{ source.label }}</strong><span class="field-hint">{{ source.hint }}</span></span>
+          <span><strong>{{ source.name ?? ('agents.documents' | t) }}</strong><span class="field-hint">{{ source.hint | t }}</span></span>
         </label>
       }
     </div>
@@ -65,53 +63,53 @@
       <label class="check-option strategy-head">
         <input type="checkbox" [checked]="config().retrieval.use_hybrid_search"
           (change)="setFlag('use_hybrid_search', $any($event.target).checked)" />
-        <span><strong>Hybrid search</strong><span class="field-hint">Blend vector and text matches.</span></span>
+        <span><strong>{{ 'agents.hybridSearch' | t }}</strong><span class="field-hint">{{ 'agents.blendVectorAndTextMatches' | t }}</span></span>
       </label>
       <div class="param-row">
-        <label class="field">Vector weight
+        <label class="field">{{ 'agents.vectorWeight' | t }}
           <input type="number" min="0" max="1" step="0.05" [disabled]="!config().retrieval.use_hybrid_search" [value]="config().retrieval.hybrid_vector_weight"
             (input)="setNumber('hybrid_vector_weight', $any($event.target).value)" />
         </label>
-        <label class="field">Text weight
+        <label class="field">{{ 'agents.textWeight' | t }}
           <input type="number" min="0" max="1" step="0.05" [disabled]="!config().retrieval.use_hybrid_search" [value]="config().retrieval.hybrid_text_weight"
             (input)="setNumber('hybrid_text_weight', $any($event.target).value)" />
         </label>
       </div>
-      <p class="field-hint card-foot">Combined weight {{ weightSum() }}. Each weight must be between 0 and 1.</p>
+      <p class="field-hint card-foot">{{ 'agents.combinedWeightEachWeightMustBe' | t: { weightSum: weightSum() } }}</p>
     </div>
 
     <div class="strategy" [class.is-off]="!config().retrieval.use_reranking">
       <label class="check-option strategy-head">
         <input type="checkbox" [checked]="config().retrieval.use_reranking"
           (change)="setFlag('use_reranking', $any($event.target).checked)" />
-        <span><strong>Reranking</strong><span class="field-hint">Reorder candidates with a reranker model.</span></span>
+        <span><strong>{{ 'agents.reranking' | t }}</strong><span class="field-hint">{{ 'agents.reorderCandidatesWithARerankerModel' | t }}</span></span>
       </label>
       <div class="param-row">
-        <label class="field wide">Reranker model
+        <label class="field wide">{{ 'agents.rerankerModel' | t }}
           <input type="text" [disabled]="!config().retrieval.use_reranking" [value]="config().retrieval.reranker_model"
             (input)="setReranker($any($event.target).value)" />
         </label>
       </div>
-      <p class="field-hint card-foot">Applied to the retrieved candidates before the final selection.</p>
+      <p class="field-hint card-foot">{{ 'agents.appliedToTheRetrievedCandidatesBefore' | t }}</p>
     </div>
 
     <div class="strategy">
       <div class="strategy-head">
-        <span><strong>Result size</strong><span class="field-hint">How many passages reach the report.</span></span>
+        <span><strong>{{ 'agents.resultSize' | t }}</strong><span class="field-hint">{{ 'agents.howManyPassagesReachTheReport' | t }}</span></span>
       </div>
       <div class="param-row">
-        <label class="field">Candidates retrieved
+        <label class="field">{{ 'agents.candidatesRetrieved' | t }}
           <input type="number" min="1" max="10000" step="1" [value]="config().retrieval.retrieval_candidate_count"
             (input)="setNumber('retrieval_candidate_count', $any($event.target).value)" />
         </label>
-        <label class="field">Passages kept
+        <label class="field">{{ 'agents.passagesKept' | t }}
           <input type="number" min="1" max="10000" step="1" [value]="config().retrieval.retrieval_selected_count"
             (input)="setNumber('retrieval_selected_count', $any($event.target).value)" />
         </label>
       </div>
-      <p class="field-hint card-foot">Passages kept must not exceed candidates retrieved.</p>
+      <p class="field-hint card-foot">{{ 'agents.passagesKeptMustNotExceedCandidates' | t }}</p>
     </div>
   </div>
-  <p class="field-hint">Index, chunking and embedding settings are shared; see Settings → Providers &amp; Models.</p>
+  <p class="field-hint">{{ 'agents.indexChunkingAndEmbeddingSettingsAre' | t }}</p>
 </section>
 </fieldset>

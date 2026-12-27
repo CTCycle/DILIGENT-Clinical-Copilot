@@ -13,11 +13,13 @@ import { AgentModelFieldComponent } from './agent-model-field.component';
 import { AgentModelsSectionComponent } from './agent-models-section.component';
 import { INSTRUCTION_MAX_LENGTH, ModelCatalog, ProviderOption } from './agent-form';
 import { ReportTemplateFieldComponent } from './report-template-field.component';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { MessageKey } from '../../core/i18n/i18n';
 
-const EVIDENCE_SOURCES: ReadonlyArray<{ id: EvidenceSourceId; label: string; hint: string }> = [
-  { id: 'livertox', label: 'LiverTox', hint: 'NIH drug-induced liver injury monographs.' },
-  { id: 'dilirank', label: 'DILIrank', hint: 'FDA DILI concern rankings.' },
-  { id: 'documents', label: 'Documents', hint: 'Your uploaded reference documents.' },
+const EVIDENCE_SOURCES: ReadonlyArray<{ id: EvidenceSourceId; name: string | null; hint: MessageKey }> = [
+  { id: 'livertox', name: 'LiverTox', hint: 'agents.nihDrugInducedLiverInjuryMonographs' },
+  { id: 'dilirank', name: 'DILIrank', hint: 'agents.fdaDiliConcernRankings' },
+  { id: 'documents', name: null, hint: 'agents.yourUploadedReferenceDocuments' },
 ];
 
 type NumericRetrievalKey =
@@ -30,7 +32,7 @@ type NumericRetrievalKey =
 @Component({
   selector: 'app-assessment-sections',
   standalone: true,
-  imports: [AgentModelFieldComponent, AgentModelsSectionComponent, ReportTemplateFieldComponent],
+  imports: [AgentModelFieldComponent, AgentModelsSectionComponent, ReportTemplateFieldComponent, TranslatePipe],
   styleUrl: './agent-sections.scss',
   templateUrl: './assessment-sections.component.html',
 })
