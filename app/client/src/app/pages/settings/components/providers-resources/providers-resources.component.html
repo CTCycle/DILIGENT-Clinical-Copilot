@@ -21,16 +21,16 @@
 
   <section class="seed-card" aria-labelledby="ollama-seed-heading">
     <div>
-      <h3 id="ollama-seed-heading">Ollama seed</h3>
-      <p>Fixed seed for local Ollama generations, shared by every agent. Leave blank for random.</p>
+      <h3 id="ollama-seed-heading">{{ 'settings.ollamaSeed' | t }}</h3>
+      <p>{{ 'settings.fixedSeedForLocalOllamaGenerations' | t }}</p>
     </div>
     <label class="seed-field">
-      <span class="visually-hidden">Ollama seed</span>
+      <span class="visually-hidden">{{ 'settings.ollamaSeed' | t }}</span>
       <input
         type="number"
         min="0"
         step="1"
-        placeholder="Random"
+        [placeholder]="'settings.random' | t"
         [value]="ollamaSeed() ?? ''"
         [disabled]="isLoading()"
         (change)="saveOllamaSeed($any($event.target).value)"
@@ -65,13 +65,13 @@
       <table class="model-config-table">
         <thead>
           <tr>
-            <th>Model</th>
-            <th>Size</th>
-            <th>Context</th>
-            <th>Quant</th>
-            <th>Status</th>
+            <th>{{ 'settings.model' | t }}</th>
+            <th>{{ 'settings.size' | t }}</th>
+            <th>{{ 'settings.context' | t }}</th>
+            <th>{{ 'settings.quant' | t }}</th>
+            <th>{{ 'common.status' | t }}</th>
             @if (!useCloud()) {
-              <th>Actions</th>
+              <th>{{ 'settings.actions' | t }}</th>
             }
           </tr>
         </thead>
@@ -105,8 +105,8 @@
                 <td>
                   <span
                     class="model-config-status-pill"
-                    [class.is-installed]="modelStatus(model) === 'Installed'"
-                    [class.is-missing]="modelStatus(model) === 'Not installed'"
+                    [class.is-installed]="model.available_in_ollama"
+                    [class.is-missing]="!model.available_in_ollama"
                   >
                     {{ modelStatus(model) }}
                   </span>
@@ -115,14 +115,14 @@
                   <div class="model-config-actions">
                     <button
                       class="model-config-action-btn"
-                      [class.is-disabled]="modelStatus(model) === 'Installed'"
+                      [class.is-disabled]="model.available_in_ollama"
                       type="button"
-                      [attr.aria-label]="'Install ' + model.name"
-                      [attr.title]="modelStatus(model) === 'Installed' ? 'Already installed' : 'Install model'"
+                      [attr.aria-label]="'settings.installNamedModel' | t: { model: model.name }"
+                      [attr.title]="model.available_in_ollama ? ('settings.alreadyInstalled' | t) : ('settings.installModel' | t)"
                       (click)="pullModelByName(model.name)"
-                      [disabled]="isLoading() || isPulling() || modelStatus(model) === 'Installed'"
+                      [disabled]="isLoading() || isPulling() || model.available_in_ollama"
                     >
-                      <span class="model-config-action-label">{{ progressForModel(model.name)?.progress != null ? 'Installing...' : 'Install' }}</span>
+                      <span class="model-config-action-label">{{ progressForModel(model.name)?.progress != null ? ('settings.installing' | t) : ('settings.install' | t) }}</span>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" /></svg>
                     </button>
                   </div>
@@ -154,10 +154,10 @@
                     <span><strong>{{ modelName }}</strong></span>
                   </div>
                 </td>
-                <td>Cloud</td>
+                <td>{{ 'settings.cloud' | t }}</td>
                 <td>{{ cloudModelContextLabel(modelName) }}</td>
                 <td>N/A</td>
-                <td><span class="model-config-status-pill is-installed">Available</span></td>
+                <td><span class="model-config-status-pill is-installed">{{ 'settings.available' | t }}</span></td>
               </tr>
             }
           }

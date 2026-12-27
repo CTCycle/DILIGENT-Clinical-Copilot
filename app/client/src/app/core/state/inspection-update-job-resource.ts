@@ -22,6 +22,7 @@ import {
   InspectionUpdateTargetState,
   InspectionUpdateTargetStateMap,
 } from './inspection-update-job-tracker.service';
+import { t } from '../i18n/i18n';
 
 export type InspectionUpdateConfigLoaders = Record<
   InspectionUpdateTarget,
@@ -162,7 +163,7 @@ export class InspectionUpdateJobResource {
     try {
       await this.tracker.cancel(target);
     } catch (error) {
-      this.cancelError.set(errorText(error, 'Failed to cancel update job.'));
+      this.cancelError.set(errorText(error, t('knowledge.failedToCancelUpdateJob')));
     }
   }
 
@@ -173,7 +174,7 @@ export class InspectionUpdateJobResource {
     try {
       await this.tracker.startAll(this.buildUpdateAllStartRequests(), this.includeTerminology());
     } catch (error) {
-      this.updateAllValidationError.set(errorText(error, 'Failed to start the source updates.'));
+      this.updateAllValidationError.set(errorText(error, t('knowledge.failedToStartTheSourceUpdates')));
     }
   }
 
@@ -182,7 +183,7 @@ export class InspectionUpdateJobResource {
     try {
       await this.tracker.cancelAll();
     } catch (error) {
-      this.updateAllValidationError.set(errorText(error, 'Failed to request source update cancellation.'));
+      this.updateAllValidationError.set(errorText(error, t('knowledge.failedToRequestSourceUpdateCancellation')));
     }
   }
 
@@ -194,16 +195,16 @@ export class InspectionUpdateJobResource {
   private validateUpdateAllConfiguration(): string | null {
     const selected = this.selectedUpdateAllTargets();
     if (selected.some((target) => this.configOf(target).loading)) {
-      return 'Wait for all source configurations to finish loading.';
+      return t('knowledge.waitForAllSourceConfigurationsTo');
     }
     if (selected.some((target) => this.configOf(target).configError)) {
-      return 'Resolve the source configuration errors before starting the combined update.';
+      return t('knowledge.resolveTheSourceConfigurationErrorsBefore');
     }
     if (selected.some((target) => this.configOf(target).config === null)) {
-      return 'Load configuration for all three sources before starting the combined update.';
+      return t('knowledge.loadConfigurationForAllThreeSources');
     }
     if (this.anyStructuredRunning()) {
-      return 'An update is already running for one of the selected sources.';
+      return t('knowledge.anUpdateIsAlreadyRunningFor');
     }
     return null;
   }
@@ -222,7 +223,7 @@ export class InspectionUpdateJobResource {
     } catch (error) {
       this.patchConfig(target, {
         config: options.emptyOnFailure ? {} : null,
-        configError: errorText(error, 'Failed to load update configuration.'),
+        configError: errorText(error, t('knowledge.failedToLoadUpdateConfiguration')),
         loading: false,
       });
     }

@@ -23,6 +23,8 @@ import {
 import { ModalShellComponent } from '../../../../../components/modal-shell/modal-shell.component';
 import { StatusMessageComponent } from '../../../../../components/status-message/status-message.component';
 import { formatAppDateTime } from '../../../../../core/utils/date-formatting';
+import { TranslatePipe } from '../../../../../core/i18n/translate.pipe';
+import { t } from '../../../../../core/i18n/i18n';
 
 const MASKED_KEY_LABEL = '********************';
 const MIN_ACCESS_KEY_LENGTH = 16;
@@ -30,19 +32,19 @@ const MIN_ACCESS_KEY_LENGTH = 16;
 function obfuscateFingerprint(value: string): string {
   const fingerprint = (value || '').trim();
   if (fingerprint.length <= 10) {
-    return `fp: ${fingerprint || 'unknown'}`;
+    return `fp: ${fingerprint || t('settings.unknownFingerprint')}`;
   }
   return `fp: ${fingerprint.slice(0, 6)}...${fingerprint.slice(-4)}`;
 }
 
 function formatTimestamp(value: string | null): string {
-  return formatAppDateTime(value, 'Not used');
+  return formatAppDateTime(value, t('settings.notUsed'));
 }
 
 @Component({
   selector: 'app-access-key-modal',
   standalone: true,
-  imports: [FormsModule, ModalShellComponent, StatusMessageComponent],
+  imports: [FormsModule, ModalShellComponent, StatusMessageComponent, TranslatePipe],
   templateUrl: './access-key-modal.component.html',
   styleUrl: './access-key-modal.component.scss',
 })
@@ -96,7 +98,7 @@ export class AccessKeyModalComponent implements OnChanges {
       }
     } catch (error) {
       if (loadId === this.loadSequence) {
-        this.errorMessage.set(error instanceof Error ? error.message : 'Unable to load access keys.');
+        this.errorMessage.set(error instanceof Error ? error.message : t('settings.unableToLoadAccessKeys'));
       }
     } finally {
       if (loadId === this.loadSequence) {
@@ -108,11 +110,11 @@ export class AccessKeyModalComponent implements OnChanges {
   async addKey(): Promise<void> {
     const candidate = this.newKeyValue().trim();
     if (!candidate) {
-      this.errorMessage.set('Please paste a key before adding.');
+      this.errorMessage.set(t('settings.pleasePasteAKeyBeforeAdding'));
       return;
     }
     if (candidate.length < MIN_ACCESS_KEY_LENGTH) {
-      this.errorMessage.set(`Access keys must be at least ${MIN_ACCESS_KEY_LENGTH} characters.`);
+      this.errorMessage.set(t('settings.accessKeysMustBeAtLeast', { count: MIN_ACCESS_KEY_LENGTH }));
       return;
     }
     const provider = this.provider;
@@ -127,7 +129,7 @@ export class AccessKeyModalComponent implements OnChanges {
       this.keysChanged.emit();
     } catch (error) {
       if (this.provider === provider) {
-        this.errorMessage.set(error instanceof Error ? error.message : 'Unable to add access key.');
+        this.errorMessage.set(error instanceof Error ? error.message : t('settings.unableToAddAccessKey'));
       }
     } finally {
       this.isSaving.set(false);
@@ -153,7 +155,7 @@ export class AccessKeyModalComponent implements OnChanges {
       this.keysChanged.emit();
     } catch (error) {
       if (this.provider === provider) {
-        this.errorMessage.set(error instanceof Error ? error.message : 'Unable to activate access key.');
+        this.errorMessage.set(error instanceof Error ? error.message : t('settings.unableToActivateAccessKey'));
       }
     } finally {
       this.isSaving.set(false);
@@ -179,7 +181,7 @@ export class AccessKeyModalComponent implements OnChanges {
       this.keysChanged.emit();
     } catch (error) {
       if (this.provider === provider) {
-        this.errorMessage.set(error instanceof Error ? error.message : 'Unable to delete access key.');
+        this.errorMessage.set(error instanceof Error ? error.message : t('settings.unableToDeleteAccessKey'));
       }
     } finally {
       this.isSaving.set(false);
@@ -199,11 +201,11 @@ export class AccessKeyModalComponent implements OnChanges {
   }
 
   activateActionLabel(item: AccessKeyRecord): string {
-    return item.is_active ? 'Key is active' : 'Activate key';
+    return item.is_active ? t('settings.keyIsActive') : t('settings.activateKey');
   }
 
   visibilityActionLabel(item: AccessKeyRecord): string {
-    return this.visibleRows()[item.id] ? 'Hide fingerprint' : 'Show fingerprint';
+    return this.visibleRows()[item.id] ? t('settings.hideFingerprint') : t('settings.showFingerprint');
   }
 }
 

@@ -3,17 +3,17 @@
 <section class="operational-settings-page">
   <header class="operational-settings-header">
     <div>
-      <h2>{{ definition().title }}</h2>
-      <p>{{ definition().description }}</p>
+      <h2>{{ definition().title | t }}</h2>
+      <p>{{ definition().description | t }}</p>
     </div>
   </header>
 
   @if (settingsState.isLoading() && !draft()) {
-    <div class="operational-settings-state" role="status">Loading settings...</div>
+    <div class="operational-settings-state" role="status">{{ 'settings.loadingSettings' | t }}</div>
   } @else if (settingsState.status() === 'error' && !draft()) {
     <div class="operational-settings-state operational-settings-error" role="alert">
-      <p>{{ settingsState.error() || 'Unable to load settings.' }}</p>
-      <button type="button" class="settings-secondary-button" (click)="retryLoad()">Retry</button>
+      <p>{{ settingsState.error() || ('settings.unableToLoadSettings' | t) }}</p>
+      <button type="button" class="settings-secondary-button" (click)="retryLoad()">{{ 'common.retry' | t }}</button>
     </div>
   } @else if (draft()) {
     <section class="operational-settings-form">
@@ -21,9 +21,9 @@
         @for (field of fields(); track field.key) {
           <label class="operational-setting-row">
             <span class="operational-setting-copy">
-              <strong>{{ field.label }}</strong>
-              <span>{{ field.help }}</span>
-              <small>{{ field.scope }}</small>
+              <strong>{{ field.label | t }}</strong>
+              <span>{{ field.help | t }}</span>
+              <small>{{ field.scope | t }}</small>
             </span>
             <span class="operational-setting-control">
               @if (field.kind === 'number') {
@@ -36,7 +36,7 @@
                   (ngModelChange)="updateField(field, $event)"
                   [attr.name]="field.key"
                   [disabled]="isSaving() || isResetting()"
-                  [attr.aria-label]="field.label"
+                  [attr.aria-label]="field.label | t"
                 />
               } @else if (field.kind === 'boolean') {
                 <input
@@ -45,7 +45,7 @@
                   (ngModelChange)="updateField(field, $event)"
                   [attr.name]="field.key"
                   [disabled]="isSaving() || isResetting()"
-                  [attr.aria-label]="field.label"
+                  [attr.aria-label]="field.label | t"
                 />
               } @else if (field.kind === 'email') {
                 <input
@@ -55,7 +55,7 @@
                   (ngModelChange)="updateField(field, $event)"
                   [attr.name]="field.key"
                   [disabled]="isSaving() || isResetting()"
-                  [attr.aria-label]="field.label"
+                  [attr.aria-label]="field.label | t"
                 />
               } @else {
                 <input
@@ -64,11 +64,11 @@
                   (ngModelChange)="updateField(field, $event)"
                   [attr.name]="field.key"
                   [disabled]="isSaving() || isResetting()"
-                  [attr.aria-label]="field.label"
+                  [attr.aria-label]="field.label | t"
                 />
               }
               @if (field.unit) {
-                <span>{{ field.unit }}</span>
+                <span>{{ field.unit | t }}</span>
               }
             </span>
           </label>
@@ -88,7 +88,7 @@
 
       <footer class="operational-settings-actions">
         <div class="operational-settings-meta">
-          <span>Last persisted: {{ updatedAtLabel() }}</span>
+          <span>{{ 'settings.lastPersisted' | t: { updatedAtLabel: updatedAtLabel() } }}</span>
           @if (isDirty()) {
             <strong>{{ autoSaveStatus() }}</strong>
           }
@@ -100,7 +100,7 @@
             (click)="resetToDefaults()"
             [disabled]="isSaving() || isResetting()"
           >
-            {{ isResetting() ? 'Resetting...' : 'Reset to defaults' }}
+            {{ isResetting() ? ('settings.resetting' | t) : ('settings.resetToDefaults' | t) }}
           </button>
         </div>
       </footer>

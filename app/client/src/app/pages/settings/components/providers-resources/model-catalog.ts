@@ -3,18 +3,19 @@
 
 import { LocalModelCard } from '../../../../core/models/types';
 import { ModelFilterKey } from './model-config.types';
+import { MessageKey } from '../../../../core/i18n/i18n';
 
 export type ModelFilterOption = {
   key: ModelFilterKey;
-  label: string;
+  label: MessageKey;
 };
 
 export const MODEL_FILTERS: readonly ModelFilterOption[] = [
-  { key: 'installed', label: 'Installed in Ollama' },
-  { key: 'missing', label: 'Not installed' },
-  { key: 'small', label: 'Up to 8B' },
-  { key: 'large', label: 'Above 8B' },
-  { key: 'quantized', label: 'Quantized (Q*)' },
+  { key: 'installed', label: 'settings.installedInOllama' },
+  { key: 'missing', label: 'settings.notInstalledFilter' },
+  { key: 'small', label: 'settings.upTo8b' },
+  { key: 'large', label: 'settings.above8b' },
+  { key: 'quantized', label: 'settings.quantizedQ' },
 ];
 
 export function parseModelSizeInBillions(name: string): number | null {

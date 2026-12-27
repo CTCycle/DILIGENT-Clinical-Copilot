@@ -33,18 +33,20 @@ import {
   RagSettingsSectionKey,
   RagTextKey,
 } from './model-config.types';
+import { TranslatePipe } from '../../../../core/i18n/translate.pipe';
+import { t } from '../../../../core/i18n/i18n';
 
 const MODEL_BATCH_SIZE = 12;
 const RAG_AUTOSAVE_DELAY_MS = 400;
 const DEFAULT_RAG_SECTION: RagSettingsSectionKey = 'chunking';
 const LOCAL_SOURCE: CatalogProvider = 'ollama';
 
-const PROVIDER_LOGOS: Partial<Record<AccessKeyProvider, { src: string; alt: string }>> = {
-  openai: { src: '/logos/openai-blossom-light.svg', alt: 'OpenAI logo' },
-  gemini: { src: '/logos/google-g.svg', alt: 'Google logo' },
-  deepseek: { src: '/logos/deepseek.svg', alt: 'DeepSeek logo' },
-  anthropic: { src: '/logos/anthropic.svg', alt: 'Anthropic logo' },
-  opencode: { src: '/logos/opencode.svg', alt: 'OpenCode logo' },
+const PROVIDER_LOGOS: Partial<Record<AccessKeyProvider, { src: string; name: string }>> = {
+  openai: { src: '/logos/openai-blossom-light.svg', name: 'OpenAI' },
+  gemini: { src: '/logos/google-g.svg', name: 'Google' },
+  deepseek: { src: '/logos/deepseek.svg', name: 'DeepSeek' },
+  anthropic: { src: '/logos/anthropic.svg', name: 'Anthropic' },
+  opencode: { src: '/logos/opencode.svg', name: 'OpenCode' },
 };
 
 const DEFAULT_RAG_SETTINGS: RagSettings = {
@@ -95,9 +97,9 @@ function normalizeRagSettings(settings: Partial<RagSettings> | null | undefined)
 }
 
 function formatTokenCount(tokens: number): string {
-  if (tokens >= 1_000_000) return `${tokens / 1_000_000}M tokens`;
-  if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}K tokens`;
-  return `${tokens} tokens`;
+  if (tokens >= 1_000_000) return t('settings.mTokens', { count: tokens / 1_000_000 });
+  if (tokens >= 1_000) return t('settings.kTokens', { count: Math.round(tokens / 1_000) });
+  return t('settings.tokens', { count: tokens });
 }
 
 /**
@@ -112,6 +114,7 @@ function formatTokenCount(tokens: number): string {
     ProviderCatalogPanelComponent,
     ProviderCredentialsPanelComponent,
     RagResourcesPanelComponent,
+    TranslatePipe,
   ],
   templateUrl: './providers-resources.component.html',
   styleUrl: './providers-resources.component.scss',
@@ -146,7 +149,7 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
     this.cloudProviders().find((provider) => provider.id === this.source()) ?? null,
   );
   readonly sourceOptions = computed<{ value: CatalogProvider; label: string }[]>(() => [
-    { value: LOCAL_SOURCE, label: 'Local (Ollama)' },
+    { value: LOCAL_SOURCE, label: t('settings.localOllama') },
     ...this.cloudProviders().map((provider) => ({
       value: provider.id,
       label: provider.display_name?.trim() || provider.id,
@@ -175,22 +178,22 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
     const provider = this.selectedCloudProvider();
     if (!provider) return '';
     if (provider.catalog_message) return provider.catalog_message;
-    if (provider.catalog_status === 'available') return 'Live provider catalog loaded.';
+    if (provider.catalog_status === 'available') return t('settings.liveProviderCatalogLoaded');
     if (provider.catalog_status === 'unavailable') {
-      return 'Provider catalog is temporarily unavailable; configured agent models remain available.';
+      return t('settings.providerCatalogIsTemporarilyUnavailableConfigured');
     }
-    return 'No provider models were reported.';
+    return t('settings.noProviderModelsWereReported');
   });
   readonly catalogEmptyMessage = computed(() => {
     const query = this.modelSearchQuery().trim();
-    if (this.isLoading()) return 'Loading model catalog...';
+    if (this.isLoading()) return t('settings.loadingModelCatalog');
     if (this.useCloud()) {
       if (this.filteredCloudModels().length) return '';
-      return query ? `No cloud models match "${query}".` : 'No cloud models are available for this provider.';
+      return query ? t('settings.noCloudModelsMatch', { query }) : t('settings.noCloudModelsAreAvailableFor');
     }
-    if (!this.localModels().length) return 'No local model catalog entries available.';
+    if (!this.localModels().length) return t('settings.noLocalModelCatalogEntriesAvailable');
     if (this.filteredLocalModels().length) return '';
-    return query ? `No models match "${query}".` : 'No models match the active filters.';
+    return query ? t('settings.noModelsMatch', { query }) : t('settings.noModelsMatchTheActiveFilters');
   });
 
   // Credentials
@@ -203,9 +206,15 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
       const labels = descriptors.map((descriptor) => descriptor.display_name.trim()).filter((label) => !!label);
       const label = labels.length > 1 ? labels.join(' / ') : labels[0] || provider;
       const description = labels.length > 1
-        ? `This credential is used by ${labels.join(' and ')} cloud models.`
-        : `Manage the API keys used to access ${label} cloud models.`;
-      return { provider, label, description, logo: PROVIDER_LOGOS[provider] ?? null };
+        ? t('settings.thisCredentialIsUsedByCloud', { providers: labels.join(` ${t('settings.and')} `) })
+        : t('settings.manageTheApiKeysUsedTo', { provider: label });
+      const logo = PROVIDER_LOGOS[provider];
+      return {
+        provider,
+        label,
+        description,
+        logo: logo ? { src: logo.src, alt: t('settings.providerLogo', { provider: logo.name }) } : null,
+      };
     });
   });
   readonly credentialProviderLabels = computed(() =>
@@ -224,7 +233,7 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
     const text = raw.trim();
     const value = text === '' ? null : Number(text);
     if (value !== null && (!Number.isInteger(value) || value < 0)) {
-      this.seedError.set('Seed must be a non-negative whole number.');
+      this.seedError.set(t('settings.seedMustBeANonNegative'));
       return;
     }
     if (value === this.ollamaSeed()) {
@@ -235,9 +244,9 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
       const payload = await updateModelConfigState({ ollama_seed: value });
       this.modelConfigState.applyPersistedResponse(payload);
       this.seedError.set('');
-      this.statusMessage.set('Ollama seed saved.');
+      this.statusMessage.set(t('settings.ollamaSeedSaved'));
     } catch (error) {
-      this.seedError.set(formatUnknownError(error, 'Unable to save the Ollama seed.'));
+      this.seedError.set(formatUnknownError(error, t('settings.unableToSaveTheOllamaSeed')));
     }
   }
 
@@ -259,13 +268,13 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
   );
   readonly ragSettingsValidationMessage = computed(() => {
     const draft = this.draftRagSettings();
-    return draft.chunk_overlap >= draft.chunk_size ? 'Chunk overlap must be smaller than chunk size.' : '';
+    return draft.chunk_overlap >= draft.chunk_size ? t('settings.chunkOverlapMustBeSmallerThan') : '';
   });
   readonly ragSettingsStatus = computed(() => {
     if (this.ragSettingsValidationMessage()) return this.ragSettingsValidationMessage();
     if (this.ragSettingsSaveError()) return this.ragSettingsSaveError();
-    if (this.isRagSaving()) return 'Saving changes...';
-    return this.isRagDirty() ? 'Changes save automatically.' : 'All changes saved.';
+    if (this.isRagSaving()) return t('settings.savingChanges');
+    return this.isRagDirty() ? t('settings.changesSaveAutomatically') : t('settings.allChangesSaved');
   });
 
   private ragSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -293,7 +302,7 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
       this.applyState(await this.modelConfigState.load(true));
       this.statusMessage.set('');
     } catch (error) {
-      this.statusMessage.set(formatUnknownError(error, 'Unable to load model settings.'));
+      this.statusMessage.set(formatUnknownError(error, t('settings.unableToLoadModelSettings')));
     } finally {
       this.isLoading.set(false);
     }
@@ -320,7 +329,7 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
     try {
       if (forceRefresh) {
         const failure = (await this.modelConfigState.refreshCatalogs([provider]))[provider];
-        this.statusMessage.set(failure ? formatErrorMessage(failure) : 'Model catalog refreshed.');
+        this.statusMessage.set(failure ? formatErrorMessage(failure) : t('settings.modelCatalogRefreshed'));
       } else {
         await this.modelConfigState.ensureCatalogs([provider]);
       }
@@ -371,11 +380,11 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
     if (!candidate || this.isPulling()) return;
 
     this.startingPull.set(candidate);
-    this.statusMessage.set(`[INFO] Pulling '${candidate}' from Ollama...`);
+    this.statusMessage.set(t('settings.infoPullingFromOllama', { model: candidate }));
     try {
       this.jobs.track(await startModelPullJob(candidate), { resourceKey: `ollama_pull:${candidate}` });
     } catch (error) {
-      const message = formatUnknownError(error, `Failed to pull '${candidate}'.`);
+      const message = formatUnknownError(error, t('settings.failedToPull', { model: candidate }));
       this.statusMessage.set(`[ERROR] ${message}`);
       this.notifications.notify(message, 'error');
       // A refusal means another pull is running: show it.
@@ -389,11 +398,11 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
   progressForModel(name: string): { progress: number | null; message: string } | null {
     const job = this.jobs.find('ollama_pull', { resourceKey: `ollama_pull:${name}` });
     if (job && isActiveJob(job)) {
-      return { progress: job.progress ?? 0, message: job.message || `Pulling '${name}' from Ollama...` };
+      return { progress: job.progress ?? 0, message: job.message || t('settings.pullingFromOllama', { model: name }) };
     }
-    if (this.startingPull() === name) return { progress: 1, message: `Starting pull for '${name}'...` };
+    if (this.startingPull() === name) return { progress: 1, message: t('settings.startingPullFor', { model: name }) };
     if (job?.status === 'failed' || job?.status === 'interrupted') {
-      return { progress: null, message: job.error || `Pull failed for '${name}'.` };
+      return { progress: null, message: job.error || t('settings.pullFailedFor', { model: name }) };
     }
     return null;
   }
@@ -405,31 +414,31 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
       (model) => model.id === modelName,
     );
     const tokens = descriptor?.model_capabilities?.context_window_tokens;
-    return tokens ? formatTokenCount(tokens) : 'Provider default';
+    return tokens ? formatTokenCount(tokens) : t('settings.providerDefault');
   }
 
   modelSizeLabel(modelName: string): string {
     const match = modelName.match(/:(\d+(?:\.\d+)?)([mb])(?:$|[-_])/i);
-    return match ? `${match[1]}${match[2].toUpperCase()}` : 'Unknown';
+    return match ? `${match[1]}${match[2].toUpperCase()}` : t('settings.unknown');
   }
 
   modelContextLabel(modelName: string): string {
     const match = modelName.match(/(\d+)k/i);
-    return match ? `${match[1]}K` : 'Default';
+    return match ? `${match[1]}K` : t('settings.default');
   }
 
   modelQuantLabel(modelName: string): string {
     const match = modelName.match(/q\d(?:_[a-z0-9]+)*/i);
-    return match ? match[0].toUpperCase() : 'Default';
+    return match ? match[0].toUpperCase() : t('settings.default');
   }
 
   modelStatus(model: ModelConfigStateResponse['local_models'][number]): string {
-    return model.available_in_ollama ? 'Installed' : 'Not installed';
+    return model.available_in_ollama ? t('settings.installed') : t('settings.notInstalled');
   }
 
   localRecommendationLabel(model: ModelConfigStateResponse['local_models'][number]): string | null {
     if (!model.recommended_for_local_extraction) return null;
-    return model.recommended_rank === 0 ? 'Recommended fast extractor' : 'Recommended backup extractor';
+    return model.recommended_rank === 0 ? t('settings.recommendedFastExtractor') : t('settings.recommendedBackupExtractor');
   }
 
   // Shared RAG settings
@@ -481,10 +490,10 @@ export class ProvidersResourcesComponent implements OnInit, OnDestroy {
       if (!this.ragSettingsModalOpen() && !this.isRagDirty()) {
         this.draftRagSettings.set({ ...this.ragSettings() });
       }
-      this.statusMessage.set('RAG settings saved.');
+      this.statusMessage.set(t('settings.ragSettingsSaved'));
       this.ragSettingsSaveError.set('');
     } catch (error) {
-      const message = formatUnknownError(error, 'Unable to save RAG settings.');
+      const message = formatUnknownError(error, t('settings.unableToSaveRagSettings'));
       this.statusMessage.set(message);
       this.ragSettingsSaveError.set(message);
     } finally {

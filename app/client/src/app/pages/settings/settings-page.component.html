@@ -1,9 +1,9 @@
 <!-- Copyright © 2023–2025 Thomas Virdis -->
 <!-- Licensed under the GNU General Public License, version 3 or later. -->
 <main class="page-container settings-page">
-  <aside class="settings-navigation" aria-label="Settings sections">
+  <aside class="settings-navigation" [attr.aria-label]="'settings.settingsSections' | t">
     <div class="settings-navigation-heading">
-      <h1>Settings</h1>
+      <h1>{{ 'settings.settings' | t }}</h1>
     </div>
 
     <nav class="settings-navigation-list">
@@ -15,17 +15,17 @@
           [routerLinkActiveOptions]="{ exact: true }"
           [ariaCurrentWhenActive]="'page'"
         >
-          {{ item.label }}
+          {{ item.label | t }}
         </a>
       }
     </nav>
 
     <p class="settings-environment-note">
-      Process and deployment settings are managed at launch; database connections can be changed here.
+      {{ 'settings.processAndDeploymentSettingsAreManaged' | t }}
     </p>
   </aside>
 
-  <section class="settings-content" aria-label="Selected settings section">
+  <section class="settings-content" [attr.aria-label]="'settings.selectedSettingsSection' | t">
     <router-outlet></router-outlet>
   </section>
 </main>

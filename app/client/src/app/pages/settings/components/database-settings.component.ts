@@ -18,11 +18,13 @@ import {
 } from '../../../core/services/database-settings-api';
 import { JobMonitorService } from '../../../core/services/job-monitor.service';
 import { UnsavedChangesService } from '../../../core/services/unsaved-changes.service';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { t } from '../../../core/i18n/i18n';
 
 @Component({
   selector: 'app-database-settings',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, TranslatePipe],
   templateUrl: './database-settings.component.html',
   styleUrl: './database-settings.component.scss',
 })
@@ -124,12 +126,12 @@ export class DatabaseSettingsComponent implements OnInit {
     const current = this.configuration();
     if (!current) return null;
     if (current.backend === 'sqlite' && !current.sqlite_path?.trim()) {
-      this.error.set('Choose a SQLite database file path.');
+      this.error.set(t('settings.chooseASqliteDatabaseFilePath'));
       return null;
     }
     if (current.backend === 'postgresql') {
       if (!current.host?.trim() || !current.database_name?.trim() || !current.username?.trim()) {
-        this.error.set('Enter the PostgreSQL host, database name, and username.');
+        this.error.set(t('settings.enterThePostgresqlHostDatabaseName'));
         return null;
       }
     }
@@ -157,6 +159,6 @@ export class DatabaseSettingsComponent implements OnInit {
   }
 
   private errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : 'Database configuration could not be loaded.';
+    return error instanceof Error ? error.message : t('settings.databaseConfigurationCouldNotBeLoaded');
   }
 }

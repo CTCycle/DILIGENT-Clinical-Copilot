@@ -1,13 +1,13 @@
 <!-- Copyright © 2023–2025 Thomas Virdis -->
 <!-- Licensed under the GNU General Public License, version 3 or later. -->
-<section class="model-config-rag-settings-card" aria-label="RAG settings">
+<section class="model-config-rag-settings-card" [attr.aria-label]="'settings.ragSettings' | t">
   <span class="model-config-rag-settings-card-top">
     <span class="model-config-section-kicker">
-      <strong>RAG settings</strong>
+      <strong>{{ 'settings.ragSettings' | t }}</strong>
       <app-help-popover
-        ariaLabel="Explain RAG settings"
-        title="What RAG settings control"
-        body="These settings shape the shared document index used by every agent. Retrieval and reranking are configured per agent in the Agent Editor."
+        [ariaLabel]="'settings.explainRagSettings' | t"
+        [title]="'settings.whatRagSettingsControl' | t"
+        [body]="'settings.theseSettingsShapeTheSharedDocument' | t"
       ></app-help-popover>
     </span>
   </span>
@@ -17,24 +17,24 @@
       <path d="M5.5 6v5c0 1.52 2.9 2.75 6.5 2.75s6.5-1.23 6.5-2.75V6" />
       <path d="M5.5 11v5c0 1.52 2.9 2.75 6.5 2.75s6.5-1.23 6.5-2.75v-5" />
     </svg>
-    <span>Configure chunking, embeddings, and vector index parameters.</span>
+    <span>{{ 'settings.configureChunkingEmbeddingsAndVectorIndex' | t }}</span>
   </span>
   <button
     class="model-config-rag-settings-btn"
     type="button"
-    aria-label="Configure RAG settings"
-    title="Configure RAG settings"
+    [attr.aria-label]="'settings.configureRagSettings' | t"
+    [title]="'settings.configureRagSettings' | t"
     (click)="openRequested.emit()"
     [disabled]="disabled()"
   >
-    Configure
+    {{ 'settings.configure' | t }}
   </button>
 </section>
 
 <app-modal-shell
   [isOpen]="modalOpen()"
-  title="RAG settings"
-  subtitle="Configure chunking, embeddings, and vector indexing behavior."
+  [title]="'settings.ragSettings' | t"
+  [subtitle]="'settings.configureChunkingEmbeddingsAndVectorIndexing' | t"
   titleId="rag-settings-title"
   ariaLabelledBy="rag-settings-title"
   dialogClassName="modal-container model-config-rag-modal"
@@ -42,37 +42,37 @@
   (close)="closeRequested.emit()"
 >
   <div class="model-config-rag-modal-body">
-    <nav class="model-config-rag-modal-tabs" aria-label="RAG settings sections">
+    <nav class="model-config-rag-modal-tabs" [attr.aria-label]="'settings.ragSettingsSections' | t">
       <button type="button" [class.is-active]="activeSection() === 'chunking'" (click)="sectionChange.emit('chunking')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h8l6 6v8H5V5Z" /><path d="M13 5v6h6" /></svg>
-        Chunking
+        {{ 'settings.chunking' | t }}
       </button>
       <button type="button" [class.is-active]="activeSection() === 'embeddings'" (click)="sectionChange.emit('embeddings')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14" /><path d="M8 4v4M16 10v4M11 16v4" /></svg>
-        Embeddings
+        {{ 'settings.embeddings' | t }}
       </button>
       <button type="button" [class.is-active]="activeSection() === 'storage'" (click)="sectionChange.emit('storage')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z" /><path d="M8 9h8M8 13h5" /></svg>
-        Index
+        {{ 'settings.index' | t }}
       </button>
     </nav>
 
     <div class="model-config-rag-modal-scroll">
       @if (activeSection() === 'chunking') {
       <section class="model-config-rag-settings-section">
-        <h3>Chunking Settings</h3>
-        <p class="model-config-rag-settings-intro">How source text is split into chunks for indexing.</p>
+        <h3>{{ 'settings.chunkingSettings' | t }}</h3>
+        <p class="model-config-rag-settings-intro">{{ 'settings.howSourceTextIsSplitInto' | t }}</p>
         <div class="model-config-rag-setting-row">
           <label for="rag-chunk-size">
-            Chunk size
-            <small>Target tokens per clinical text chunk</small>
+            {{ 'settings.chunkSize' | t }}
+            <small>{{ 'settings.targetTokensPerClinicalTextChunk' | t }}</small>
           </label>
           <input id="rag-chunk-size" type="number" min="1" step="1" [ngModel]="draft().chunk_size" (ngModelChange)="numberChange.emit({ key: 'chunk_size', value: $event })" />
         </div>
         <div class="model-config-rag-setting-row" [class.is-invalid]="draft().chunk_overlap >= draft().chunk_size">
           <label for="rag-chunk-overlap">
-            Chunk overlap
-            <small>Token overlap between adjacent chunks</small>
+            {{ 'settings.chunkOverlap' | t }}
+            <small>{{ 'settings.tokenOverlapBetweenAdjacentChunks' | t }}</small>
           </label>
           <input id="rag-chunk-overlap" type="number" min="0" step="1" [ngModel]="draft().chunk_overlap" (ngModelChange)="numberChange.emit({ key: 'chunk_overlap', value: $event })" />
         </div>
@@ -81,30 +81,30 @@
 
       @if (activeSection() === 'embeddings') {
       <section class="model-config-rag-settings-section">
-        <h3>Embedding Settings</h3>
-        <p class="model-config-rag-settings-intro">Embedding model runtime and batching behavior.</p>
+        <h3>{{ 'settings.embeddingSettings' | t }}</h3>
+        <p class="model-config-rag-settings-intro">{{ 'settings.embeddingModelRuntimeAndBatchingBehavior' | t }}</p>
         <div class="model-config-rag-setting-row">
-          <label>Canonical embedding model</label>
+          <label>{{ 'settings.canonicalEmbeddingModel' | t }}</label>
           <span>{{ modelLabel() }}</span>
         </div>
         <div class="model-config-rag-setting-row">
           <label>
-            Runtime device
-            <small>Resolved by the embedding runtime and shown for diagnostics</small>
+            {{ 'settings.runtimeDevice' | t }}
+            <small>{{ 'settings.resolvedByTheEmbeddingRuntimeAnd' | t }}</small>
           </label>
-          <span>{{ embeddingRuntime()?.device || 'Not loaded' }}</span>
+          <span>{{ embeddingRuntime()?.device || ('settings.notLoaded' | t) }}</span>
         </div>
         <div class="model-config-rag-setting-row">
           <label for="rag-batch-size">
-            Embedding batch size
-            <small>Number of chunks embedded per batch</small>
+            {{ 'settings.embeddingBatchSize' | t }}
+            <small>{{ 'settings.numberOfChunksEmbeddedPerBatch' | t }}</small>
           </label>
           <input id="rag-batch-size" type="number" min="1" step="1" [ngModel]="draft().embedding_batch_size" (ngModelChange)="numberChange.emit({ key: 'embedding_batch_size', value: $event })" />
         </div>
         <div class="model-config-rag-setting-row">
           <label for="rag-embedding-offline">
-            Offline model loading
-            <small>Require the embedding model to be available from the local cache</small>
+            {{ 'settings.offlineModelLoading' | t }}
+            <small>{{ 'settings.requireTheEmbeddingModelToBe' | t }}</small>
           </label>
           <input id="rag-embedding-offline" type="checkbox" [ngModel]="draft().embedding_offline_mode" (ngModelChange)="booleanChange.emit({ key: 'embedding_offline_mode', value: $event })" />
         </div>
@@ -113,62 +113,62 @@
 
       @if (activeSection() === 'storage') {
       <section class="model-config-rag-settings-section">
-        <h3>Index & Storage</h3>
-        <p class="model-config-rag-settings-intro">Vector index configuration and current index state.</p>
+        <h3>{{ 'settings.indexStorage' | t }}</h3>
+        <p class="model-config-rag-settings-intro">{{ 'settings.vectorIndexConfigurationAndCurrentIndex' | t }}</p>
         <div class="model-config-rag-setting-row">
           <label for="rag-collection-name">
-            Vector collection name
-            <small>Database collection used for the canonical document index</small>
+            {{ 'settings.vectorCollectionName' | t }}
+            <small>{{ 'settings.databaseCollectionUsedForTheCanonical' | t }}</small>
           </label>
           <input id="rag-collection-name" type="text" [ngModel]="draft().vector_collection_name" (ngModelChange)="textChange.emit({ key: 'vector_collection_name', value: $event })" />
         </div>
         <div class="model-config-rag-setting-row">
           <label for="rag-index-metric">
-            Index metric
-            <small>Similarity metric used by the vector index</small>
+            {{ 'settings.indexMetric' | t }}
+            <small>{{ 'settings.similarityMetricUsedByTheVector' | t }}</small>
           </label>
           <select id="rag-index-metric" [ngModel]="draft().vector_index_metric" (ngModelChange)="textChange.emit({ key: 'vector_index_metric', value: $event })">
             @for (option of ragIndexMetricOptions; track option.value) {
-            <option [value]="option.value">{{ option.label }}</option>
+            <option [value]="option.value">{{ option.label | t }}</option>
             }
           </select>
         </div>
         <div class="model-config-rag-setting-row">
           <label for="rag-index-type">
-            Index type
-            <small>Vector index structure used for retrieval</small>
+            {{ 'settings.indexType' | t }}
+            <small>{{ 'settings.vectorIndexStructureUsedForRetrieval' | t }}</small>
           </label>
           <select id="rag-index-type" [ngModel]="draft().vector_index_type" (ngModelChange)="textChange.emit({ key: 'vector_index_type', value: $event })">
             @for (option of ragIndexTypeOptions; track option.value) {
-            <option [value]="option.value">{{ option.label }}</option>
+            <option [value]="option.value">{{ option.label | t }}</option>
             }
           </select>
         </div>
         <div class="model-config-rag-setting-row">
           <label for="rag-local-filesystem">
-            Allow local filesystem access
-            <small>Permit retrieval workflows to read approved local source files</small>
+            {{ 'settings.allowLocalFilesystemAccess' | t }}
+            <small>{{ 'settings.permitRetrievalWorkflowsToReadApproved' | t }}</small>
           </label>
           <input id="rag-local-filesystem" type="checkbox" class="model-config-rag-checkbox" [ngModel]="draft().allow_local_filesystem_access" (ngModelChange)="booleanChange.emit({ key: 'allow_local_filesystem_access', value: $event })" />
         </div>
         <div class="model-config-rag-setting-row">
           <label for="rag-stream-batch">
-            Vector stream batch
-            <small>Records streamed per vector write batch</small>
+            {{ 'settings.vectorStreamBatch' | t }}
+            <small>{{ 'settings.recordsStreamedPerVectorWriteBatch' | t }}</small>
           </label>
           <input id="rag-stream-batch" type="number" min="1" step="1" [ngModel]="draft().vector_stream_batch_size" (ngModelChange)="numberChange.emit({ key: 'vector_stream_batch_size', value: $event })" />
         </div>
-        <h4>Index status</h4>
+        <h4>{{ 'settings.indexStatus' | t }}</h4>
         <div class="model-config-rag-setting-row">
-          <label>Index status</label>
+          <label>{{ 'settings.indexStatus' | t }}</label>
           <span>{{ embeddingIndex()?.status || 'reindex_required' }}</span>
         </div>
         <div class="model-config-rag-setting-row">
-          <label>Indexed documents</label>
+          <label>{{ 'settings.indexedDocuments' | t }}</label>
           <span>{{ embeddingIndex()?.document_count || 0 }}</span>
         </div>
         <div class="model-config-rag-setting-row">
-          <label>Indexed chunks</label>
+          <label>{{ 'settings.indexedChunks' | t }}</label>
           <span>{{ embeddingIndex()?.chunk_count || 0 }}</span>
         </div>
       </section>
@@ -185,7 +185,7 @@
       {{ status() }}
     </span>
     <div>
-      <button type="button" class="model-config-rag-modal-secondary" (click)="closeRequested.emit()">Done</button>
+      <button type="button" class="model-config-rag-modal-secondary" (click)="closeRequested.emit()">{{ 'settings.done' | t }}</button>
     </div>
   </div>
 </app-modal-shell>

@@ -13,23 +13,24 @@ import {
   RagSettingsSectionKey,
   RagTextKey,
 } from '../model-config.types';
+import { TranslatePipe } from '../../../../../core/i18n/translate.pipe';
 
 const RAG_INDEX_METRIC_OPTIONS = [
-  { value: 'cosine', label: 'Cosine' },
-  { value: 'euclidean', label: 'Euclidean' },
-  { value: 'dot', label: 'Dot product' },
+  { value: 'cosine', label: 'settings.cosine' },
+  { value: 'euclidean', label: 'settings.euclidean' },
+  { value: 'dot', label: 'settings.dotProduct' },
 ] as const;
 
 const RAG_INDEX_TYPE_OPTIONS = [
-  { value: 'IVF_FLAT', label: 'IVF flat' },
-  { value: 'HNSW', label: 'HNSW' },
-  { value: 'FLAT', label: 'Flat' },
+  { value: 'IVF_FLAT', label: 'settings.ivfFlat' },
+  { value: 'HNSW', label: 'settings.hnsw' },
+  { value: 'FLAT', label: 'settings.flat' },
 ] as const;
 
 @Component({
   selector: 'app-rag-resources-panel',
   standalone: true,
-  imports: [FormsModule, ModalShellComponent, HelpPopoverComponent],
+  imports: [FormsModule, ModalShellComponent, HelpPopoverComponent, TranslatePipe],
   templateUrl: './rag-resources-panel.component.html',
   styleUrl: './rag-resources-panel.component.scss',
 })

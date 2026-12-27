@@ -2,37 +2,37 @@
 <!-- Licensed under the GNU General Public License, version 3 or later. -->
 <app-modal-shell (close)="closed.emit()"
   [isOpen]="isOpen"
-  [title]="providerLabel + ' Access Keys'"
-  subtitle="Stored encrypted at rest. New keys remain inactive until you explicitly activate one."
+  [title]="'settings.providerAccessKeys' | t: { provider: providerLabel }"
+  [subtitle]="'settings.storedEncryptedAtRestNewKeys' | t"
   dialogClassName="modal-container access-key-modal"
-  closeLabel="Close access key modal"
+  [closeLabel]="'settings.closeAccessKeyModal' | t"
 >
   <section class="modal-section">
-    <h3 class="modal-section-title">Add New Key</h3>
+    <h3 class="modal-section-title">{{ 'settings.addNewKey' | t }}</h3>
     <div class="access-key-input-row">
-      <label class="visually-hidden" for="new-access-key-input">Access key</label>
+      <label class="visually-hidden" for="new-access-key-input">{{ 'settings.accessKey' | t }}</label>
       <input
         id="new-access-key-input"
         class="access-key-input"
         type="password"
-        placeholder="Paste access key"
+        [placeholder]="'settings.pasteAccessKey' | t"
         [ngModel]="newKeyValue()"
         (ngModelChange)="newKeyValue.set($event)"
         [disabled]="isSaving()"
       />
       <button class="btn btn-primary access-key-add-btn" type="button" (click)="addKey()" [disabled]="isSaving()">
-        Add
+        {{ 'settings.add' | t }}
       </button>
     </div>
   </section>
 
   <section class="modal-section">
-    <h3 class="modal-section-title">Stored Keys</h3>
+    <h3 class="modal-section-title">{{ 'settings.storedKeys' | t }}</h3>
     @if (isLoading()) {
-      <p class="access-key-empty">Loading keys...</p>
+      <p class="access-key-empty">{{ 'settings.loadingKeys' | t }}</p>
     }
     @if (!isLoading() && !hasKeys()) {
-      <p class="access-key-empty">No keys stored for this provider.</p>
+      <p class="access-key-empty">{{ 'settings.noKeysStoredForThisProvider' | t }}</p>
     }
     @if (!isLoading() && hasKeys()) {
       <ul class="access-key-list">
@@ -42,10 +42,10 @@
               <div class="access-key-meta-top">
                 <p class="access-key-fingerprint">{{ fingerprintLabel(item) }}</p>
                 @if (item.is_active) {
-                  <span class="access-key-state">Active</span>
+                  <span class="access-key-state">{{ 'settings.active2' | t }}</span>
                 }
               </div>
-              <p class="access-key-timestamp">Last used: {{ lastUsedLabel(item) }}</p>
+              <p class="access-key-timestamp">{{ 'settings.lastUsed' | t: { date: lastUsedLabel(item) } }}</p>
             </div>
             <div class="access-key-actions">
               <button
@@ -88,8 +88,8 @@
                 type="button"
                 (click)="deleteKey(item.id)"
                 [disabled]="isSaving()"
-                aria-label="Delete key"
-                title="Delete key"
+                [attr.aria-label]="'settings.deleteKey' | t"
+                [title]="'settings.deleteKey' | t"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M4 7h16" />

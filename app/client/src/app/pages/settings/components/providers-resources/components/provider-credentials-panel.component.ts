@@ -5,6 +5,7 @@ import { Component, computed, input, output, signal } from '@angular/core';
 
 import { AccessKeyProvider } from '../../../../../core/models/types';
 import { AccessKeyModalComponent } from './access-key-modal.component';
+import { TranslatePipe } from '../../../../../core/i18n/translate.pipe';
 
 export type CredentialProviderOption = {
   provider: AccessKeyProvider;
@@ -17,7 +18,7 @@ export type CredentialProviderOption = {
 @Component({
   selector: 'app-provider-credentials-panel',
   standalone: true,
-  imports: [AccessKeyModalComponent],
+  imports: [AccessKeyModalComponent, TranslatePipe],
   templateUrl: './provider-credentials-panel.component.html',
   styleUrl: './provider-credentials-panel.component.scss',
 })

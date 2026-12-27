@@ -3,8 +3,8 @@
 <section class="model-config-catalog-panel" [class.is-disabled]="disabled()" [attr.aria-disabled]="disabled()">
   <div class="model-config-panel-heading">
     <div>
-      <h2>{{ useCloud() ? 'Cloud Model Catalog' : 'Local Model Catalog' }}</h2>
-      <p class="model-config-panel-subtitle">Models available to agents. Choose them in the Agent Editor.</p>
+      <h2>{{ useCloud() ? ('settings.cloudModelCatalog' | t) : ('settings.localModelCatalog' | t) }}</h2>
+      <p class="model-config-panel-subtitle">{{ 'settings.modelsAvailableToAgentsChooseThem' | t }}</p>
     </div>
   </div>
 
@@ -12,7 +12,7 @@
     <div class="model-config-search">
       <input
         type="search"
-        placeholder="Search models..."
+        [placeholder]="'settings.searchModels' | t"
         [ngModel]="searchQuery()"
         (ngModelChange)="searchQueryChange.emit($event)"
       />
@@ -22,7 +22,7 @@
     </div>
     <select
       class="model-config-tag-select"
-      aria-label="Catalog source"
+      [attr.aria-label]="'settings.catalogSource' | t"
       [ngModel]="source()"
       (ngModelChange)="sourceChange.emit($event)"
       [disabled]="actionsDisabled()"
@@ -34,8 +34,8 @@
     <button
       class="model-config-catalog-refresh"
       type="button"
-      aria-label="Refresh model catalog"
-      title="Refresh model catalog"
+      [attr.aria-label]="'settings.refreshModelCatalog' | t"
+      [title]="'settings.refreshModelCatalog' | t"
       (click)="refreshRequested.emit()"
       [disabled]="actionsDisabled()"
     >
@@ -46,14 +46,14 @@
   </div>
 
   @if (!useCloud()) {
-  <div class="model-config-filter-pills" aria-label="Model filters">
+  <div class="model-config-filter-pills" [attr.aria-label]="'settings.modelFilters' | t">
     <button
       type="button"
       class="model-config-filter-pill"
       [class.is-active]="noFilterActive()"
       (click)="filtersCleared.emit()"
     >
-      All
+      {{ 'settings.all' | t }}
     </button>
     @for (filter of filters; track filter.key) {
       <button
@@ -62,7 +62,7 @@
         [class.is-active]="activeFilters()[filter.key]"
         (click)="filterToggled.emit(filter.key)"
       >
-        {{ filter.label }}
+        {{ filter.label | t }}
       </button>
     }
   </div>
@@ -73,13 +73,13 @@
   }
   } @else {
   <p class="model-config-cloud-filter-note" [class.is-warning]="cloudCatalogStatus() !== 'available'">
-    {{ cloudCatalogMessage() || 'Tag filters are available only for local catalog metadata.' }}
+    {{ cloudCatalogMessage() || ('settings.tagFiltersAreAvailableOnlyFor' | t) }}
   </p>
   }
 
   <ng-content />
 
   <div class="model-config-table-footer">
-    <span>Showing {{ rangeStart() }}-{{ rangeEnd() }} of {{ totalCount() }} models</span>
+    <span>{{ 'settings.showingOfModels' | t: { rangeStart: rangeStart(), rangeEnd: rangeEnd(), totalCount: totalCount() } }}</span>
   </div>
 </section>

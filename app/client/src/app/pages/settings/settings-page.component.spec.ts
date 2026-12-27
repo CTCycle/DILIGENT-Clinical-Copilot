@@ -87,7 +87,7 @@ describe('operational settings definitions', () => {
       (field) => field.key === 'ncbi_contact_email',
     );
     expect(ncbiField?.kind).toBe('email');
-    expect(ncbiField?.scope).toBe('NCBI / LiverTox');
+    expect(ncbiField?.scope).toBe('settings.ncbiLivertox');
     expect(SETTINGS_SECTION_DEFINITIONS.matching.fields.find((field) => field.key === 'external_fallback_enabled')?.kind).toBe('boolean');
     expect(fields.every((field) => !field.scope.toLowerCase().includes('env'))).toBe(true);
   });

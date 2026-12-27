@@ -3,30 +3,30 @@
 <section class="database-settings-page" aria-labelledby="database-settings-title">
   <header class="database-settings-header">
     <div>
-      <h2 id="database-settings-title">Database</h2>
-      <p>Choose where this application stores its data and settings.</p>
+      <h2 id="database-settings-title">{{ 'settings.database' | t }}</h2>
+      <p>{{ 'settings.chooseWhereThisApplicationStoresIts' | t }}</p>
     </div>
     @if (state(); as currentState) {
       <span class="database-active-badge" role="status">
         <span class="database-status-dot" aria-hidden="true"></span>
-        Active · {{ activeBackendLabel() }}
+        {{ 'settings.active' | t: { activeBackendLabel: activeBackendLabel() } }}
       </span>
     }
   </header>
 
   @if (loading()) {
-    <p class="database-settings-state" role="status">Loading database configuration…</p>
+    <p class="database-settings-state" role="status">{{ 'settings.loadingDatabaseConfiguration' | t }}</p>
   } @else if (error() && !configuration()) {
     <div class="database-settings-state database-settings-error" role="alert">
       <p>{{ error() }}</p>
-      <button type="button" class="btn" (click)="load()">Retry</button>
+      <button type="button" class="btn" (click)="load()">{{ 'common.retry' | t }}</button>
     </div>
   } @else if (configuration(); as config) {
     <form class="database-settings-form" (ngSubmit)="save()">
       <label class="database-setting-row" for="database-backend">
         <span class="database-setting-copy">
-          <strong>Database backend</strong>
-          <span>Switching reloads settings from the selected database.</span>
+          <strong>{{ 'settings.databaseBackend' | t }}</strong>
+          <span>{{ 'settings.switchingReloadsSettingsFromTheSelected' | t }}</span>
         </span>
         <select
           id="database-backend"
@@ -44,8 +44,8 @@
       @if (config.backend === 'sqlite') {
         <label class="database-setting-row" for="sqlite-path">
           <span class="database-setting-copy">
-            <strong>Database file</strong>
-            <span>Use an absolute path for a predictable data location.</span>
+            <strong>{{ 'settings.databaseFile' | t }}</strong>
+            <span>{{ 'settings.useAnAbsolutePathForA' | t }}</span>
           </span>
           <input
             id="sqlite-path"
@@ -61,29 +61,29 @@
       } @else {
         <div class="database-setting-row">
           <span class="database-setting-copy">
-            <strong>PostgreSQL connection</strong>
-            <span>Connect through the psycopg driver. Credentials are protected for this Windows user.</span>
+            <strong>{{ 'settings.postgresqlConnection' | t }}</strong>
+            <span>{{ 'settings.connectThroughThePsycopgDriverCredentials' | t }}</span>
           </span>
           <div class="database-fields-grid">
-            <label for="postgres-host">Host</label>
+            <label for="postgres-host">{{ 'settings.host' | t }}</label>
             <input id="postgres-host" type="text" name="host" autocomplete="off" [ngModel]="config.host || ''" (ngModelChange)="patchConfiguration({ host: $event })" [disabled]="testing() || saving()" required />
-            <label for="postgres-port">Port</label>
+            <label for="postgres-port">{{ 'settings.port' | t }}</label>
             <input id="postgres-port" type="number" name="port" min="1" max="65535" [ngModel]="config.port || 5432" (ngModelChange)="patchConfiguration({ port: $event })" [disabled]="testing() || saving()" required />
-            <label for="postgres-database">Database</label>
+            <label for="postgres-database">{{ 'settings.database' | t }}</label>
             <input id="postgres-database" type="text" name="database" autocomplete="off" [ngModel]="config.database_name || ''" (ngModelChange)="patchConfiguration({ database_name: $event })" [disabled]="testing() || saving()" required />
-            <label for="postgres-username">Username</label>
+            <label for="postgres-username">{{ 'settings.username' | t }}</label>
             <input id="postgres-username" type="text" name="username" autocomplete="username" [ngModel]="config.username || ''" (ngModelChange)="patchConfiguration({ username: $event })" [disabled]="testing() || saving()" required />
-            <label for="postgres-password">Password</label>
+            <label for="postgres-password">{{ 'settings.password' | t }}</label>
             <div class="database-password-control">
-              <input id="postgres-password" type="password" name="password" autocomplete="new-password" [ngModel]="password()" (ngModelChange)="password.set($event)" [placeholder]="config.password_configured ? 'Saved password is protected' : 'Optional'" [disabled]="testing() || saving()" />
+              <input id="postgres-password" type="password" name="password" autocomplete="new-password" [ngModel]="password()" (ngModelChange)="password.set($event)" [placeholder]="config.password_configured ? ('settings.savedPasswordIsProtected' | t) : ('settings.optional' | t)" [disabled]="testing() || saving()" />
               @if (config.password_configured) {
-                <small>Leave blank to keep the saved password.</small>
+                <small>{{ 'settings.leaveBlankToKeepTheSaved' | t }}</small>
               }
             </div>
-            <label class="database-checkbox-label" for="postgres-ssl">Require SSL</label>
+            <label class="database-checkbox-label" for="postgres-ssl">{{ 'settings.requireSsl' | t }}</label>
             <input id="postgres-ssl" class="database-checkbox" type="checkbox" name="ssl" [ngModel]="config.ssl" (ngModelChange)="patchConfiguration({ ssl: $event })" [disabled]="testing() || saving()" />
             @if (config.ssl) {
-              <label for="postgres-ssl-ca">SSL CA certificate</label>
+              <label for="postgres-ssl-ca">{{ 'settings.sslCaCertificate' | t }}</label>
               <input id="postgres-ssl-ca" type="text" name="sslCa" autocomplete="off" [ngModel]="config.ssl_ca || ''" (ngModelChange)="patchConfiguration({ ssl_ca: $event })" [disabled]="testing() || saving()" />
             }
           </div>
@@ -91,15 +91,15 @@
       }
 
       <details class="database-advanced-options">
-        <summary>Advanced database options</summary>
+        <summary>{{ 'settings.advancedDatabaseOptions' | t }}</summary>
         <div class="database-fields-grid">
           @if (config.backend === 'postgresql') {
-            <label for="postgres-timeout">Connection timeout (seconds)</label>
+            <label for="postgres-timeout">{{ 'settings.connectionTimeoutSeconds' | t }}</label>
             <input id="postgres-timeout" type="number" name="connectTimeout" min="1" max="300" [ngModel]="config.connect_timeout" (ngModelChange)="patchConfiguration({ connect_timeout: $event })" [disabled]="testing() || saving()" />
           }
-          <label for="database-write-batch">Write batch size</label>
+          <label for="database-write-batch">{{ 'settings.writeBatchSize' | t }}</label>
           <input id="database-write-batch" type="number" name="writeBatchSize" min="1" max="100000" [ngModel]="config.write_batch_size" (ngModelChange)="patchConfiguration({ write_batch_size: $event })" [disabled]="testing() || saving()" />
-          <label for="database-read-page">Read page size</label>
+          <label for="database-read-page">{{ 'settings.readPageSize' | t }}</label>
           <input id="database-read-page" type="number" name="readPageSize" min="100" max="100000" [ngModel]="config.read_page_size" (ngModelChange)="patchConfiguration({ read_page_size: $event })" [disabled]="testing() || saving()" />
         </div>
       </details>
@@ -114,13 +114,13 @@
       }
 
       <footer class="database-settings-actions">
-        <span class="database-settings-footnote">Other application settings remain with each database.</span>
+        <span class="database-settings-footnote">{{ 'settings.otherApplicationSettingsRemainWithEach' | t }}</span>
         <div class="database-settings-buttons">
           <button type="button" class="btn" (click)="testConnection()" [disabled]="testing() || saving()">
-            {{ testing() ? 'Testing…' : 'Test connection' }}
+            {{ testing() ? ('settings.testing' | t) : ('settings.testConnection' | t) }}
           </button>
           <button type="submit" class="btn btn-primary" [disabled]="testing() || saving()">
-            {{ saving() ? 'Switching…' : 'Save and switch' }}
+            {{ saving() ? ('settings.switching' | t) : ('settings.saveAndSwitch' | t) }}
           </button>
         </div>
       </footer>

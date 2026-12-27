@@ -24,6 +24,8 @@ import {
 } from '../../../components/status-message/status-message.component';
 import { formatUnknownError } from '../../../core/utils';
 import { formatAppDateTime } from '../../../core/utils/date-formatting';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { MessageKey, t } from '../../../core/i18n/i18n';
 
 type RuntimeCategorySettings =
   | GeneralRuntimeSettings
@@ -36,19 +38,19 @@ type SettingFieldKind = 'number' | 'boolean' | 'email' | 'text';
 
 type SettingFieldDescriptor = {
   key: string;
-  label: string;
-  help: string;
-  scope: string;
+  label: MessageKey;
+  help: MessageKey;
+  scope: MessageKey;
   kind: SettingFieldKind;
   min?: number;
   max?: number;
   step?: number;
-  unit?: string;
+  unit?: MessageKey;
 };
 
 type SettingsSectionDefinition = {
-  title: string;
-  description: string;
+  title: MessageKey;
+  description: MessageKey;
   fields: readonly SettingFieldDescriptor[];
 };
 
@@ -57,116 +59,116 @@ export const SETTINGS_SECTION_DEFINITIONS: Record<
   SettingsSectionDefinition
 > = {
   general: {
-    title: 'General',
-    description: 'Application-wide runtime behavior.',
+    title: 'settings.general',
+    description: 'settings.applicationWideRuntimeBehavior',
     fields: [
       {
         key: 'polling_interval',
-        label: 'Job polling interval',
-        help: 'How often newly started background jobs ask clients to poll for status.',
-        scope: 'Jobs',
+        label: 'settings.jobPollingInterval',
+        help: 'settings.howOftenNewlyStartedBackgroundJobs',
+        scope: 'settings.jobs',
         kind: 'number',
         min: 0.25,
         max: 60,
         step: 0.25,
-        unit: 'seconds',
+        unit: 'settings.unit.seconds',
       },
       {
         key: 'llm_output_token_limit',
-        label: 'LLM output token limit',
-        help: 'Maximum tokens a model may generate per request, including reasoning. Raise it if a model returns empty or truncated output. A smaller maximum reported by the model still applies.',
-        scope: 'LLM runtime',
+        label: 'settings.llmOutputTokenLimit',
+        help: 'settings.maximumTokensAModelMayGenerate',
+        scope: 'settings.llmRuntime',
         kind: 'number',
         min: 256,
         max: 1000000,
         step: 256,
-        unit: 'tokens',
+        unit: 'settings.unit.tokens',
       },
       {
         key: 'max_concurrent_clinical_jobs',
-        label: 'Maximum concurrent DILI analyses',
-        help: 'Additional analyses wait in a queue. Local Ollama processes requests one at a time, so higher values mainly help cloud providers.',
-        scope: 'Jobs',
+        label: 'settings.maximumConcurrentDiliAnalyses',
+        help: 'settings.additionalAnalysesWaitInAQueue',
+        scope: 'settings.jobs',
         kind: 'number',
         min: 1,
         max: 8,
         step: 1,
-        unit: 'analyses',
+        unit: 'settings.unit.analyses',
       },
     ],
   },
   data: {
-    title: 'Data Processing',
-    description: 'Ingestion, concurrency, and language detection.',
+    title: 'settings.dataProcessing',
+    description: 'settings.ingestionConcurrencyAndLanguageDetection',
     fields: [
-      { key: 'drug_name_min_length', label: 'Minimum drug-name length', help: 'Shortest normalized drug name accepted during ingestion.', scope: 'Ingestion', kind: 'number', min: 1, max: 200, step: 1, unit: 'characters' },
-      { key: 'drug_name_max_length', label: 'Maximum drug-name length', help: 'Longest normalized drug name accepted during ingestion.', scope: 'Ingestion', kind: 'number', min: 1, max: 1000, step: 1, unit: 'characters' },
-      { key: 'drug_name_max_tokens', label: 'Maximum drug-name tokens', help: 'Maximum whitespace-delimited tokens in a drug-name candidate.', scope: 'Ingestion', kind: 'number', min: 1, max: 64, step: 1, unit: 'tokens' },
-      { key: 'text_extraction_batch_size', label: 'Text extraction batch size', help: 'Number of extraction items processed together.', scope: 'Session pipeline', kind: 'number', min: 1, max: 128, step: 1, unit: 'items' },
-      { key: 'text_extraction_max_concurrency', label: 'Text extraction concurrency', help: 'Maximum extraction tasks running at the same time.', scope: 'Session pipeline', kind: 'number', min: 1, max: 64, step: 1, unit: 'tasks' },
-      { key: 'retrieval_batch_size', label: 'Retrieval batch size', help: 'Number of retrieval items processed together.', scope: 'Session pipeline', kind: 'number', min: 1, max: 128, step: 1, unit: 'items' },
-      { key: 'retrieval_max_concurrency', label: 'Retrieval concurrency', help: 'Maximum retrieval tasks running at the same time.', scope: 'Session pipeline', kind: 'number', min: 1, max: 64, step: 1, unit: 'tasks' },
-      { key: 'clinical_assessment_batch_size', label: 'Clinical assessment batch size', help: 'Number of clinical assessment items processed together.', scope: 'Session pipeline', kind: 'number', min: 1, max: 128, step: 1, unit: 'items' },
-      { key: 'clinical_assessment_max_concurrency', label: 'Clinical assessment concurrency', help: 'Maximum clinical assessment tasks running at the same time.', scope: 'Session pipeline', kind: 'number', min: 1, max: 64, step: 1, unit: 'tasks' },
-      { key: 'min_best_score', label: 'Minimum language score', help: 'Minimum score required before a language candidate is considered.', scope: 'Language detection', kind: 'number', min: 0, max: 100, step: 0.1, unit: 'score' },
-      { key: 'high_confidence_min_score', label: 'High-confidence score', help: 'Minimum score for a high-confidence language result.', scope: 'Language detection', kind: 'number', min: 0, max: 100, step: 0.1, unit: 'score' },
-      { key: 'high_confidence_min_margin', label: 'High-confidence margin', help: 'Minimum lead over the second-ranked language for high confidence.', scope: 'Language detection', kind: 'number', min: 0, max: 100, step: 0.1, unit: 'score' },
-      { key: 'moderate_confidence_min_score', label: 'Moderate-confidence score', help: 'Minimum score for a moderate-confidence language result.', scope: 'Language detection', kind: 'number', min: 0, max: 100, step: 0.1, unit: 'score' },
-      { key: 'moderate_confidence_min_margin', label: 'Moderate-confidence margin', help: 'Minimum lead over the second-ranked language for moderate confidence.', scope: 'Language detection', kind: 'number', min: 0, max: 100, step: 0.1, unit: 'score' },
+      { key: 'drug_name_min_length', label: 'settings.minimumDrugNameLength', help: 'settings.shortestNormalizedDrugNameAcceptedDuring', scope: 'settings.ingestion', kind: 'number', min: 1, max: 200, step: 1, unit: 'settings.unit.characters' },
+      { key: 'drug_name_max_length', label: 'settings.maximumDrugNameLength', help: 'settings.longestNormalizedDrugNameAcceptedDuring', scope: 'settings.ingestion', kind: 'number', min: 1, max: 1000, step: 1, unit: 'settings.unit.characters' },
+      { key: 'drug_name_max_tokens', label: 'settings.maximumDrugNameTokens', help: 'settings.maximumWhitespaceDelimitedTokensInA', scope: 'settings.ingestion', kind: 'number', min: 1, max: 64, step: 1, unit: 'settings.unit.tokens' },
+      { key: 'text_extraction_batch_size', label: 'settings.textExtractionBatchSize', help: 'settings.numberOfExtractionItemsProcessedTogether', scope: 'settings.sessionPipeline', kind: 'number', min: 1, max: 128, step: 1, unit: 'settings.unit.items' },
+      { key: 'text_extraction_max_concurrency', label: 'settings.textExtractionConcurrency', help: 'settings.maximumExtractionTasksRunningAtThe', scope: 'settings.sessionPipeline', kind: 'number', min: 1, max: 64, step: 1, unit: 'settings.unit.tasks' },
+      { key: 'retrieval_batch_size', label: 'settings.retrievalBatchSize', help: 'settings.numberOfRetrievalItemsProcessedTogether', scope: 'settings.sessionPipeline', kind: 'number', min: 1, max: 128, step: 1, unit: 'settings.unit.items' },
+      { key: 'retrieval_max_concurrency', label: 'settings.retrievalConcurrency', help: 'settings.maximumRetrievalTasksRunningAtThe', scope: 'settings.sessionPipeline', kind: 'number', min: 1, max: 64, step: 1, unit: 'settings.unit.tasks' },
+      { key: 'clinical_assessment_batch_size', label: 'settings.clinicalAssessmentBatchSize', help: 'settings.numberOfClinicalAssessmentItemsProcessed', scope: 'settings.sessionPipeline', kind: 'number', min: 1, max: 128, step: 1, unit: 'settings.unit.items' },
+      { key: 'clinical_assessment_max_concurrency', label: 'settings.clinicalAssessmentConcurrency', help: 'settings.maximumClinicalAssessmentTasksRunningAt', scope: 'settings.sessionPipeline', kind: 'number', min: 1, max: 64, step: 1, unit: 'settings.unit.tasks' },
+      { key: 'min_best_score', label: 'settings.minimumLanguageScore', help: 'settings.minimumScoreRequiredBeforeALanguage', scope: 'settings.languageDetection', kind: 'number', min: 0, max: 100, step: 0.1, unit: 'settings.unit.score' },
+      { key: 'high_confidence_min_score', label: 'settings.highConfidenceScore', help: 'settings.minimumScoreForAHighConfidence', scope: 'settings.languageDetection', kind: 'number', min: 0, max: 100, step: 0.1, unit: 'settings.unit.score' },
+      { key: 'high_confidence_min_margin', label: 'settings.highConfidenceMargin', help: 'settings.minimumLeadOverTheSecondRanked', scope: 'settings.languageDetection', kind: 'number', min: 0, max: 100, step: 0.1, unit: 'settings.unit.score' },
+      { key: 'moderate_confidence_min_score', label: 'settings.moderateConfidenceScore', help: 'settings.minimumScoreForAModerateConfidence', scope: 'settings.languageDetection', kind: 'number', min: 0, max: 100, step: 0.1, unit: 'settings.unit.score' },
+      { key: 'moderate_confidence_min_margin', label: 'settings.moderateConfidenceMargin', help: 'settings.minimumLeadOverTheSecondRanked2', scope: 'settings.languageDetection', kind: 'number', min: 0, max: 100, step: 0.1, unit: 'settings.unit.score' },
     ],
   },
   integrations: {
-    title: 'Integrations',
-    description: 'LiverTox, RxNav, and terminology sources.',
+    title: 'settings.integrations',
+    description: 'settings.livertoxRxnavAndTerminologySources',
     fields: [
-      { key: 'ncbi_contact_email', label: 'NCBI developer contact email', help: 'Optional. When set to a real address, it is sent to NCBI as contact identity for LiverTox and combined source updates; otherwise requests identify the application by tool name only.', scope: 'NCBI / LiverTox', kind: 'email' },
-      { key: 'livertox_download_timeout', label: 'LiverTox download timeout', help: 'Maximum wait for a LiverTox download request.', scope: 'LiverTox', kind: 'number', min: 1, max: 3600, step: 1, unit: 'seconds' },
-      { key: 'livertox_archive', label: 'LiverTox archive name', help: 'Archive filename used for the LiverTox source bundle.', scope: 'LiverTox', kind: 'text' },
-      { key: 'livertox_yield_interval', label: 'LiverTox yield interval', help: 'Progress interval used while processing LiverTox records.', scope: 'LiverTox', kind: 'number', min: 1, max: 10000, step: 1, unit: 'records' },
-      { key: 'livertox_skip_deterministic_ratio', label: 'Deterministic-skip ratio', help: 'Share of records allowed to skip model-assisted processing.', scope: 'LiverTox', kind: 'number', min: 0, max: 1, step: 0.01, unit: 'ratio' },
-      { key: 'livertox_monograph_max_workers', label: 'LiverTox worker count', help: 'Maximum workers used for monograph processing.', scope: 'LiverTox', kind: 'number', min: 1, max: 64, step: 1, unit: 'workers' },
-      { key: 'rxnav_request_timeout', label: 'RxNav request timeout', help: 'Maximum wait for an individual RxNav request.', scope: 'RxNav', kind: 'number', min: 1, max: 120, step: 1, unit: 'seconds' },
-      { key: 'terminology_download_timeout', label: 'Terminology download timeout', help: 'Maximum wait for RxNorm, ChEMBL, and Swissmedic downloads.', scope: 'Terminology sources', kind: 'number', min: 10, max: 3600, step: 1, unit: 'seconds' },
-      { key: 'drugcentral_enabled', label: 'DrugCentral', help: 'International names and identifiers (CC BY-SA 4.0). Imported locally, never bundled.', scope: 'Terminology sources', kind: 'boolean' },
-      { key: 'drugcentral_host', label: 'DrugCentral host', help: 'Read-only DrugCentral PostgreSQL server. The default is the public instance.', scope: 'Terminology sources', kind: 'text' },
-      { key: 'drugcentral_port', label: 'DrugCentral port', help: 'DrugCentral PostgreSQL port.', scope: 'Terminology sources', kind: 'number', min: 1, max: 65535, step: 1, unit: 'port' },
-      { key: 'drugcentral_database', label: 'DrugCentral database', help: 'DrugCentral database name.', scope: 'Terminology sources', kind: 'text' },
-      { key: 'drugcentral_user', label: 'DrugCentral user', help: 'Read-only DrugCentral user.', scope: 'Terminology sources', kind: 'text' },
-      { key: 'chembl_enabled', label: 'ChEMBL', help: 'INN, BAN, JAN, and trade-name synonyms with salt hierarchy (CC BY-SA 3.0).', scope: 'Terminology sources', kind: 'boolean' },
-      { key: 'chembl_max_phase', label: 'ChEMBL clinical phase', help: 'Import molecules whose highest clinical phase equals this value; 4 means approved drugs.', scope: 'Terminology sources', kind: 'number', min: 1, max: 4, step: 1, unit: 'phase' },
-      { key: 'swissmedic_enabled', label: 'Swissmedic', help: 'Swiss authorised products and Latin ingredient names (open use with attribution).', scope: 'Terminology sources', kind: 'boolean' },
+      { key: 'ncbi_contact_email', label: 'settings.ncbiDeveloperContactEmail', help: 'settings.optionalWhenSetToAReal', scope: 'settings.ncbiLivertox', kind: 'email' },
+      { key: 'livertox_download_timeout', label: 'settings.livertoxDownloadTimeout', help: 'settings.maximumWaitForALivertoxDownload', scope: 'settings.source.livertox', kind: 'number', min: 1, max: 3600, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'livertox_archive', label: 'settings.livertoxArchiveName', help: 'settings.archiveFilenameUsedForTheLivertox', scope: 'settings.source.livertox', kind: 'text' },
+      { key: 'livertox_yield_interval', label: 'settings.livertoxYieldInterval', help: 'settings.progressIntervalUsedWhileProcessingLivertox', scope: 'settings.source.livertox', kind: 'number', min: 1, max: 10000, step: 1, unit: 'settings.unit.records' },
+      { key: 'livertox_skip_deterministic_ratio', label: 'settings.deterministicSkipRatio', help: 'settings.shareOfRecordsAllowedToSkip', scope: 'settings.source.livertox', kind: 'number', min: 0, max: 1, step: 0.01, unit: 'settings.unit.ratio' },
+      { key: 'livertox_monograph_max_workers', label: 'settings.livertoxWorkerCount', help: 'settings.maximumWorkersUsedForMonographProcessing', scope: 'settings.source.livertox', kind: 'number', min: 1, max: 64, step: 1, unit: 'settings.unit.workers' },
+      { key: 'rxnav_request_timeout', label: 'settings.rxnavRequestTimeout', help: 'settings.maximumWaitForAnIndividualRxnav', scope: 'settings.source.rxnav', kind: 'number', min: 1, max: 120, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'terminology_download_timeout', label: 'settings.terminologyDownloadTimeout', help: 'settings.maximumWaitForRxnormChemblAnd', scope: 'settings.terminologySources', kind: 'number', min: 10, max: 3600, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'drugcentral_enabled', label: 'settings.source.drugcentral', help: 'settings.internationalNamesAndIdentifiersCcBy', scope: 'settings.terminologySources', kind: 'boolean' },
+      { key: 'drugcentral_host', label: 'settings.drugcentralHost', help: 'settings.readOnlyDrugcentralPostgresqlServerThe', scope: 'settings.terminologySources', kind: 'text' },
+      { key: 'drugcentral_port', label: 'settings.drugcentralPort', help: 'settings.drugcentralPostgresqlPort', scope: 'settings.terminologySources', kind: 'number', min: 1, max: 65535, step: 1, unit: 'settings.unit.port' },
+      { key: 'drugcentral_database', label: 'settings.drugcentralDatabase', help: 'settings.drugcentralDatabaseName', scope: 'settings.terminologySources', kind: 'text' },
+      { key: 'drugcentral_user', label: 'settings.drugcentralUser', help: 'settings.readOnlyDrugcentralUser', scope: 'settings.terminologySources', kind: 'text' },
+      { key: 'chembl_enabled', label: 'settings.source.chembl', help: 'settings.innBanJanAndTradeName', scope: 'settings.terminologySources', kind: 'boolean' },
+      { key: 'chembl_max_phase', label: 'settings.chemblClinicalPhase', help: 'settings.importMoleculesWhoseHighestClinicalPhase', scope: 'settings.terminologySources', kind: 'number', min: 1, max: 4, step: 1, unit: 'settings.unit.phase' },
+      { key: 'swissmedic_enabled', label: 'settings.source.swissmedic', help: 'settings.swissAuthorisedProductsAndLatinIngredient', scope: 'settings.terminologySources', kind: 'boolean' },
     ],
   },
   matching: {
-    title: 'Drug Matching',
-    description: 'Spelling correction and RxNav fallback.',
+    title: 'settings.drugMatching',
+    description: 'settings.spellingCorrectionAndRxnavFallback',
     fields: [
-      { key: 'fuzzy_min_query_length', label: 'Minimum spelling-correction length', help: 'Shorter inputs are matched exactly only; abbreviations and research codes never use spelling correction.', scope: 'Spelling correction', kind: 'number', min: 3, max: 32, step: 1, unit: 'characters' },
-      { key: 'fuzzy_short_name_length', label: 'Short-name threshold', help: 'Inputs shorter than this use the short-name edit bound.', scope: 'Spelling correction', kind: 'number', min: 3, max: 64, step: 1, unit: 'characters' },
-      { key: 'fuzzy_short_max_distance', label: 'Short-name edit bound', help: 'Maximum edits accepted for short names.', scope: 'Spelling correction', kind: 'number', min: 0, max: 4, step: 1, unit: 'edits' },
-      { key: 'fuzzy_long_max_distance', label: 'Long-name edit bound', help: 'Maximum edits accepted for longer names.', scope: 'Spelling correction', kind: 'number', min: 0, max: 4, step: 1, unit: 'edits' },
-      { key: 'fuzzy_min_margin', label: 'Runner-up margin', help: 'Extra edits the next-closest drug must need. Closer look-alikes leave the name ambiguous for review.', scope: 'Spelling correction', kind: 'number', min: 1, max: 4, step: 1, unit: 'edits' },
-      { key: 'fuzzy_shortlist_size', label: 'Candidate shortlist size', help: 'Aliases scored per input after the trigram prefilter.', scope: 'Spelling correction', kind: 'number', min: 5, max: 500, step: 1, unit: 'aliases' },
-      { key: 'resolution_cache_limit', label: 'Resolution cache size', help: 'Resolved names kept in memory per terminology revision.', scope: 'Resolver', kind: 'number', min: 1, max: 2000000, step: 1, unit: 'entries' },
-      { key: 'external_fallback_enabled', label: 'RxNav fallback', help: 'Ask RxNav when the local terminology cannot resolve a name. Only verified RxNav relations are stored.', scope: 'RxNav fallback', kind: 'boolean' },
-      { key: 'external_max_requests_per_name', label: 'RxNav requests per name', help: 'Request budget for one unresolved name.', scope: 'RxNav fallback', kind: 'number', min: 1, max: 10, step: 1, unit: 'requests' },
-      { key: 'external_negative_cache_days', label: 'Negative result lifetime', help: 'Days before a name RxNav could not resolve is asked again.', scope: 'RxNav fallback', kind: 'number', min: 1, max: 365, step: 1, unit: 'days' },
+      { key: 'fuzzy_min_query_length', label: 'settings.minimumSpellingCorrectionLength', help: 'settings.shorterInputsAreMatchedExactlyOnly', scope: 'settings.spellingCorrection', kind: 'number', min: 3, max: 32, step: 1, unit: 'settings.unit.characters' },
+      { key: 'fuzzy_short_name_length', label: 'settings.shortNameThreshold', help: 'settings.inputsShorterThanThisUseThe', scope: 'settings.spellingCorrection', kind: 'number', min: 3, max: 64, step: 1, unit: 'settings.unit.characters' },
+      { key: 'fuzzy_short_max_distance', label: 'settings.shortNameEditBound', help: 'settings.maximumEditsAcceptedForShortNames', scope: 'settings.spellingCorrection', kind: 'number', min: 0, max: 4, step: 1, unit: 'settings.unit.edits' },
+      { key: 'fuzzy_long_max_distance', label: 'settings.longNameEditBound', help: 'settings.maximumEditsAcceptedForLongerNames', scope: 'settings.spellingCorrection', kind: 'number', min: 0, max: 4, step: 1, unit: 'settings.unit.edits' },
+      { key: 'fuzzy_min_margin', label: 'settings.runnerUpMargin', help: 'settings.extraEditsTheNextClosestDrug', scope: 'settings.spellingCorrection', kind: 'number', min: 1, max: 4, step: 1, unit: 'settings.unit.edits' },
+      { key: 'fuzzy_shortlist_size', label: 'settings.candidateShortlistSize', help: 'settings.aliasesScoredPerInputAfterThe', scope: 'settings.spellingCorrection', kind: 'number', min: 5, max: 500, step: 1, unit: 'settings.unit.aliases' },
+      { key: 'resolution_cache_limit', label: 'settings.resolutionCacheSize', help: 'settings.resolvedNamesKeptInMemoryPer', scope: 'settings.resolver', kind: 'number', min: 1, max: 2000000, step: 1, unit: 'settings.unit.entries' },
+      { key: 'external_fallback_enabled', label: 'settings.rxnavFallback', help: 'settings.askRxnavWhenTheLocalTerminology', scope: 'settings.rxnavFallback', kind: 'boolean' },
+      { key: 'external_max_requests_per_name', label: 'settings.rxnavRequestsPerName', help: 'settings.requestBudgetForOneUnresolvedName', scope: 'settings.rxnavFallback', kind: 'number', min: 1, max: 10, step: 1, unit: 'settings.unit.requests' },
+      { key: 'external_negative_cache_days', label: 'settings.negativeResultLifetime', help: 'settings.daysBeforeANameRxnavCould', scope: 'settings.rxnavFallback', kind: 'number', min: 1, max: 365, step: 1, unit: 'settings.unit.days' },
     ],
   },
   advanced: {
-    title: 'Advanced',
-    description: 'Timeouts and evidence limits.',
+    title: 'settings.advanced',
+    description: 'settings.timeoutsAndEvidenceLimits',
     fields: [
-      { key: 'default_llm_timeout', label: 'Default LLM timeout', help: 'Base timeout used when a more specific budget does not apply.', scope: 'LLM runtime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'seconds' },
-      { key: 'parser_llm_timeout', label: 'Parser LLM timeout', help: 'Timeout budget used by new parser work.', scope: 'LLM runtime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'seconds' },
-      { key: 'disease_llm_timeout', label: 'Disease LLM timeout', help: 'Timeout budget used by new disease extraction work.', scope: 'LLM runtime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'seconds' },
-      { key: 'clinical_llm_timeout', label: 'Clinical LLM timeout', help: 'Timeout budget used by new clinical reasoning work.', scope: 'LLM runtime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'seconds' },
-      { key: 'livertox_llm_timeout', label: 'LiverTox LLM timeout', help: 'Timeout budget used by new LiverTox-assisted extraction work.', scope: 'LLM runtime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'seconds' },
-      { key: 'minimum_llm_timeout', label: 'Minimum LLM timeout', help: 'Lower bound applied when runtime timeout budgets are resolved.', scope: 'LLM runtime', kind: 'number', min: 1, max: 3600, step: 1, unit: 'seconds' },
-      { key: 'cloud_llm_timeout_cap', label: 'Cloud LLM timeout cap', help: 'Upper timeout budget applied to new cloud-model operations.', scope: 'LLM runtime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'seconds' },
-      { key: 'local_llm_timeout_cap', label: 'Local LLM timeout cap', help: 'Upper timeout budget applied to new local-model operations.', scope: 'LLM runtime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'seconds' },
-      { key: 'ollama_server_start_timeout', label: 'Ollama startup timeout', help: 'Maximum wait for a newly started Ollama server.', scope: 'Ollama runtime', kind: 'number', min: 1, max: 3600, step: 1, unit: 'seconds' },
-      { key: 'max_excerpt_length', label: 'Maximum evidence excerpt length', help: 'Maximum excerpt size used by runtime evidence processing.', scope: 'Evidence', kind: 'number', min: 500, max: 100000, step: 100, unit: 'characters' },
+      { key: 'default_llm_timeout', label: 'settings.defaultLlmTimeout', help: 'settings.baseTimeoutUsedWhenAMore', scope: 'settings.llmRuntime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'parser_llm_timeout', label: 'settings.parserLlmTimeout', help: 'settings.timeoutBudgetUsedByNewParser', scope: 'settings.llmRuntime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'disease_llm_timeout', label: 'settings.diseaseLlmTimeout', help: 'settings.timeoutBudgetUsedByNewDisease', scope: 'settings.llmRuntime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'clinical_llm_timeout', label: 'settings.clinicalLlmTimeout', help: 'settings.timeoutBudgetUsedByNewClinical', scope: 'settings.llmRuntime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'livertox_llm_timeout', label: 'settings.livertoxLlmTimeout', help: 'settings.timeoutBudgetUsedByNewLivertox', scope: 'settings.llmRuntime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'minimum_llm_timeout', label: 'settings.minimumLlmTimeout', help: 'settings.lowerBoundAppliedWhenRuntimeTimeout', scope: 'settings.llmRuntime', kind: 'number', min: 1, max: 3600, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'cloud_llm_timeout_cap', label: 'settings.cloudLlmTimeoutCap', help: 'settings.upperTimeoutBudgetAppliedToNew', scope: 'settings.llmRuntime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'local_llm_timeout_cap', label: 'settings.localLlmTimeoutCap', help: 'settings.upperTimeoutBudgetAppliedToNew2', scope: 'settings.llmRuntime', kind: 'number', min: 1, max: 86400, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'ollama_server_start_timeout', label: 'settings.ollamaStartupTimeout', help: 'settings.maximumWaitForANewlyStarted', scope: 'settings.ollamaRuntime', kind: 'number', min: 1, max: 3600, step: 1, unit: 'settings.unit.seconds' },
+      { key: 'max_excerpt_length', label: 'settings.maximumEvidenceExcerptLength', help: 'settings.maximumExcerptSizeUsedByRuntime', scope: 'settings.evidence', kind: 'number', min: 500, max: 100000, step: 100, unit: 'settings.unit.characters' },
     ],
   },
 };
@@ -214,31 +216,31 @@ export function validateRuntimeSettingsSection(
   for (const field of SETTINGS_SECTION_DEFINITIONS[category].fields) {
     const value = record[field.key];
     if (field.kind === 'number') {
-      if (typeof value !== 'number' || !Number.isFinite(value)) return `${field.label} must be a number.`;
+      if (typeof value !== 'number' || !Number.isFinite(value)) return t('settings.mustBeANumber', { field: t(field.label) });
       if ((field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max)) {
-        return `${field.label} is outside its allowed range.`;
+        return t('settings.isOutsideItsAllowedRange', { field: t(field.label) });
       }
     } else if (field.kind === 'email' && !isValidContactEmail(value)) {
-      return `${field.label} must be a valid email address.`;
+      return t('settings.mustBeAValidEmailAddress', { field: t(field.label) });
     } else if (field.kind === 'text' && (typeof value !== 'string' || !value.trim())) {
-      return `${field.label} cannot be empty.`;
+      return t('settings.cannotBeEmpty', { field: t(field.label) });
     }
   }
 
   if (category === 'data' && values.data.drug_name_max_length < values.data.drug_name_min_length) {
-    return 'Maximum drug-name length cannot be smaller than minimum drug-name length.';
+    return t('settings.maximumDrugNameLengthCannotBe');
   }
   if (category === 'data' && values.data.high_confidence_min_score < values.data.moderate_confidence_min_score) {
-    return 'High-confidence score cannot be smaller than moderate-confidence score.';
+    return t('settings.highConfidenceScoreCannotBeSmaller');
   }
   if (category === 'data' && values.data.high_confidence_min_margin < values.data.moderate_confidence_min_margin) {
-    return 'High-confidence margin cannot be smaller than moderate-confidence margin.';
+    return t('settings.highConfidenceMarginCannotBeSmaller');
   }
   if (category === 'advanced' && values.advanced.cloud_llm_timeout_cap < values.advanced.minimum_llm_timeout) {
-    return 'Cloud LLM timeout cap cannot be smaller than the minimum timeout.';
+    return t('settings.cloudLlmTimeoutCapCannotBe');
   }
   if (category === 'advanced' && values.advanced.local_llm_timeout_cap < values.advanced.minimum_llm_timeout) {
-    return 'Local LLM timeout cap cannot be smaller than the minimum timeout.';
+    return t('settings.localLlmTimeoutCapCannotBe');
   }
   return '';
 }
@@ -248,7 +250,7 @@ const SETTINGS_AUTOSAVE_DELAY_MS = 400;
 @Component({
   selector: 'app-operational-settings-page',
   standalone: true,
-  imports: [FormsModule, StatusMessageComponent],
+  imports: [FormsModule, StatusMessageComponent, TranslatePipe],
   templateUrl: './operational-settings-page.component.html',
   styleUrl: './operational-settings-page.component.scss',
 })
@@ -280,12 +282,12 @@ export class OperationalSettingsPageComponent implements OnInit, OnDestroy {
   );
   readonly autoSaveStatus = computed(() => {
     if (!this.isDirty()) return '';
-    if (this.validationMessage()) return 'Changes need attention before they can be saved.';
-    return this.isSaving() ? 'Saving changes...' : 'Changes save automatically.';
+    if (this.validationMessage()) return t('settings.changesNeedAttentionBeforeTheyCan');
+    return this.isSaving() ? t('settings.savingChanges') : t('settings.changesSaveAutomatically');
   });
   readonly updatedAtLabel = computed(() => {
     const updatedAt = this.settingsState.data()?.updated_at;
-    return updatedAt ? formatAppDateTime(updatedAt, updatedAt) : 'Not available';
+    return updatedAt ? formatAppDateTime(updatedAt, updatedAt) : t('settings.notAvailable');
   });
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private leaving = false;
@@ -360,13 +362,13 @@ export class OperationalSettingsPageComponent implements OnInit, OnDestroy {
       await this.settingsState.update(payload);
       this.syncDraft();
       if (this.section() === category) {
-        this.statusMessage.set('Settings saved and applied to new runtime work.');
+        this.statusMessage.set(t('settings.settingsSavedAndAppliedToNew'));
       }
     } catch (error) {
-      const message = formatUnknownError(error, 'Unable to save settings.');
+      const message = formatUnknownError(error, t('settings.unableToSaveSettings'));
       // A save started when leaving the page or switching section has no status line left to show it.
       if (this.leaving || this.section() !== category) {
-        this.notifications.notify(`Settings were not saved: ${message}`, 'error');
+        this.notifications.notify(t('settings.settingsWereNotSaved', { message }), 'error');
       } else {
         this.statusMessage.set(message);
       }
@@ -382,9 +384,9 @@ export class OperationalSettingsPageComponent implements OnInit, OnDestroy {
     try {
       await this.settingsState.reset(this.section());
       this.syncDraft();
-      this.statusMessage.set('Section reset to application defaults.');
+      this.statusMessage.set(t('settings.sectionResetToApplicationDefaults'));
     } catch (error) {
-      this.statusMessage.set(formatUnknownError(error, 'Unable to reset settings.'));
+      this.statusMessage.set(formatUnknownError(error, t('settings.unableToResetSettings')));
     } finally {
       this.isResetting.set(false);
     }
@@ -396,7 +398,7 @@ export class OperationalSettingsPageComponent implements OnInit, OnDestroy {
       this.syncDraft();
       this.statusMessage.set('');
     } catch (error) {
-      this.statusMessage.set(formatUnknownError(error, 'Unable to load settings.'));
+      this.statusMessage.set(formatUnknownError(error, t('settings.unableToLoadSettings')));
     }
   }
 

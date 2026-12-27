@@ -7,6 +7,7 @@ import { FormsModule } from '@angular/forms';
 import { CatalogProvider } from '../../../../../core/models/types';
 import { MODEL_FILTERS } from '../model-catalog';
 import { ModelFilterKey } from '../model-config.types';
+import { TranslatePipe } from '../../../../../core/i18n/translate.pipe';
 
 /**
  * Provider catalog shell: heading, search, catalog source select, refresh, local filters,
@@ -15,7 +16,7 @@ import { ModelFilterKey } from '../model-config.types';
 @Component({
   selector: 'app-provider-catalog-panel',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, TranslatePipe],
   templateUrl: './provider-catalog-panel.component.html',
   styleUrl: './provider-catalog-panel.component.scss',
 })
