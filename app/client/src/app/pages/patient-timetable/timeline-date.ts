@@ -1,6 +1,7 @@
 // Copyright © 2023–2025 Thomas Virdis
 // Licensed under the GNU General Public License, version 3 or later.
 
+import { t } from '../../core/i18n/i18n';
 export type TimelineDatePrecision = 'day' | 'month' | 'year';
 
 export type NormalizedTimelineDate = {
@@ -42,9 +43,9 @@ export function normalizeTimelineDate(value: string | null): NormalizedTimelineD
 /** Compact label for the distance between two timeline columns, e.g. "+5 d". */
 export function formatDayGap(days: number): string | null {
   if (!Number.isFinite(days) || days <= 0) return null;
-  if (days < 60) return `+${days} d`;
-  if (days < 730) return `+${Math.round(days / 30.44)} mo`;
-  return `+${Math.round(days / 365.25)} y`;
+  if (days < 60) return t('sessions.gapDays', { count: days });
+  if (days < 730) return t('sessions.gapMonths', { count: Math.round(days / 30.44) });
+  return t('sessions.gapYears', { count: Math.round(days / 365.25) });
 }
 
 export function dayToUtcDate(day: number): Date {

@@ -5,14 +5,14 @@
   <section class="timetable-shell">
     <header class="timetable-header">
       <div class="timetable-heading">
-        <a class="back-link" routerLink="/clinical-sessions"><svg lucideArrowLeft size="15" aria-hidden="true"></svg> Clinical sessions</a>
-        <p class="eyebrow">Session {{ sessionId() ?? '' }}</p>
-        <h1>Patient timeline</h1>
-        <p class="page-intro">Review clinically relevant events in date order, with source evidence and timing confidence.</p>
+        <a class="back-link" routerLink="/clinical-sessions"><svg lucideArrowLeft size="15" aria-hidden="true"></svg> {{ 'sessions.clinicalSessions' | t }}</a>
+        <p class="eyebrow">{{ 'sessions.session' | t: { sessionId: sessionId() ?? '' } }}</p>
+        <h1>{{ 'sessions.patientTimeline' | t }}</h1>
+        <p class="page-intro">{{ 'sessions.reviewClinicallyRelevantEventsInDate' | t }}</p>
       </div>
       <div class="timetable-actions">
         <button type="button" class="btn-primary" (click)="regenerate()" [disabled]="loading()">
-          {{ loading() ? 'Generating…' : 'Regenerate' }}
+          {{ loading() ? ('sessions.generating' | t) : ('sessions.regenerate' | t) }}
         </button>
       </div>
     </header>
@@ -20,7 +20,7 @@
     @if (loading()) {
       <div class="status-note is-loading" role="status">
         <span class="status-spinner" aria-hidden="true"></span>
-        <span>Loading the saved timeline…</span>
+        <span>{{ 'sessions.loadingTheSavedTimeline' | t }}</span>
       </div>
     }
     @if (error()) {
@@ -28,8 +28,8 @@
     }
     @if (isStale() && timeline()) {
       <p class="status-note is-stale" role="status">
-        <span>The clinical input changed after this timeline was generated.</span>
-        <button type="button" class="btn-primary" (click)="regenerate()" [disabled]="loading()">Regenerate</button>
+        <span>{{ 'sessions.theClinicalInputChangedAfterThis' | t }}</span>
+        <button type="button" class="btn-primary" (click)="regenerate()" [disabled]="loading()">{{ 'sessions.regenerate' | t }}</button>
       </p>
     }
 
@@ -38,32 +38,32 @@
         <div class="generation-summary-main">
           <div class="generation-summary-heading">
             <span class="status-indicator" aria-hidden="true"></span>
-            <h2 id="timeline-summary-title">{{ isFallbackTimeline() ? 'Fallback chronology' : 'LLM generated' }}</h2>
+            <h2 id="timeline-summary-title">{{ isFallbackTimeline() ? ('sessions.fallbackChronology' | t) : ('sessions.llmGenerated' | t) }}</h2>
           </div>
-          <p>{{ generationNote() }} Model and generation details are stored with this timeline.</p>
+          <p>{{ 'sessions.modelAndGenerationDetailsAreStored' | t: { generationNote: generationNote() } }}</p>
           @if (generationErrorLabel(); as errorLabel) {
-            <p class="generation-diagnostic"><strong>Failure class:</strong> {{ errorLabel }}</p>
+            <p class="generation-diagnostic"><strong>{{ 'sessions.failureClass' | t }}</strong> {{ errorLabel }}</p>
           }
         </div>
         <dl class="summary-metadata">
           <div>
-            <dt>Clinical events</dt>
+            <dt>{{ 'sessions.clinicalEvents' | t }}</dt>
             <dd>{{ currentTimeline.events.length }}</dd>
           </div>
           <div>
-            <dt>Needs timing review</dt>
+            <dt>{{ 'sessions.needsTimingReview' | t }}</dt>
             <dd>{{ reviewEventsCount() }}</dd>
           </div>
           <div>
-            <dt>Date coverage</dt>
+            <dt>{{ 'sessions.dateCoverage' | t }}</dt>
             <dd>{{ rangeLabel() }}</dd>
           </div>
           <div>
-            <dt>Generation model</dt>
-            <dd>{{ currentTimeline.source_model || 'Not reported' }}</dd>
+            <dt>{{ 'sessions.generationModel' | t }}</dt>
+            <dd>{{ currentTimeline.source_model || ('sessions.notReported' | t) }}</dd>
           </div>
           <div>
-            <dt>Generated on</dt>
+            <dt>{{ 'sessions.generatedOn' | t }}</dt>
             <dd>{{ currentTimeline.generated_at | date: 'mediumDate' : undefined : locale() }}</dd>
           </div>
         </dl>
@@ -74,19 +74,19 @@
           <div class="toolbar-row">
             <div class="toolbar-title">
               <span class="section-kicker">{{ rangeLabel() }}</span>
-              <h2 id="chronology-title">Clinical chronology</h2>
+              <h2 id="chronology-title">{{ 'sessions.clinicalChronology' | t }}</h2>
             </div>
-            <div class="view-switch" role="group" aria-label="Timeline view">
+            <div class="view-switch" role="group" [attr.aria-label]="'sessions.timelineView' | t">
               <button type="button" [class.is-active]="viewMode() === 'list'" [attr.aria-pressed]="viewMode() === 'list'" (click)="setViewMode('list')">
-                <svg lucideList size="15" aria-hidden="true"></svg> List
+                <svg lucideList size="15" aria-hidden="true"></svg> {{ 'sessions.list' | t }}
               </button>
               <button type="button" [class.is-active]="viewMode() === 'horizontal'" [attr.aria-pressed]="viewMode() === 'horizontal'" (click)="setViewMode('horizontal')">
-                <svg lucideChartGantt size="15" aria-hidden="true"></svg> Timeline
+                <svg lucideChartGantt size="15" aria-hidden="true"></svg> {{ 'common.timeline' | t }}
               </button>
             </div>
           </div>
           <div class="toolbar-row">
-            <div class="category-filters" role="group" aria-label="Event categories">
+            <div class="category-filters" role="group" [attr.aria-label]="'sessions.eventCategories' | t">
               @for (category of categorySummaries(); track category.id) {
                 <button type="button" class="category-toggle" [class.is-hidden]="category.hidden" [attr.aria-pressed]="!category.hidden" (click)="toggleCategory(category.id)">
                   <span class="category-dot" [class]="'category-dot is-' + category.id" aria-hidden="true"></span>
@@ -95,26 +95,26 @@
               }
               <label class="check-control">
                 <input type="checkbox" [checked]="showUncertainEvents()" (change)="toggleUncertainEvents()">
-                <span>Show uncertain timing</span>
+                <span>{{ 'sessions.showUncertainTiming' | t }}</span>
               </label>
               <app-help-popover
-                ariaLabel="Explain timeline review controls"
-                title="Timeline review controls"
-                body="Switch between the list and the horizontal timeline, hide categories, or hide events with uncertain timing. Expand an event to review its source evidence, timing, and confidence. Dashed or hollow markers flag approximate or inferred dates."
+                [ariaLabel]="'sessions.explainTimelineReviewControls' | t"
+                [title]="'sessions.timelineReviewControls' | t"
+                [body]="'sessions.switchBetweenTheListAndThe' | t"
               ></app-help-popover>
             </div>
             <div class="toolbar-actions">
-              <span class="result-count"><strong>{{ visibleEventsCount() }}</strong> of {{ currentTimeline.events.length }} events</span>
+              <span class="result-count"><strong>{{ visibleEventsCount() }}</strong> {{ 'sessions.ofEvents' | t: { count: currentTimeline.events.length } }}</span>
               @if (viewMode() === 'list') {
                 @if (allExpanded()) {
-                  <button type="button" class="btn-quiet" (click)="collapseAll()"><svg lucideChevronsDownUp size="15" aria-hidden="true"></svg> Collapse all</button>
+                  <button type="button" class="btn-quiet" (click)="collapseAll()"><svg lucideChevronsDownUp size="15" aria-hidden="true"></svg> {{ 'sessions.collapseAll' | t }}</button>
                 } @else {
-                  <button type="button" class="btn-quiet" (click)="expandAll()"><svg lucideChevronsUpDown size="15" aria-hidden="true"></svg> Expand all</button>
+                  <button type="button" class="btn-quiet" (click)="expandAll()"><svg lucideChevronsUpDown size="15" aria-hidden="true"></svg> {{ 'sessions.expandAll' | t }}</button>
                 }
               }
-              <div class="event-navigation" role="group" aria-label="Event navigation">
-                <button type="button" class="btn-quiet" (click)="selectPreviousEvent()" [disabled]="!hasPreviousEvent()">Previous</button>
-                <button type="button" class="btn-quiet" (click)="selectNextEvent()" [disabled]="!hasNextEvent()">Next</button>
+              <div class="event-navigation" role="group" [attr.aria-label]="'sessions.eventNavigation' | t">
+                <button type="button" class="btn-quiet" (click)="selectPreviousEvent()" [disabled]="!hasPreviousEvent()">{{ 'common.previous' | t }}</button>
+                <button type="button" class="btn-quiet" (click)="selectNextEvent()" [disabled]="!hasNextEvent()">{{ 'common.next' | t }}</button>
               </div>
             </div>
           </div>
@@ -124,8 +124,8 @@
           @if (timelineGroups().length === 0) {
             <div class="empty-state">
               <span class="empty-state-icon" aria-hidden="true"><svg lucideFilterX size="28"></svg></span>
-              <h3>No events match these filters</h3>
-              <p>Show uncertain timing or re-enable a hidden category.</p>
+              <h3>{{ 'sessions.noEventsMatchTheseFilters' | t }}</h3>
+              <p>{{ 'sessions.showUncertainTimingOrReEnable' | t }}</p>
             </div>
           } @else if (viewMode() === 'list') {
             <div class="event-group-list">
@@ -149,12 +149,12 @@
                     <span class="event-category">{{ categoryLabel(event) }} · {{ eventDateLabel(event) }}</span>
                     <h3 id="selection-title">{{ event.title }}</h3>
                   </div>
-                  <button type="button" class="icon-button" aria-label="Close event details" (click)="clearSelection()"><svg lucideX size="16" aria-hidden="true"></svg></button>
+                  <button type="button" class="icon-button" [attr.aria-label]="'sessions.closeEventDetails' | t" (click)="clearSelection()"><svg lucideX size="16" aria-hidden="true"></svg></button>
                 </header>
                 <app-timeline-event-details [event]="event" [linkedEvents]="linkedEvents(event)" (linkedSelect)="selectEvent($event)"></app-timeline-event-details>
               </section>
             } @else if (datedGroups().length > 0) {
-              <p class="selection-hint">Select an event on the timeline to review its details and source evidence.</p>
+              <p class="selection-hint">{{ 'sessions.selectAnEventOnTheTimeline' | t }}</p>
             }
             @if (undatedGroup(); as group) {
               <ng-container [ngTemplateOutlet]="groupTemplate" [ngTemplateOutletContext]="{ $implicit: group }"></ng-container>
@@ -178,7 +178,7 @@
           <svg class="group-icon" lucideCircleHelp size="16" aria-hidden="true"></svg>
         }
         <span class="group-label">{{ group.label }}</span>
-        <span class="group-count">{{ group.events.length }} {{ group.events.length === 1 ? 'event' : 'events' }}</span>
+        <span class="group-count">{{ (group.events.length === 1 ? 'sessions.eventOne' : 'sessions.eventMany') | t: { count: group.events.length } }}</span>
         <span class="group-hint">{{ group.dateHint }}</span>
       </button>
     </h3>
@@ -206,13 +206,13 @@
                     <span class="event-flag is-neutral">{{ event.relative_time }}</span>
                   }
                   @if (!group.isUnanchored && isEventUncertain(event)) {
-                    <span class="event-flag">Approximate</span>
+                    <span class="event-flag">{{ 'sessions.approximate' | t }}</span>
                   }
                   @if (isDateInferred(event)) {
-                    <span class="event-flag">Inferred date</span>
+                    <span class="event-flag">{{ 'sessions.inferredDate2' | t }}</span>
                   }
                   @if (!hasEventEvidence(event)) {
-                    <span class="event-flag is-error">Missing evidence</span>
+                    <span class="event-flag is-error">{{ 'sessions.missingEvidence' | t }}</span>
                   }
                 </span>
                 <svg class="chevron" lucideChevronDown size="16" aria-hidden="true"></svg>

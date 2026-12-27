@@ -11,9 +11,12 @@ import {
   precisionLabel,
   timingLabel,
 } from '../timeline-presentation';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { t } from '../../../core/i18n/i18n';
 
 @Component({
   selector: 'app-timeline-event-details',
+  imports: [TranslatePipe],
   standalone: true,
   templateUrl: './timeline-event-details.component.html',
   styleUrl: './timeline-event-details.component.scss',
@@ -29,7 +32,7 @@ export class TimelineEventDetailsComponent {
     const event = this.event();
     const precision = precisionLabel(event.event_date);
     return event.date_certainty && event.date_certainty !== 'uncertain' && event.event_date
-      ? `${precision} · ${event.date_certainty}`
+      ? `${precision} · ${t(event.date_certainty === 'explicit' ? 'sessions.certaintyExplicit' : 'sessions.certaintyInferred')}`
       : precision;
   });
 

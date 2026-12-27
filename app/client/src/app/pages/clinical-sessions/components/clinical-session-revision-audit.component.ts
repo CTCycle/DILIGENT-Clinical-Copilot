@@ -14,21 +14,23 @@ import {
   formatRevisionStepSummary,
   revisionStatusTone,
 } from '../clinical-session-revision-display';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 @Component({
   selector: 'app-clinical-session-revision-audit',
+  imports: [TranslatePipe],
   standalone: true,
   template: `
-    <section class="clinical-session-revision-audit" aria-label="Revision audit">
+    <section class="clinical-session-revision-audit" [attr.aria-label]="'sessions.revisionAudit' | t">
       <div class="clinical-session-revision-audit-header">
         <div>
-          <p class="clinical-session-revision-eyebrow">Revision audit</p>
-          <h4>Process and saved outputs</h4>
-          <p>The trace records the model workflow; artifacts are the outputs retained for review.</p>
+          <p class="clinical-session-revision-eyebrow">{{ 'sessions.revisionAudit' | t }}</p>
+          <h4>{{ 'sessions.processAndSavedOutputs' | t }}</h4>
+          <p>{{ 'sessions.theTraceRecordsTheModelWorkflow' | t }}</p>
         </div>
-        <div class="clinical-session-revision-audit-counts" aria-label="Revision audit counts">
-          <span>{{ steps().length }} {{ steps().length === 1 ? 'step' : 'steps' }}</span>
-          <span>{{ artifacts().length }} {{ artifacts().length === 1 ? 'artifact' : 'artifacts' }}</span>
+        <div class="clinical-session-revision-audit-counts" [attr.aria-label]="'sessions.revisionAuditCounts' | t">
+          <span>{{ (steps().length === 1 ? 'sessions.stepCountOne' : 'sessions.stepCountMany') | t: { count: steps().length } }}</span>
+          <span>{{ (artifacts().length === 1 ? 'sessions.artifactCountOne' : 'sessions.artifactCountMany') | t: { count: artifacts().length } }}</span>
         </div>
       </div>
 
@@ -36,8 +38,8 @@ import {
         <section class="clinical-session-revision-audit-group" aria-labelledby="revision-agent-trace-heading">
           <div class="clinical-session-revision-audit-group-header">
             <div>
-              <p class="clinical-session-revision-eyebrow">Ordered workflow</p>
-              <h5 id="revision-agent-trace-heading">Agent trace</h5>
+              <p class="clinical-session-revision-eyebrow">{{ 'sessions.orderedWorkflow' | t }}</p>
+              <h5 id="revision-agent-trace-heading">{{ 'sessions.agentTrace' | t }}</h5>
             </div>
             <span class="clinical-session-revision-audit-count">{{ steps().length }}</span>
           </div>
@@ -70,15 +72,15 @@ import {
               }
             </ol>
           } @else {
-            <p class="clinical-session-revision-audit-empty">No process steps recorded yet.</p>
+            <p class="clinical-session-revision-audit-empty">{{ 'sessions.noProcessStepsRecordedYet' | t }}</p>
           }
         </section>
 
         <section class="clinical-session-revision-audit-group" aria-labelledby="revision-draft-artifacts-heading">
           <div class="clinical-session-revision-audit-group-header">
             <div>
-              <p class="clinical-session-revision-eyebrow">Persisted outputs</p>
-              <h5 id="revision-draft-artifacts-heading">Draft artifacts</h5>
+              <p class="clinical-session-revision-eyebrow">{{ 'sessions.persistedOutputs' | t }}</p>
+              <h5 id="revision-draft-artifacts-heading">{{ 'sessions.draftArtifacts' | t }}</h5>
             </div>
             <span class="clinical-session-revision-audit-count">{{ artifacts().length }}</span>
           </div>
@@ -105,7 +107,7 @@ import {
               }
             </ul>
           } @else {
-            <p class="clinical-session-revision-audit-empty">No draft artifacts recorded yet.</p>
+            <p class="clinical-session-revision-audit-empty">{{ 'sessions.noDraftArtifactsRecordedYet' | t }}</p>
           }
         </section>
       </div>

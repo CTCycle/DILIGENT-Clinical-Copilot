@@ -19,27 +19,29 @@ import {
 import { SESSION_STATUSES, sessionStatusLabel } from '../../../core/utils/session-status';
 import { CACHE_WINDOW_DAYS, SessionDatePreset } from '../clinical-session-filters';
 import { ClinicalSessionsStore } from '../clinical-sessions-store';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { MessageKey, t } from '../../../core/i18n/i18n';
 
 type Panel = 'status' | 'date';
 
-const DATE_PRESETS: ReadonlyArray<{ value: SessionDatePreset; label: string }> = [
-  { value: 'any', label: 'Any date' },
-  { value: 'today', label: 'Today' },
-  { value: 'last7', label: 'Last 7 days' },
-  { value: 'last30', label: 'Last 30 days' },
-  { value: 'custom', label: 'Custom range' },
+const DATE_PRESETS: ReadonlyArray<{ value: SessionDatePreset; label: MessageKey }> = [
+  { value: 'any', label: 'sessions.anyDate' },
+  { value: 'today', label: 'sessions.today' },
+  { value: 'last7', label: 'sessions.last7Days' },
+  { value: 'last30', label: 'sessions.last30Days' },
+  { value: 'custom', label: 'sessions.customRange' },
 ];
 
-const DATE_FIELDS: ReadonlyArray<{ value: InspectionSessionDateField; label: string }> = [
-  { value: 'created', label: 'Created' },
-  { value: 'updated', label: 'Updated' },
-  { value: 'visit', label: 'Visit date' },
+const DATE_FIELDS: ReadonlyArray<{ value: InspectionSessionDateField; label: MessageKey }> = [
+  { value: 'created', label: 'sessions.created2' },
+  { value: 'updated', label: 'sessions.updated2' },
+  { value: 'visit', label: 'sessions.visitDate' },
 ];
 
 @Component({
   selector: 'app-clinical-sessions-filters',
   standalone: true,
-  imports: [FormsModule, LucideCalendar, LucideChevronDown, LucideRefreshCw, LucideSearch, LucideX],
+  imports: [FormsModule, LucideCalendar, LucideChevronDown, LucideRefreshCw, LucideSearch, LucideX, TranslatePipe],
   templateUrl: './clinical-sessions-filters.component.html',
   styleUrl: './clinical-sessions-filters.component.scss',
 })
@@ -53,28 +55,29 @@ export class ClinicalSessionsFiltersComponent {
   readonly datePresets = DATE_PRESETS;
   readonly dateFields = DATE_FIELDS;
   readonly cacheDays = CACHE_WINDOW_DAYS;
-  readonly sortOptions: ReadonlyArray<{ value: InspectionSessionSort; label: string }> = [
-    { value: 'updated_desc', label: 'Recently updated' },
-    { value: 'created_desc', label: 'Newest first' },
-    { value: 'created_asc', label: 'Oldest first' },
+  readonly sortOptions: ReadonlyArray<{ value: InspectionSessionSort; label: MessageKey }> = [
+    { value: 'updated_desc', label: 'sessions.recentlyUpdated' },
+    { value: 'created_desc', label: 'sessions.newestFirst' },
+    { value: 'created_asc', label: 'sessions.oldestFirst' },
   ];
   readonly openPanel = signal<Panel | null>(null);
 
   readonly filters = this.store.filters;
   readonly statusSummary = computed(() => {
     const count = this.filters().statuses.length;
-    return count ? `Status · ${count}` : 'Status';
+    return count ? t('sessions.status', { count }) : t('common.status');
   });
   readonly hasChips = computed(() => (
     this.filters().statuses.length > 0 || this.filters().date.preset !== 'any'
   ));
   readonly dateChipLabel = computed(() => {
     const { field, preset, from, to } = this.filters().date;
-    const fieldLabel = DATE_FIELDS.find((option) => option.value === field)?.label ?? '';
+    const fieldKey = DATE_FIELDS.find((option) => option.value === field)?.label;
+    const presetKey = DATE_PRESETS.find((option) => option.value === preset)?.label;
     const range = preset === 'custom'
       ? `${from || '…'} – ${to || '…'}`
-      : DATE_PRESETS.find((option) => option.value === preset)?.label ?? '';
-    return `${fieldLabel}: ${range}`;
+      : presetKey ? t(presetKey) : '';
+    return `${fieldKey ? t(fieldKey) : ''}: ${range}`;
   });
 
   @HostListener('document:click', ['$event'])

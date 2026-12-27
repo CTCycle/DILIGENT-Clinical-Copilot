@@ -102,7 +102,7 @@ describe('clinical-session-preview', () => {
 
     expect(rows.map((row) => [row.name, row.inTherapy, row.inAnamnesis, row.temporalReference, row.bibliographyLabel])).toEqual([
       ['Ramipril', true, false, '2026-08-01', 'RxNav'],
-      ['Paracetamol', false, true, 'time not specified', 'No backend match'],
+      ['Paracetamol', false, true, '', ''],
     ]);
   });
 

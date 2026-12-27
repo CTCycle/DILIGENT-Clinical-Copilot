@@ -8,10 +8,12 @@ import {
   TerminologyResolutionStatus,
 } from '../../core/models/inspection-types';
 import { isRecord } from '../../core/utils';
+import { t } from '../../core/i18n/i18n';
 
 const TERMINOLOGY_STATUSES = new Set<TerminologyResolutionStatus>(['verified', 'probable', 'ambiguous', 'unresolved']);
 const ACCEPTED_DECISIONS = new Set(['accepted_verified', 'accepted_probable']);
 
+/** `temporalReference` and `bibliographyLabel` are empty when unknown; the view supplies the translated fallback. */
 export type DetectedDrugEvidence = {
   name: string;
   terminology: TerminologyResolution | null;
@@ -33,7 +35,7 @@ export type LabTimelineRow = {
 };
 
 export function previewReport(detail: ClinicalSessionDetail): string {
-  return detail.official_report_text?.trim() || 'No AI report preview is available for this session.';
+  return detail.official_report_text?.trim() || t('sessions.noAiReportPreviewIsAvailable');
 }
 
 export function buildPersistedDrugEvidence(detail: ClinicalSessionDetail): DetectedDrugEvidence[] {
@@ -53,7 +55,7 @@ export function buildPersistedDrugEvidence(detail: ClinicalSessionDetail): Detec
       inAnamnesis: textContainsDrug(sections.anamnesis, name),
       inTherapy: textContainsDrug(sections.therapy, name),
       temporalReference: drugTemporalReference(name, therapyDrugs),
-      bibliographyLabel: 'No backend match',
+      bibliographyLabel: '',
     };
     rows.set(key, next);
     return next;
@@ -87,7 +89,7 @@ function resolveDrugBibliographyLabel(row: Pick<DetectedDrugEvidence, 'liverTox'
     row.liverTox ? 'LiverTox' : null,
     row.rxNav ? 'RxNav' : null,
   ].filter((label): label is string => Boolean(label));
-  return labels.length ? labels.join(' + ') : 'No backend match';
+  return labels.join(' + ');
 }
 
 function drugTemporalReference(name: string, therapyDrugs: Record<string, unknown>[]): string {
@@ -99,7 +101,7 @@ function drugTemporalReference(name: string, therapyDrugs: Record<string, unknow
     const temporal = stringValue(record['temporal_classification']);
     if (temporal) return temporal.replace(/_/g, ' ');
   }
-  return 'time not specified';
+  return '';
 }
 
 function hasLiverToxEvidence(record: Record<string, unknown>): boolean {
@@ -190,8 +192,8 @@ export function previewDetectedDiseases(detail: ClinicalSessionDetail): string[]
 
 export function diseaseTemporalLabel(disease: string): string {
   const normalized = disease.toLowerCase();
-  if (normalized.includes('liver injury') || normalized.includes('hepatocellular')) return 'current concern';
-  return 'past history';
+  if (normalized.includes('liver injury') || normalized.includes('hepatocellular')) return t('sessions.currentConcern');
+  return t('sessions.pastHistory');
 }
 
 function labSourceLabel(source: string | null): string {
@@ -201,7 +203,7 @@ function labSourceLabel(source: string | null): string {
 
 export function previewLabTimeline(detail: ClinicalSessionDetail): LabTimelineRow[] {
   return recordArray(detail.result_payload['lab_timeline']).map((item) => ({
-    marker: stringValue(item['marker_name']) || 'Lab',
+    marker: stringValue(item['marker_name']) || '',
     value: stringValue(item['value']) || stringValue(item['value_text']) || 'N/A',
     unit: stringValue(item['unit']) || '',
     upperLimit: stringValue(item['upper_limit_normal']) || stringValue(item['upper_limit_text']) || 'N/A',

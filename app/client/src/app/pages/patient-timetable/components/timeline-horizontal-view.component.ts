@@ -16,6 +16,8 @@ import {
   TimelineCategory,
   TimelineEventGroup,
 } from '../timeline-presentation';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { t } from '../../../core/i18n/i18n';
 
 type HorizontalLane = {
   category: TimelineCategory;
@@ -36,7 +38,7 @@ type RangeBar = {
 @Component({
   selector: 'app-timeline-horizontal-view',
   standalone: true,
-  imports: [LucideChevronLeft, LucideChevronRight],
+  imports: [LucideChevronLeft, LucideChevronRight, TranslatePipe],
   templateUrl: './timeline-horizontal-view.component.html',
   styleUrl: './timeline-horizontal-view.component.scss',
 })
@@ -83,7 +85,7 @@ export class TimelineHorizontalViewComponent {
     const trackEnds = this.rangeBarsByLane().trackEnds;
     return this.categories().map((category, laneIndex) => ({
       category,
-      label: TIMELINE_CATEGORY_LABELS[category],
+      label: t(TIMELINE_CATEGORY_LABELS[category]),
       barTracks: trackEnds.get(laneIndex)?.length ?? 0,
       cells: this.columns().map((column) => column.events.filter((event) => eventCategory(event) === category)),
     }));
@@ -113,8 +115,8 @@ export class TimelineHorizontalViewComponent {
 
   chipLabel(event: InspectionTimelineEvent): string {
     const flags = [
-      this.isApproximate(event) ? 'approximate date' : '',
-      isDateInferred(event) ? 'inferred date' : '',
+      this.isApproximate(event) ? t('sessions.approximateDate') : '',
+      isDateInferred(event) ? t('sessions.inferredDate') : '',
     ].filter(Boolean).join(', ');
     return `${event.title}, ${eventDateLabel(event)}${flags ? `, ${flags}` : ''}`;
   }

@@ -13,12 +13,13 @@ import { JobMonitorService, isActiveJob } from '../../../core/services/job-monit
 import { JobSummary } from '../../../core/services/jobs-api';
 import { AgentsStateService, mayReflectAgentChange } from '../../../core/state/agents-state.service';
 import { formatUnknownError } from '../../../core/utils';
-import { locale } from '../../../core/i18n/i18n';
+import { locale, t } from '../../../core/i18n/i18n';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 @Component({
   selector: 'app-clinical-session-timeline-workspace',
   standalone: true,
-  imports: [CommonModule, ModalShellComponent, RouterLink],
+  imports: [CommonModule, ModalShellComponent, RouterLink, TranslatePipe],
   templateUrl: './clinical-session-timeline-workspace.component.html',
   styleUrl: './clinical-session-timeline-workspace.component.scss',
 })
@@ -36,7 +37,7 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
   readonly agentLoading = computed(() => this.agents.status() === 'loading');
   readonly agentError = computed(() => {
     const error = this.agents.error();
-    return error ? formatUnknownError(error, 'Unable to load agents.') : null;
+    return error ? formatUnknownError(error, t('sessions.unableToLoadAgents')) : null;
   });
   readonly timelineAgentId = signal<string | null>(null);
   readonly selectableAgents = computed(() => this.agents.selectableFor('timeline'));
@@ -83,7 +84,7 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     });
   }
 
-  readonly selectedConfigurationLabel = computed(() => this.modelName() || 'No Timeline model configured');
+  readonly selectedConfigurationLabel = computed(() => this.modelName() || t('sessions.noTimelineModelConfigured'));
   readonly canGenerate = computed(() => Boolean(this.modelName()) && !this.generationRunning() && !this.agentLoading() && !this.agentError());
   readonly sortedTimelinePreviews = computed(() => [...this.timelinePreviews()].sort((a, b) => Date.parse(b.generated_at) - Date.parse(a.generated_at)));
 
@@ -128,7 +129,7 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
       if (this.isCurrentTimeline(loadGeneration, sessionId)) this.timelinePreviews.set(payload.items);
     } catch (error) {
       if (this.isCurrentTimeline(loadGeneration, sessionId)) {
-        this.timelineListError.set(formatUnknownError(error, 'Unable to load timeline history.'));
+        this.timelineListError.set(formatUnknownError(error, t('sessions.unableToLoadTimelineHistory')));
       }
     } finally {
       if (this.isCurrentTimeline(loadGeneration, sessionId)) this.timelineListLoading.set(false);
@@ -139,7 +140,7 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     if (!this.canGenerate()) return;
     const sessionId = this.session.session_id;
     const loadGeneration = this.timelineLoadGeneration;
-    this.generationRunning.set(true); this.generationError.set(null); this.generationStatus.set('Starting timeline generation…'); this.generationProgress.set(0); this.generationProgressMessage.set('Preparing timeline generation');
+    this.generationRunning.set(true); this.generationError.set(null); this.generationStatus.set(t('sessions.startingTimelineGeneration')); this.generationProgress.set(0); this.generationProgressMessage.set(t('sessions.preparingTimelineGeneration'));
     try {
       const agent = this.agent();
       const response = await startInspectionSessionTimelineJob(sessionId, {
@@ -150,13 +151,13 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
       // The store keeps following the job even after the user moves to another session.
       this.jobs.track(response, { sessionId, resourceKey: `session_timeline:${sessionId}` });
       if (this.isCurrentTimeline(loadGeneration, sessionId)) {
-        this.generationJobId.set(response.job_id); this.generationCancellationState.set('idle'); this.generationStatus.set('Generating timeline…');
+        this.generationJobId.set(response.job_id); this.generationCancellationState.set('idle'); this.generationStatus.set(t('sessions.generatingTimeline'));
       }
     } catch (error) {
       // A refused start usually means a timeline already runs for this session: show that one.
       await this.jobs.refresh();
       if (this.isCurrentTimeline(loadGeneration, sessionId) && !this.activeJob()) {
-        this.generationRunning.set(false); this.generationStatus.set(null); this.generationCancellationState.set('idle'); this.generationError.set(formatUnknownError(error, 'Unable to start timeline generation.'));
+        this.generationRunning.set(false); this.generationStatus.set(null); this.generationCancellationState.set('idle'); this.generationError.set(formatUnknownError(error, t('sessions.unableToStartTimelineGeneration')));
       }
       // The agent may have changed or gone since it was loaded: refresh so a retry pins the current one.
       if (mayReflectAgentChange(error)) void this.agents.load({ force: true }).catch(() => undefined);
@@ -171,18 +172,18 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
 
     this.generationCancellationState.set('requesting');
     this.generationError.set(null);
-    this.generationStatus.set('Requesting timeline cancellation…');
+    this.generationStatus.set(t('sessions.requestingTimelineCancellation'));
     try {
       const response = await cancelInspectionSessionTimelineJob(sessionId, jobId);
       if (!this.isCurrentTimeline(loadGeneration, sessionId) && this.generationJobId() === jobId) return;
-      if (!response.success) throw new Error(response.message || 'Cancellation was not accepted.');
+      if (!response.success) throw new Error(response.message || t('sessions.cancellationWasNotAccepted'));
       this.generationCancellationState.set('requested');
-      this.generationStatus.set('Stopping timeline generation…');
+      this.generationStatus.set(t('sessions.stoppingTimelineGeneration'));
     } catch (error) {
       if (!this.isCurrentTimeline(loadGeneration, sessionId) && this.generationJobId() === jobId) return;
       this.generationCancellationState.set('idle');
-      this.generationStatus.set('Generating timeline…');
-      this.generationError.set(formatUnknownError(error, 'Unable to stop timeline generation.'));
+      this.generationStatus.set(t('sessions.generatingTimeline'));
+      this.generationError.set(formatUnknownError(error, t('sessions.unableToStopTimelineGeneration')));
       void this.jobs.refresh();
     }
   }
@@ -195,7 +196,7 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     const message = job.result?.['progress_message'] ?? job.message;
     if (typeof message === 'string' && message) this.generationProgressMessage.set(message);
     if (job.stop_requested) this.generationCancellationState.set('requested');
-    this.generationStatus.set(job.stop_requested ? 'Stopping timeline generation…' : 'Generating timeline…');
+    this.generationStatus.set(job.stop_requested ? t('sessions.stoppingTimelineGeneration') : t('sessions.generatingTimeline'));
   }
 
   /** Shows the outcome of a timeline that reached its final state. */
@@ -207,16 +208,16 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     if (job.status === 'completed') {
       this.generationProgress.set(100);
       this.generationStatus.set(job.result?.['generation_status'] === 'fallback'
-        ? 'Timeline saved with fallback chronology. Check event timing against the source.'
-        : 'Timeline generated and saved.');
+        ? t('sessions.timelineSavedWithFallbackChronologyCheck')
+        : t('sessions.timelineGeneratedAndSaved'));
       void this.loadTimelineHistory(this.session.session_id, this.timelineLoadGeneration);
     } else if (job.status === 'cancelled') {
-      this.generationStatus.set('Timeline generation cancelled.');
+      this.generationStatus.set(t('sessions.timelineGenerationCancelled'));
     } else {
       this.generationStatus.set(null);
       this.generationError.set(job.status === 'interrupted'
-        ? 'Timeline generation was interrupted because the application stopped.'
-        : job.error || 'Timeline generation did not complete.');
+        ? t('sessions.timelineGenerationWasInterruptedBecauseThe')
+        : job.error || t('sessions.timelineGenerationDidNotComplete'));
     }
   }
 
@@ -227,12 +228,12 @@ export class ClinicalSessionTimelineWorkspaceComponent implements OnInit, OnChan
     const preview = this.timelinePendingDeletion(); if (!preview?.timeline_id) return;
     this.deletingTimelineId.set(preview.timeline_id); this.deleteError.set(null);
     try { await deleteInspectionSessionTimeline(this.session.session_id, preview.timeline_id); this.timelinePreviews.update((items) => items.filter((item) => item.timeline_id !== preview.timeline_id)); this.timelinePendingDeletion.set(null); }
-    catch (error) { this.deleteError.set(formatUnknownError(error, 'Unable to delete timeline.')); }
+    catch (error) { this.deleteError.set(formatUnknownError(error, t('sessions.unableToDeleteTimeline'))); }
     finally { this.deletingTimelineId.set(null); }
   }
 
-  timelineProviderLabel(preview: InspectionSessionTimelinePreview): string { return preview.source_kind === 'cloud' ? preview.model_provider || 'Cloud provider not recorded' : 'Local'; }
-  timelineModelLabel(preview: InspectionSessionTimelinePreview): string { return preview.source_model || 'Model not recorded'; }
-  timelineQualityLabel(preview: InspectionSessionTimelinePreview): string { return preview.generation_status === 'fallback' ? 'Fallback chronology' : 'LLM generated'; }
+  timelineProviderLabel(preview: InspectionSessionTimelinePreview): string { return preview.source_kind === 'cloud' ? preview.model_provider || t('sessions.cloudProviderNotRecorded') : t('sessions.local'); }
+  timelineModelLabel(preview: InspectionSessionTimelinePreview): string { return preview.source_model || t('sessions.modelNotRecorded'); }
+  timelineQualityLabel(preview: InspectionSessionTimelinePreview): string { return preview.generation_status === 'fallback' ? t('sessions.fallbackChronology') : t('sessions.llmGenerated'); }
 
 }

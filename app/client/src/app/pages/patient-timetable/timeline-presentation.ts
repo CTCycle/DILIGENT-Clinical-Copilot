@@ -3,13 +3,13 @@
 
 import { computed } from '@angular/core';
 
-import { locale } from '../../core/i18n/i18n';
+import { MessageKey, locale, t } from '../../core/i18n/i18n';
 import {
   InspectionTimelineEvent,
   InspectionTimelineEventType,
   InspectionTimelineTimingType,
 } from '../../core/models/inspection-types';
-import { dayToUtcDate, normalizeTimelineDate, NormalizedTimelineDate } from './timeline-date';
+import { dayToUtcDate, normalizeTimelineDate, NormalizedTimelineDate, TimelineDatePrecision } from './timeline-date';
 
 export type TimelineCategory = 'clinical' | 'therapy' | 'labs' | 'other';
 export type TimelineViewMode = 'list' | 'horizontal';
@@ -26,11 +26,11 @@ export type TimelineEventGroup = {
 
 export const TIMELINE_CATEGORIES: readonly TimelineCategory[] = ['clinical', 'therapy', 'labs', 'other'];
 
-export const TIMELINE_CATEGORY_LABELS: Record<TimelineCategory, string> = {
-  clinical: 'Clinical',
-  therapy: 'Medications',
-  labs: 'Laboratory',
-  other: 'Other',
+export const TIMELINE_CATEGORY_LABELS: Record<TimelineCategory, MessageKey> = {
+  clinical: 'sessions.clinical',
+  therapy: 'sessions.medications',
+  labs: 'sessions.laboratory',
+  other: 'sessions.other',
 };
 
 const CATEGORY_BY_TYPE: Record<InspectionTimelineEventType, TimelineCategory> = {
@@ -47,13 +47,19 @@ const CATEGORY_COLORS: Record<TimelineCategory, string> = {
   other: 'var(--color-chart-other)',
 };
 
-const TIMING_LABELS: Record<InspectionTimelineTimingType, string> = {
-  explicit_date: 'Explicit date',
-  relative: 'Relative timing',
-  duration: 'Duration',
-  recurring: 'Recurring',
-  uncertain: 'Uncertain timing',
-  ordering: 'Relative order',
+const TIMING_LABELS: Record<InspectionTimelineTimingType, MessageKey> = {
+  explicit_date: 'sessions.explicitDate',
+  relative: 'sessions.relativeTiming',
+  duration: 'sessions.duration',
+  recurring: 'sessions.recurring',
+  uncertain: 'sessions.uncertainTiming',
+  ordering: 'sessions.relativeOrder',
+};
+
+const PRECISION_LABELS: Record<TimelineDatePrecision, MessageKey> = {
+  day: 'sessions.dayPrecision',
+  month: 'sessions.monthPrecision',
+  year: 'sessions.yearPrecision',
 };
 
 function createFormatters(tag: string) {
@@ -75,16 +81,17 @@ export function eventColor(event: InspectionTimelineEvent): string {
 }
 
 export function timingLabel(value: InspectionTimelineTimingType): string {
-  return TIMING_LABELS[value] ?? value;
+  const label = TIMING_LABELS[value];
+  return label ? t(label) : value;
 }
 
 export function confidenceLabel(value: number | null): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return 'Not scored';
-  if (value >= 0.9) return 'Very high';
-  if (value >= 0.75) return 'High';
-  if (value >= 0.55) return 'Moderate';
-  if (value >= 0.35) return 'Low';
-  return 'Very low';
+  if (typeof value !== 'number' || !Number.isFinite(value)) return t('sessions.notScored');
+  if (value >= 0.9) return t('sessions.veryHigh');
+  if (value >= 0.75) return t('sessions.high');
+  if (value >= 0.55) return t('sessions.moderate');
+  if (value >= 0.35) return t('sessions.low');
+  return t('sessions.veryLow');
 }
 
 export function formatTimelineDate(value: NormalizedTimelineDate, edge: 'start' | 'end' = 'start'): string {
@@ -100,7 +107,7 @@ export function formatMonth(value: Date): string {
 
 export function eventDateLabel(event: InspectionTimelineEvent): string {
   const start = normalizeTimelineDate(event.event_date);
-  if (!start) return 'Date not reported';
+  if (!start) return t('sessions.dateNotReported');
   const end = normalizeTimelineDate(event.event_date_end ?? null);
   const label = formatTimelineDate(start);
   return end && end.startDay > start.startDay ? `${label} – ${formatTimelineDate(end, 'end')}` : label;
@@ -109,15 +116,17 @@ export function eventDateLabel(event: InspectionTimelineEvent): string {
 export function eventDateSummary(event: InspectionTimelineEvent): string {
   const start = normalizeTimelineDate(event.event_date);
   const extracted = event.extracted_timing_text || event.relative_time;
-  if (!start) return extracted ? `No canonical date · ${extracted}` : 'No canonical date reported';
+  if (!start) return extracted ? t('sessions.noCanonicalDate', { extracted }) : t('sessions.noCanonicalDateReported');
   let summary = eventDateLabel(event);
-  if (start.precision !== 'day') summary += ` · ${start.precision}-level date`;
+  if (start.precision !== 'day') {
+    summary += ` · ${t(start.precision === 'month' ? 'sessions.monthLevelDate' : 'sessions.yearLevelDate')}`;
+  }
   return extracted && extracted !== event.event_date ? `${summary} · ${extracted}` : summary;
 }
 
 export function precisionLabel(value: string | null): string {
   const precision = normalizeTimelineDate(value)?.precision;
-  return precision ? `${precision[0].toUpperCase()}${precision.slice(1)} precision` : 'Not reported';
+  return precision ? t(PRECISION_LABELS[precision]) : t('sessions.notReported');
 }
 
 export function isEventUncertain(event: InspectionTimelineEvent): boolean {

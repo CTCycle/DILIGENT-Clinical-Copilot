@@ -1,62 +1,62 @@
 <div class="timeline-workspace">
-  <section class="timeline-generate" aria-label="Timeline generation">
+  <section class="timeline-generate" [attr.aria-label]="'sessions.timelineGeneration' | t">
     <div class="timeline-section-heading" data-guidance-target="timeline-generation-controls">
-      <h4>Generate a patient timeline</h4>
-      <p>Uses the Timeline model of the selected agent.</p>
+      <h4>{{ 'sessions.generateAPatientTimeline' | t }}</h4>
+      <p>{{ 'sessions.usesTheTimelineModelOfThe' | t }}</p>
     </div>
-    <p class="timeline-loading" aria-live="polite" [class.is-hidden]="!agentLoading()">Loading agents…</p>
+    <p class="timeline-loading" aria-live="polite" [class.is-hidden]="!agentLoading()">{{ 'sessions.loadingAgents' | t }}</p>
     @if (agentError()) {
       <p class="is-error" role="alert">{{ agentError() }}</p>
-      <button type="button" class="btn btn-secondary" (click)="loadDefaultAgent()">Retry</button>
+      <button type="button" class="btn btn-secondary" (click)="loadDefaultAgent()">{{ 'common.retry' | t }}</button>
     }
     <div class="timeline-generate-row">
       @if (selectableAgents().length > 1) {
         <label class="timeline-agent-select">
-          <span>Agent</span>
-          <select aria-label="Timeline agent" [disabled]="generationRunning()"
+          <span>{{ 'sessions.agent' | t }}</span>
+          <select [attr.aria-label]="'sessions.timelineAgent' | t" [disabled]="generationRunning()"
             (change)="timelineAgentId.set($any($event.target).value || null)">
             @for (option of selectableAgents(); track option.id) {
-              <option [value]="option.id" [selected]="option.id === agent()?.id">{{ agents.displayName(option) }}{{ option.is_default ? ' (default)' : '' }}</option>
+              <option [value]="option.id" [selected]="option.id === agent()?.id">{{ agents.displayName(option) }}{{ option.is_default ? ('sessions.default' | t) : '' }}</option>
             }
           </select>
         </label>
       }
       <p class="timeline-configured-model">
-        <span>Timeline model</span>
+        <span>{{ 'sessions.timelineModel' | t }}</span>
         <strong>{{ selectedConfigurationLabel() }}</strong>
-        <a class="timeline-config-link" [routerLink]="['/agents']">Manage agents</a>
+        <a class="timeline-config-link" [routerLink]="['/agents']">{{ 'sessions.manageAgents' | t }}</a>
       </p>
-      <button type="button" class="btn btn-primary" (click)="generateTimeline()" [disabled]="!canGenerate()">{{ generationRunning() ? 'Generating timeline…' : 'Generate Timeline' }}</button>
+      <button type="button" class="btn btn-primary" (click)="generateTimeline()" [disabled]="!canGenerate()">{{ generationRunning() ? ('sessions.generatingTimeline' | t) : ('sessions.generateTimeline' | t) }}</button>
     </div>
     @if (agentNotice(); as notice) { <p class="timeline-status" role="status">{{ notice }}</p> }
     @if (generationStatus()) { <p class="timeline-status" aria-live="polite">{{ generationStatus() }}</p> }
     @if (generationError()) { <p class="is-error" role="alert">{{ generationError() }}</p> }
   </section>
 
-  <section class="timeline-history" aria-label="Generated timelines">
+  <section class="timeline-history" [attr.aria-label]="'sessions.generatedTimelines' | t">
     <header class="timeline-section-heading timeline-history-heading">
-      <h4>Generated timelines</h4>
+      <h4>{{ 'sessions.generatedTimelines' | t }}</h4>
       <span class="timeline-count" aria-live="polite">
-        @if (timelineListLoading() && timelinePreviews().length) { Refreshing… · }
-        {{ sortedTimelinePreviews().length }} saved
+        @if (timelineListLoading() && timelinePreviews().length) { {{ 'sessions.refreshing' | t }} }
+        {{ 'sessions.saved' | t: { count: sortedTimelinePreviews().length } }}
       </span>
     </header>
-    @if (timelineListLoading() && !timelinePreviews().length && !generationJobId()) { <p>Loading timeline history…</p> }
+    @if (timelineListLoading() && !timelinePreviews().length && !generationJobId()) { <p>{{ 'sessions.loadingTimelineHistory' | t }}</p> }
     @else if (timelineListError()) { <p class="is-error" role="alert">{{ timelineListError() }}</p> }
     @else {
       @if (generationJobId()) {
         <article class="timeline-row timeline-progress-row" aria-live="polite">
           <div class="timeline-row-content">
-            <div class="timeline-row-heading"><strong>Timeline being generated</strong><span>{{ generationProgress() | number:'1.0-0' }}%</span></div>
-            <p class="timeline-row-title">{{ generationProgressMessage() || 'Preparing timeline…' }}</p>
-            <progress class="timeline-progress" max="100" [value]="generationProgress()" aria-label="Timeline generation progress"></progress>
+            <div class="timeline-row-heading"><strong>{{ 'sessions.timelineBeingGenerated' | t }}</strong><span>{{ generationProgress() | number:'1.0-0' }}%</span></div>
+            <p class="timeline-row-title">{{ generationProgressMessage() || ('sessions.preparingTimeline' | t) }}</p>
+            <progress class="timeline-progress" max="100" [value]="generationProgress()" [attr.aria-label]="'sessions.timelineGenerationProgress' | t"></progress>
           </div>
           <div class="timeline-actions">
             @if (generationCancellationState() === 'idle') {
-              <span class="timeline-progress-status">In progress</span>
-              <button type="button" class="btn btn-secondary" (click)="cancelTimelineGeneration()" aria-label="Stop timeline generation">Stop</button>
+              <span class="timeline-progress-status">{{ 'sessions.inProgress' | t }}</span>
+              <button type="button" class="btn btn-secondary" (click)="cancelTimelineGeneration()" [attr.aria-label]="'sessions.stopTimelineGeneration' | t">{{ 'sessions.stop' | t }}</button>
             } @else {
-              <span class="timeline-progress-status" aria-live="polite">Stopping…</span>
+              <span class="timeline-progress-status" aria-live="polite">{{ 'sessions.stopping' | t }}</span>
             }
           </div>
         </article>
@@ -67,25 +67,25 @@
           <article class="timeline-row" role="listitem">
             <div class="timeline-row-content">
               <div class="timeline-row-heading">
-                <strong>Timeline #{{ preview.timeline_id }}</strong>
+                <strong>{{ 'sessions.timeline' | t: { timelineId: preview.timeline_id } }}</strong>
                 <small>{{ timelineQualityLabel(preview) }}</small>
               </div>
-              <p class="timeline-row-title">{{ preview.title || 'No event title available' }}</p>
+              <p class="timeline-row-title">{{ preview.title || ('sessions.noEventTitleAvailable' | t) }}</p>
               @if (preview.is_stale) {
                 <p class="timeline-stale" role="status">
-                  The clinical input changed after this timeline was generated.
-                  <button type="button" class="timeline-stale-action" (click)="generateTimeline()" [disabled]="!canGenerate()">Regenerate</button>
+                  {{ 'sessions.theClinicalInputChangedAfterThis' | t }}
+                  <button type="button" class="timeline-stale-action" (click)="generateTimeline()" [disabled]="!canGenerate()">{{ 'sessions.regenerate' | t }}</button>
                 </p>
               }
               <div class="timeline-row-summary">
                 <span>{{ preview.generated_at | date:'mediumDate':undefined:locale() }}</span>
-                <span>{{ preview.source_kind === 'cloud' ? 'Cloud' : 'Local' }} · {{ timelineProviderLabel(preview) }} · {{ timelineModelLabel(preview) }}</span>
-                <span>{{ preview.event_count }} events · {{ preview.source_evidence_event_count }} with evidence</span>
+                <span>{{ preview.source_kind === 'cloud' ? ('sessions.cloud' | t) : ('sessions.local' | t) }} · {{ timelineProviderLabel(preview) }} · {{ timelineModelLabel(preview) }}</span>
+                <span>{{ 'sessions.eventsWithEvidence' | t: { eventCount: preview.event_count, sourceEvidenceEventCount: preview.source_evidence_event_count } }}</span>
               </div>
             </div>
             <div class="timeline-actions">
-              <button class="btn btn-secondary timeline-action-icon" type="button" (click)="openTimeline(preview)" aria-label="Open timeline" title="Open timeline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></button>
-              <button class="btn btn-danger timeline-action-icon" type="button" (click)="requestTimelineDeletion(preview)" aria-label="Delete timeline" title="Delete timeline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></button>
+              <button class="btn btn-secondary timeline-action-icon" type="button" (click)="openTimeline(preview)" [attr.aria-label]="'sessions.openTimeline' | t" [title]="'sessions.openTimeline' | t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></button>
+              <button class="btn btn-danger timeline-action-icon" type="button" (click)="requestTimelineDeletion(preview)" [attr.aria-label]="'sessions.deleteTimeline' | t" [title]="'sessions.deleteTimeline' | t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></button>
             </div>
           </article>
         }
@@ -93,16 +93,16 @@
       }
       @else if (!generationJobId()) {
         <div class="timeline-empty-guidance" role="note">
-          <strong>No generated timelines yet.</strong>
-          <p>Select <strong>Generate Timeline</strong> to create and save a timeline with the configured model.</p>
+          <strong>{{ 'sessions.noGeneratedTimelinesYet' | t }}</strong>
+          <p>{{ 'sessions.select' | t }} <strong>{{ 'sessions.generateTimeline' | t }}</strong> {{ 'sessions.toCreateAndSaveATimeline' | t }}</p>
         </div>
       }
     }
   </section>
 </div>
 
-<app-modal-shell [isOpen]="timelinePendingDeletion() !== null" title="Delete timeline" [footer]="true" (close)="cancelTimelineDeletion()">
-  @if (timelinePendingDeletion(); as preview) { <p>Delete Timeline #{{ preview.timeline_id }} generated {{ preview.generated_at | date:'medium':undefined:locale() }} with {{ timelineProviderLabel(preview) }} · {{ timelineModelLabel(preview) }}?</p><p>This cannot be undone.</p> }
+<app-modal-shell [isOpen]="timelinePendingDeletion() !== null" [title]="'sessions.deleteTimeline' | t" [footer]="true" (close)="cancelTimelineDeletion()">
+  @if (timelinePendingDeletion(); as preview) { <p>{{ 'sessions.deleteTimelineGeneratedWith' | t: { timelineId: preview.timeline_id, generatedAt: (preview.generated_at | date:'medium':undefined:locale()), preview: timelineProviderLabel(preview), preview2: timelineModelLabel(preview) } }}</p><p>{{ 'sessions.thisCannotBeUndone' | t }}</p> }
   @if (deleteError()) { <p class="is-error" role="alert">{{ deleteError() }}</p> }
-  <div modal-footer><button type="button" class="btn btn-secondary" (click)="cancelTimelineDeletion()" [disabled]="deletingTimelineId() !== null">Cancel</button><button type="button" class="btn btn-danger" (click)="confirmTimelineDeletion()" [disabled]="deletingTimelineId() !== null">{{ deletingTimelineId() !== null ? 'Deleting…' : 'Delete Timeline' }}</button></div>
+  <div modal-footer><button type="button" class="btn btn-secondary" (click)="cancelTimelineDeletion()" [disabled]="deletingTimelineId() !== null">{{ 'common.cancel' | t }}</button><button type="button" class="btn btn-danger" (click)="confirmTimelineDeletion()" [disabled]="deletingTimelineId() !== null">{{ deletingTimelineId() !== null ? ('sessions.deleting' | t) : ('sessions.deleteTimeline2' | t) }}</button></div>
 </app-modal-shell>

@@ -2,29 +2,30 @@
 // Licensed under the GNU General Public License, version 3 or later.
 
 import type { RevisionArtifact, RevisionPipelineStep } from '../../core/models/revision-types';
+import { MessageKey, t } from '../../core/i18n/i18n';
 
 export type RevisionAuditStatusTone = 'success' | 'warning' | 'error' | 'neutral';
 
-const ARTIFACT_LABELS: Readonly<Record<string, string>> = {
-  revision_agent_context: 'Revision context',
-  revision_agent_issue_scan: 'Issue scan',
-  revision_agent_plan: 'Revision plan',
-  revision_agent_tool_trace: 'Tool trace',
-  revision_agent_draft_report: 'Generated draft',
-  revision_agent_draft_report_repair: 'Repair draft',
-  revision_agent_qa: 'Quality review',
-  revision_agent_qa_repair: 'Repair quality review',
+const ARTIFACT_LABELS: Readonly<Record<string, MessageKey>> = {
+  revision_agent_context: 'sessions.revisionContext',
+  revision_agent_issue_scan: 'sessions.issueScan',
+  revision_agent_plan: 'sessions.revisionPlan',
+  revision_agent_tool_trace: 'sessions.toolTrace',
+  revision_agent_draft_report: 'sessions.generatedDraft',
+  revision_agent_draft_report_repair: 'sessions.repairDraft',
+  revision_agent_qa: 'sessions.qualityReview',
+  revision_agent_qa_repair: 'sessions.repairQualityReview',
 };
 
-const ARTIFACT_PURPOSES: Readonly<Record<string, string>> = {
-  revision_agent_context: 'Context assembled for the revision run.',
-  revision_agent_issue_scan: 'Initial issues and tool intents identified for review.',
-  revision_agent_plan: 'Plan used to guide the revision tasks.',
-  revision_agent_tool_trace: 'Recorded tool interactions used during revision.',
-  revision_agent_draft_report: 'Proposed report retained for human review.',
-  revision_agent_draft_report_repair: 'Evidence-focused repair candidate retained before its follow-up quality review.',
-  revision_agent_qa: 'Quality checks applied to the generated draft.',
-  revision_agent_qa_repair: 'Follow-up quality checks applied after the bounded repair attempt.',
+const ARTIFACT_PURPOSES: Readonly<Record<string, MessageKey>> = {
+  revision_agent_context: 'sessions.contextAssembledForTheRevisionRun',
+  revision_agent_issue_scan: 'sessions.initialIssuesAndToolIntentsIdentified',
+  revision_agent_plan: 'sessions.planUsedToGuideTheRevision',
+  revision_agent_tool_trace: 'sessions.recordedToolInteractionsUsedDuringRevision',
+  revision_agent_draft_report: 'sessions.proposedReportRetainedForHumanReview',
+  revision_agent_draft_report_repair: 'sessions.evidenceFocusedRepairCandidateRetainedBefore',
+  revision_agent_qa: 'sessions.qualityChecksAppliedToTheGenerated',
+  revision_agent_qa_repair: 'sessions.followUpQualityChecksAppliedAfter',
 };
 
 function normalizedStatus(status: string | null | undefined): string {
@@ -41,31 +42,31 @@ function humanize(value: string | null | undefined, fallback: string): string {
   return normalized.replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
-function countLabel(value: unknown, singular: string, plural: string): string | null {
+function countLabel(value: unknown, singular: MessageKey, plural: MessageKey): string | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   const count = Math.max(0, Math.round(value));
-  return `${count} ${count === 1 ? singular : plural}`;
+  return t(count === 1 ? singular : plural, { count });
 }
 
 export function formatRevisionStepLabel(step: RevisionPipelineStep): string {
   const stepName = step.step_name.trim();
-  if (stepName === 'revision_agent_issue_scan') return 'Issue scan';
-  if (stepName === 'revision_agent_planner') return 'Revision planning';
-  if (stepName === 'revision_agent_editor') return 'Report editor';
-  if (stepName === 'revision_agent_qa') return 'Quality review';
+  if (stepName === 'revision_agent_issue_scan') return t('sessions.issueScan');
+  if (stepName === 'revision_agent_planner') return t('sessions.revisionPlanning');
+  if (stepName === 'revision_agent_editor') return t('sessions.reportEditor');
+  if (stepName === 'revision_agent_qa') return t('sessions.qualityReview');
   const taskMatch = /^revision_agent_task_(\d+)$/.exec(stepName);
-  if (taskMatch) return `Revision task ${taskMatch[1]}`;
-  return humanize(stepName, 'Revision step');
+  if (taskMatch) return t('sessions.revisionTask', { taskMatch: taskMatch[1] });
+  return humanize(stepName, t('sessions.revisionStep'));
 }
 
 export function formatRevisionFailure(steps: RevisionPipelineStep[], jobError?: string | null): string {
   const failedStep = steps.filter((step) => normalizedStatus(step.status) === 'failed').at(-1);
   const stage = failedStep
-    ? `Revision failed during ${formatRevisionStepLabel(failedStep).toLowerCase()}.`
-    : 'Revision failed.';
+    ? t('sessions.revisionFailedDuring', { failedStep: formatRevisionStepLabel(failedStep).toLowerCase() })
+    : t('sessions.revisionFailed');
   const stepError = failedStep?.error?.['message'];
   const reason = typeof stepError === 'string' && stepError.trim() ? stepError.trim() : jobError?.trim();
-  const recovery = 'Check the review agent’s model settings or select another agent, then choose Start revision.';
+  const recovery = t('sessions.checkTheReviewAgentsModelSettings');
   return [stage, reason, recovery].filter(Boolean).join(' ');
 }
 
@@ -74,16 +75,16 @@ export function formatRevisionStepMeta(step: RevisionPipelineStep): string {
   const stepIndex = Number(step.step_index);
   const stepCount = Number(step.step_count);
   if (Number.isFinite(stepIndex) && Number.isFinite(stepCount) && stepCount > 0) {
-    parts.push(`Step ${Math.max(1, Math.round(stepIndex))} of ${Math.round(stepCount)}`);
+    parts.push(t('sessions.stepOf', { stepIndex: Math.max(1, Math.round(stepIndex)), stepCount: Math.round(stepCount) }));
   } else if (Number.isFinite(stepIndex)) {
-    parts.push(`Step ${Math.max(1, Math.round(stepIndex))}`);
+    parts.push(t('sessions.step', { stepIndex: Math.max(1, Math.round(stepIndex)) }));
   }
 
   const attempt = Number(step.attempt_number);
-  if (Number.isFinite(attempt) && attempt > 1) parts.push(`Attempt ${Math.round(attempt)}`);
+  if (Number.isFinite(attempt) && attempt > 1) parts.push(t('sessions.attempt', { attempt: Math.round(attempt) }));
   const retryCount = Number(step.retry_count);
   if (Number.isFinite(retryCount) && retryCount > 0) {
-    parts.push(`${Math.round(retryCount)} ${retryCount === 1 ? 'retry' : 'retries'}`);
+    parts.push(t(retryCount === 1 ? 'sessions.retryOne' : 'sessions.retryMany', { count: Math.round(retryCount) }));
   }
   return parts.join(' · ');
 }
@@ -92,9 +93,9 @@ export function formatRevisionStepSummary(step: RevisionPipelineStep): string | 
   const summary = step.output_summary;
   if (!summary) return null;
   const parts = [
-    countLabel(summary['issue_count'], 'issue', 'issues'),
-    countLabel(summary['tool_intent_count'], 'tool intent', 'tool intents'),
-    countLabel(summary['tool_call_count'], 'tool call', 'tool calls'),
+    countLabel(summary['issue_count'], 'sessions.issueOne', 'sessions.issueMany'),
+    countLabel(summary['tool_intent_count'], 'sessions.toolIntentOne', 'sessions.toolIntentMany'),
+    countLabel(summary['tool_call_count'], 'sessions.toolCallOne', 'sessions.toolCallMany'),
   ].filter((value): value is string => Boolean(value));
   return parts.length ? parts.join(' · ') : null;
 }
@@ -102,23 +103,24 @@ export function formatRevisionStepSummary(step: RevisionPipelineStep): string | 
 export function formatRevisionArtifactLabel(artifact: RevisionArtifact): string {
   const key = artifact.artifact_key?.trim() || '';
   return ARTIFACT_LABELS[key]
-    || humanize(key || artifact.entity_name || artifact.artifact_kind, 'Artifact');
+    ? t(ARTIFACT_LABELS[key])
+    : humanize(key || artifact.entity_name || artifact.artifact_kind, t('sessions.artifact'));
 }
 
 export function formatRevisionArtifactPurpose(artifact: RevisionArtifact): string {
   const key = artifact.artifact_key?.trim() || '';
-  if (ARTIFACT_PURPOSES[key]) return ARTIFACT_PURPOSES[key];
+  if (ARTIFACT_PURPOSES[key]) return t(ARTIFACT_PURPOSES[key]);
   if (artifact.entity_name?.trim()) {
-    return `${humanize(artifact.artifact_kind, 'Persisted output')} for ${artifact.entity_name.trim()}.`;
+    return t('sessions.for', { artifactKind: humanize(artifact.artifact_kind, t('sessions.persistedOutput')), entityName: artifact.entity_name.trim() });
   }
-  return 'Persisted output retained from the revision run.';
+  return t('sessions.persistedOutputRetainedFromTheRevision');
 }
 
 export function formatRevisionArtifactMeta(artifact: RevisionArtifact): string {
   const parts: string[] = [];
-  if (artifact.artifact_kind?.trim()) parts.push(humanize(artifact.artifact_kind, 'Artifact'));
-  if (artifact.entity_type?.trim()) parts.push(humanize(artifact.entity_type, 'Entity'));
-  if (artifact.schema_version?.trim()) parts.push(`Schema ${artifact.schema_version.trim()}`);
+  if (artifact.artifact_kind?.trim()) parts.push(humanize(artifact.artifact_kind, t('sessions.artifact')));
+  if (artifact.entity_type?.trim()) parts.push(humanize(artifact.entity_type, t('sessions.entity')));
+  if (artifact.schema_version?.trim()) parts.push(t('sessions.schema', { schemaVersion: artifact.schema_version.trim() }));
   return parts.join(' · ');
 }
 
@@ -126,36 +128,36 @@ export function formatRevisionStatusLabel(status: string | null | undefined): st
   switch (normalizedStatus(status)) {
     case 'completed':
     case 'complete':
-      return 'Completed';
+      return t('common.completed');
     case 'running':
     case 'started':
-      return 'In progress';
+      return t('sessions.inProgress');
     case 'pending':
     case 'queued':
-      return 'Queued';
+      return t('common.queued');
     case 'failed':
     case 'error':
-      return 'Failed';
+      return t('common.failed');
     case 'cancelled':
-      return 'Cancelled';
+      return t('common.cancelled');
     case 'qa_failed':
-      return 'QA failed';
+      return t('sessions.qaFailed');
     case 'passed':
     case 'qa_passed':
     case 'llm_qa_passed':
-      return 'Passed';
+      return t('sessions.passed');
     case 'requires_human_review':
-      return 'Human review required';
+      return t('sessions.humanReviewRequired');
     case 'under_review':
-      return 'Under review';
+      return t('sessions.underReview');
     case 'derived':
-      return 'Derived';
+      return t('sessions.derived');
     case 'pending_qa':
-      return 'Pending QA';
+      return t('sessions.pendingQa');
     case '':
-      return 'Recorded';
+      return t('sessions.recorded');
     default:
-      return humanize(status, 'Recorded');
+      return humanize(status, t('sessions.recorded'));
   }
 }
 
@@ -191,5 +193,5 @@ export function formatRevisionAgentProvenance(configuration: Record<string, unkn
   if (agent === null || typeof agent !== 'object') return null;
   const { agent_name: name, agent_revision: revision } = agent as Record<string, unknown>;
   if (typeof name !== 'string' || !name.trim()) return null;
-  return typeof revision === 'number' ? `${name.trim()} · revision ${revision}` : name.trim();
+  return typeof revision === 'number' ? t('sessions.revision', { value: name.trim(), revision }) : name.trim();
 }

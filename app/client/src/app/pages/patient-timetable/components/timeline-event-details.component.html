@@ -7,42 +7,42 @@
   }
   <dl class="details-grid">
     <div>
-      <dt>Date</dt>
+      <dt>{{ 'sessions.date' | t }}</dt>
       <dd>{{ dateSummary() }}</dd>
     </div>
     <div>
-      <dt>Timing</dt>
+      <dt>{{ 'sessions.timing' | t }}</dt>
       <dd>{{ timingLabel(item.timing_type) }}</dd>
     </div>
     <div>
-      <dt>Date precision</dt>
+      <dt>{{ 'sessions.datePrecision' | t }}</dt>
       <dd>{{ certaintyLabel() }}</dd>
     </div>
     <div>
-      <dt>Source</dt>
-      <dd>{{ item.source || 'Not reported' }}</dd>
+      <dt>{{ 'sessions.source' | t }}</dt>
+      <dd>{{ item.source || ('sessions.notReported' | t) }}</dd>
     </div>
     <div>
-      <dt>Model confidence</dt>
+      <dt>{{ 'sessions.modelConfidence' | t }}</dt>
       <dd>{{ confidenceLabel(item.confidence) }}</dd>
     </div>
     @if (item.confidence_rationale) {
       <div>
-        <dt>Confidence rationale</dt>
+        <dt>{{ 'sessions.confidenceRationale' | t }}</dt>
         <dd>{{ item.confidence_rationale }}</dd>
       </div>
     }
   </dl>
   @if (item.uncertainty_reason) {
-    <p class="details-review"><strong>Review note</strong> {{ item.uncertainty_reason }}</p>
+    <p class="details-review"><strong>{{ 'sessions.reviewNote' | t }}</strong> {{ item.uncertainty_reason }}</p>
   }
   <figure class="source-evidence" [class.is-warning]="!hasEvidence()">
-    <figcaption>Source evidence</figcaption>
-    <blockquote>{{ item.source_evidence || 'Missing source evidence. Do not treat this event as clinically grounded chronology.' }}</blockquote>
+    <figcaption>{{ 'sessions.sourceEvidence' | t }}</figcaption>
+    <blockquote>{{ item.source_evidence || ('sessions.missingSourceEvidenceDoNotTreat' | t) }}</blockquote>
   </figure>
   @if (linkedEvents().length > 0) {
     <div class="linked-events">
-      <span class="linked-label">Linked events</span>
+      <span class="linked-label">{{ 'sessions.linkedEvents' | t }}</span>
       @for (linked of linkedEvents(); track linked.event_id) {
         <button type="button" class="linked-chip" (click)="linkedSelect.emit(linked)">{{ linked.title }}</button>
       }

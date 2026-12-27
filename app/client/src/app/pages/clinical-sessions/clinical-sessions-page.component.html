@@ -6,19 +6,19 @@
   }
 
   <div class="clinical-sessions-layout">
-    <aside class="clinical-sessions-list" aria-label="Clinical session list">
+    <aside class="clinical-sessions-list" [attr.aria-label]="'sessions.clinicalSessionList' | t">
       <app-clinical-sessions-filters (refresh)="loadSessions()" />
       <div class="clinical-sessions-results">
         @if (loading()) {
-          <p class="clinical-sessions-empty">Loading sessions...</p>
+          <p class="clinical-sessions-empty">{{ 'sessions.loadingSessions' | t }}</p>
         } @else if (!sessions().length) {
           <p class="clinical-sessions-empty">
             @if (store.olderLoading()) {
-              Searching older sessions...
+              {{ 'sessions.searchingOlderSessions' | t }}
             } @else if (store.includeOlder()) {
-              No sessions match these filters in the full history.
+              {{ 'sessions.noSessionsMatchTheseFiltersIn' | t }}
             } @else {
-              No sessions match these filters in the last 90 days. Use "Search older" to include earlier sessions.
+              {{ 'sessions.noSessionsMatchTheseFiltersIn2' | t }}
             }
           </p>
         } @else {
@@ -31,23 +31,23 @@
               >
                 <span class="clinical-session-row-main">
                   <span class="clinical-session-row-title">
-                    <strong [title]="session.patient_name || 'Session #' + session.session_id">{{ session.patient_name || 'Session #' + session.session_id }}</strong>
+                    <strong [title]="session.patient_name || ('sessions.sessionNumber' | t: { id: session.session_id })">{{ session.patient_name || ('sessions.sessionNumber' | t: { id: session.session_id }) }}</strong>
                     <span class="session-status-chip" [attr.data-tone]="statusTone(session.status)">
                       {{ statusLabel(session.status) }}
                     </span>
                   </span>
-                  <small>#{{ session.session_id }} · Created {{ session.created_at | date:'d MMM y, HH:mm':undefined:locale() }}</small>
+                  <small>{{ 'sessions.created' | t: { sessionId: session.session_id, createdAt: (session.created_at | date:'d MMM y, HH:mm':undefined:locale()) } }}</small>
                   <small class="clinical-session-row-updated">
-                    <span>Updated {{ session.updated_at | date:'d MMM y, HH:mm':undefined:locale() }}</span>
-                    @if (session.has_report) { <span title="Has report">Report</span> }
-                    @if (session.has_timeline) { <span title="Has timeline">Timeline</span> }
+                    <span>{{ 'sessions.updated' | t: { updatedAt: (session.updated_at | date:'d MMM y, HH:mm':undefined:locale()) } }}</span>
+                    @if (session.has_report) { <span [title]="'sessions.hasReport' | t">{{ 'sessions.report' | t }}</span> }
+                    @if (session.has_timeline) { <span [title]="'sessions.hasTimeline' | t">{{ 'common.timeline' | t }}</span> }
                   </small>
                   @if (session.status === 'running') {
                     <span
                       class="clinical-session-row-progress"
                       [class.is-indeterminate]="session.progress === null"
                       role="progressbar"
-                      aria-label="Analysis progress"
+                      [attr.aria-label]="'sessions.analysisProgress' | t"
                       [attr.aria-valuemin]="session.progress === null ? null : 0"
                       [attr.aria-valuemax]="session.progress === null ? null : 100"
                       [attr.aria-valuenow]="session.progress"
@@ -61,8 +61,8 @@
                 <button
                   type="button"
                   class="clinical-session-delete"
-                  title="Delete session"
-                  aria-label="Delete session"
+                  [title]="'sessions.deleteSession' | t"
+                  [attr.aria-label]="'sessions.deleteSession' | t"
                   [disabled]="deletingSessionId() === session.session_id"
                   (click)="deleteSession(session, $event)"
                 >
@@ -80,32 +80,32 @@
         <p class="clinical-sessions-status is-error">{{ detailError() }}</p>
       }
       @if (detailLoading()) {
-        <p class="clinical-sessions-empty">Opening session...</p>
+        <p class="clinical-sessions-empty">{{ 'sessions.openingSession' | t }}</p>
       } @else if (selected(); as detail) {
         <div class="clinical-session-toolbar">
           <div>
-            <h2>{{ detail.patient_name || 'Session #' + detail.session_id }}</h2>
+            <h2>{{ detail.patient_name || ('sessions.sessionNumber' | t: { id: detail.session_id }) }}</h2>
             <p>
               <span class="session-status-chip" [attr.data-tone]="statusTone(detail.status)">{{ statusLabel(detail.status) }}</span>
-              Session {{ detail.session_id }} · Version {{ detail.version }} · {{ detail.session_timestamp ? (detail.session_timestamp | date:'medium':undefined:locale()) : 'No timestamp' }}
+              {{ 'sessions.sessionVersion' | t: { sessionId: detail.session_id, version: detail.version, sessionTimestamp: (detail.session_timestamp ? (detail.session_timestamp | date:'medium':undefined:locale()) : ('sessions.noTimestamp' | t)) } }}
             </p>
           </div>
           @if (detail.status === 'draft') {
-            <a class="toolbar-btn" routerLink="/" [queryParams]="{ session: detail.session_id }">Edit draft</a>
+            <a class="toolbar-btn" routerLink="/" [queryParams]="{ session: detail.session_id }">{{ 'sessions.editDraft' | t }}</a>
           } @else {
-            <a class="toolbar-btn" [routerLink]="['/report', detail.session_id]">Open report</a>
+            <a class="toolbar-btn" [routerLink]="['/report', detail.session_id]">{{ 'sessions.openReport' | t }}</a>
           }
         </div>
 
         <div class="clinical-session-tabs-row" data-guidance-target="clinical-session-tabs">
-          <nav class="clinical-session-tabs" aria-label="Session sections">
-            <button type="button" [class.is-active]="activeSection() === 'preview'" (click)="setSection('preview')">Preview</button>
+          <nav class="clinical-session-tabs" [attr.aria-label]="'sessions.sessionSections' | t">
+            <button type="button" [class.is-active]="activeSection() === 'preview'" (click)="setSection('preview')">{{ 'sessions.preview' | t }}</button>
             @if (!selectedIsInFlight()) {
-              <button type="button" [class.is-active]="activeSection() === 'editor'" (click)="setSection('editor')">Text Editor</button>
-              <button type="button" [class.is-active]="activeSection() === 'metadata'" (click)="setSection('metadata')">Metadata</button>
-              <button type="button" [class.is-active]="activeSection() === 'revision'" (click)="setSection('revision')">Revision</button>
+              <button type="button" [class.is-active]="activeSection() === 'editor'" (click)="setSection('editor')">{{ 'sessions.textEditor' | t }}</button>
+              <button type="button" [class.is-active]="activeSection() === 'metadata'" (click)="setSection('metadata')">{{ 'sessions.metadata' | t }}</button>
+              <button type="button" [class.is-active]="activeSection() === 'revision'" (click)="setSection('revision')">{{ 'common.revision' | t }}</button>
             }
-            <button type="button" [class.is-active]="activeSection() === 'timeline'" (click)="setSection('timeline')">Timeline</button>
+            <button type="button" [class.is-active]="activeSection() === 'timeline'" (click)="setSection('timeline')">{{ 'common.timeline' | t }}</button>
           </nav>
           <app-help-popover
             [ariaLabel]="sectionHelpTitle()"
@@ -131,15 +131,15 @@
                   <span class="clinical-session-card-icon" aria-hidden="true">
                     <svg lucidePill size="15"></svg>
                   </span>
-                  Detected drugs
+                  {{ 'sessions.detectedDrugs' | t }}
                 </h3>
                 @if (detectedDrugEvidence().length) {
                   <table class="clinical-session-drug-evidence-table">
                     <thead>
                       <tr>
-                        <th>Drug</th>
-                        <th>Extracted from</th>
-                        <th>Bibliography</th>
+                        <th>{{ 'sessions.drug' | t }}</th>
+                        <th>{{ 'sessions.extractedFrom' | t }}</th>
+                        <th>{{ 'sessions.bibliography' | t }}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -153,7 +153,7 @@
                                   {{ terminologyStatusLabel(identity.status) }}
                                 </span>
                                 @if (terminologyResolvedLabel(identity); as resolved) {
-                                  <span [title]="identity.source ? 'Source: ' + identity.source : ''">→ {{ resolved }}</span>
+                                  <span [title]="identity.source ? ('sessions.sourceNamed' | t: { source: identity.source }) : ''">→ {{ resolved }}</span>
                                 }
                               </span>
                               @if (identity.status === 'ambiguous' && identity.candidates.length) {
@@ -163,7 +163,7 @@
                                       type="button"
                                       class="btn btn-secondary inspection-mini-btn"
                                       [disabled]="terminologyDecisionPending()"
-                                      [title]="'Confirm ' + drug.name + ' as ' + candidate.name + ' for future assessments'"
+                                      [title]="'sessions.confirmDrugAs' | t: { drug: drug.name, candidate: candidate.name }"
                                       (click)="confirmDrugIdentity(drug.name, candidate)"
                                     >
                                       {{ candidate.name }}
@@ -172,18 +172,18 @@
                                 </span>
                               }
                             }
-                            <small>{{ drug.temporalReference }}</small>
+                            <small>{{ drug.temporalReference || ('sessions.timeNotSpecified' | t) }}</small>
                           </td>
                           <td>
                             @if (drug.inAnamnesis || drug.inTherapy) {
                               @if (drug.inAnamnesis) {
-                                <span class="clinical-session-table-value">Anamnesis</span>
+                                <span class="clinical-session-table-value">{{ 'sessions.anamnesis' | t }}</span>
                               }
                               @if (drug.inTherapy) {
-                                <span class="clinical-session-table-value">Therapy</span>
+                                <span class="clinical-session-table-value">{{ 'sessions.therapy' | t }}</span>
                               }
                             } @else {
-                              <span class="clinical-session-table-value is-muted">None</span>
+                              <span class="clinical-session-table-value is-muted">{{ 'sessions.none' | t }}</span>
                             }
                           </td>
                           <td>
@@ -191,7 +191,7 @@
                               class="clinical-session-table-value"
                               [class.is-muted]="!drug.liverTox && !drug.rxNav"
                             >
-                              {{ drug.bibliographyLabel }}
+                              {{ drug.bibliographyLabel || ('sessions.noBackendMatch' | t) }}
                             </span>
                           </td>
                         </tr>
@@ -199,7 +199,7 @@
                     </tbody>
                   </table>
                 } @else {
-                  <p class="clinical-session-panel-note">No detected drug list is available.</p>
+                  <p class="clinical-session-panel-note">{{ 'sessions.noDetectedDrugListIsAvailable' | t }}</p>
                 }
               </div>
               <div class="clinical-session-preview-card">
@@ -207,7 +207,7 @@
                   <span class="clinical-session-card-icon" aria-hidden="true">
                     <svg lucideHeartPulse size="15"></svg>
                   </span>
-                  Detected diseases
+                  {{ 'sessions.detectedDiseases' | t }}
                 </h3>
                 @if (detectedDiseases().length) {
                   <ul class="clinical-session-side-list">
@@ -219,7 +219,7 @@
                     }
                   </ul>
                 } @else {
-                  <p class="clinical-session-panel-note">No detected diseases are available.</p>
+                  <p class="clinical-session-panel-note">{{ 'sessions.noDetectedDiseasesAreAvailable' | t }}</p>
                 }
               </div>
               <div class="clinical-session-preview-card">
@@ -227,11 +227,11 @@
                   <span class="clinical-session-card-icon" aria-hidden="true">
                     <svg lucideFlaskConical size="15"></svg>
                   </span>
-                  Laboratory and pattern
+                  {{ 'sessions.laboratoryAndPattern' | t }}
                 </h3>
                 <dl class="clinical-session-audit-list clinical-session-compact-list">
                   <div>
-                    <dt>Hepatotoxicity pattern</dt>
+                    <dt>{{ 'sessions.hepatotoxicityPattern' | t }}</dt>
                     <dd>{{ hepatotoxicityPattern() }}</dd>
                   </div>
                 </dl>
@@ -240,22 +240,22 @@
                     <table class="clinical-session-lab-table">
                       <thead>
                         <tr>
-                          <th>Time</th>
-                          <th>Marker</th>
-                          <th>Value</th>
-                          <th>ULN</th>
+                          <th>{{ 'sessions.time' | t }}</th>
+                          <th>{{ 'sessions.marker' | t }}</th>
+                          <th>{{ 'sessions.value' | t }}</th>
+                          <th>{{ 'sessions.uln' | t }}</th>
                         </tr>
                       </thead>
                       <tbody>
                         @for (item of labTimeline(); track item.marker + item.timing + item.value + $index) {
                           <tr>
                             <td>
-                              <strong [title]="item.timing === 'Unknown' ? 'Source timeline has no date field for this row.' : item.timing">
-                                {{ item.timing === 'Unknown' ? 'Not dated' : item.timing }}
+                              <strong [title]="item.timing === 'Unknown' ? ('sessions.sourceTimelineHasNoDateField' | t) : item.timing">
+                                {{ item.timing === 'Unknown' ? ('sessions.notDated' | t) : item.timing }}
                               </strong>
                               <span>{{ item.source }}</span>
                             </td>
-                            <td>{{ item.marker }}</td>
+                            <td>{{ item.marker || ('sessions.lab' | t) }}</td>
                             <td>{{ item.value }}{{ item.unit ? ' ' + item.unit : '' }}</td>
                             <td>{{ item.upperLimit }}</td>
                           </tr>
@@ -264,7 +264,7 @@
                     </table>
                   </div>
                 } @else {
-                  <p class="clinical-session-panel-note">No laboratory summary available.</p>
+                  <p class="clinical-session-panel-note">{{ 'sessions.noLaboratorySummaryAvailable' | t }}</p>
                 }
               </div>
             </aside>
@@ -284,7 +284,7 @@
           @if (editorViewMode() === 'source') {
             <textarea
             class="clinical-session-editor clinical-session-editor-source"
-            aria-label="Session text editor"
+            [attr.aria-label]="'sessions.sessionTextEditor' | t"
             spellcheck="true"
             [style.font-size.px]="editorFontSize()"
             [ngModel]="editorText()"
@@ -294,7 +294,7 @@
           } @else {
             <div
               class="clinical-session-editor clinical-session-editor-rendered clinical-session-editor-surface"
-              aria-label="Rendered session text preview"
+              [attr.aria-label]="'sessions.renderedSessionTextPreview' | t"
               [style.font-size.px]="editorFontSize()"
               [innerHTML]="renderedEditorHtml()"
             ></div>
@@ -303,7 +303,7 @@
 
         @if (activeSection() === 'metadata') {
           <div class="clinical-session-panel">
-            <div class="clinical-session-metadata-actions" aria-label="Attach session metadata">
+            <div class="clinical-session-metadata-actions" [attr.aria-label]="'sessions.attachSessionMetadata' | t">
               <div class="clinical-session-metadata-column">
                 <section class="clinical-session-metadata-action-card is-images">
                   <div class="clinical-session-metadata-card-header">
@@ -311,28 +311,28 @@
                       <svg lucideImage size="24"></svg>
                     </div>
                     <div>
-                      <strong>Clinical image evidence</strong>
-                      <p>Load imaging, photos, and visual source files into this session metadata.</p>
+                      <strong>{{ 'sessions.clinicalImageEvidence' | t }}</strong>
+                      <p>{{ 'sessions.loadImagingPhotosAndVisualSource' | t }}</p>
                     </div>
                     <label class="btn btn-secondary">
-                      Load images
+                      {{ 'sessions.loadImages' | t }}
                       <input type="file" accept="image/*" multiple (change)="onMetadataFilesSelected($event)" />
                     </label>
                   </div>
                   <hr class="clinical-session-metadata-divider" />
                   <section class="clinical-session-metadata-summary-card">
-                    <strong>Attached images</strong>
+                    <strong>{{ 'sessions.attachedImages' | t }}</strong>
                     @if (imageAttachments().length) {
                       <ul>
                         @for (item of imageAttachments(); track item.attachment_id) {
                           <li>
-                            <button type="button" class="clinical-session-attachment-download" [attr.aria-label]="'Download ' + item.file_name" [title]="'Download ' + item.file_name" (click)="downloadAttachment(item)">{{ item.file_name }}</button>
-                            <button type="button" class="clinical-session-attachment-remove" [attr.aria-label]="'Remove ' + item.file_name" [title]="'Remove ' + item.file_name" (click)="removeAttachment(item)">Remove</button>
+                            <button type="button" class="clinical-session-attachment-download" [attr.aria-label]="'sessions.downloadFile' | t: { file: item.file_name }" [title]="'sessions.downloadFile' | t: { file: item.file_name }" (click)="downloadAttachment(item)">{{ item.file_name }}</button>
+                            <button type="button" class="clinical-session-attachment-remove" [attr.aria-label]="'sessions.removeFile' | t: { file: item.file_name }" [title]="'sessions.removeFile' | t: { file: item.file_name }" (click)="removeAttachment(item)">{{ 'sessions.remove' | t }}</button>
                           </li>
                         }
                       </ul>
                     } @else {
-                      <p>No images attached.</p>
+                      <p>{{ 'sessions.noImagesAttached' | t }}</p>
                     }
                   </section>
                 </section>
@@ -344,37 +344,37 @@
                       <svg lucideFileText size="24"></svg>
                     </div>
                     <div>
-                      <strong>Medical document evidence</strong>
-                      <p>Attach PDFs, notes, reports, and source documents used by the review.</p>
+                      <strong>{{ 'sessions.medicalDocumentEvidence' | t }}</strong>
+                      <p>{{ 'sessions.attachPdfsNotesReportsAndSource' | t }}</p>
                     </div>
                     <label class="btn btn-secondary">
-                      Load documents
+                      {{ 'sessions.loadDocuments' | t }}
                       <input type="file" multiple (change)="onMetadataFilesSelected($event)" />
                     </label>
                   </div>
                   <hr class="clinical-session-metadata-divider" />
                   <section class="clinical-session-metadata-summary-card">
-                    <strong>Attached documents</strong>
+                    <strong>{{ 'sessions.attachedDocuments' | t }}</strong>
                     @if (documentAttachments().length) {
                       <ul>
                         @for (item of documentAttachments(); track item.attachment_id) {
                           <li>
-                            <button type="button" class="clinical-session-attachment-download" [attr.aria-label]="'Download ' + item.file_name" [title]="'Download ' + item.file_name" (click)="downloadAttachment(item)">{{ item.file_name }}</button>
-                            <button type="button" class="clinical-session-attachment-remove" [attr.aria-label]="'Remove ' + item.file_name" [title]="'Remove ' + item.file_name" (click)="removeAttachment(item)">Remove</button>
+                            <button type="button" class="clinical-session-attachment-download" [attr.aria-label]="'sessions.downloadFile' | t: { file: item.file_name }" [title]="'sessions.downloadFile' | t: { file: item.file_name }" (click)="downloadAttachment(item)">{{ item.file_name }}</button>
+                            <button type="button" class="clinical-session-attachment-remove" [attr.aria-label]="'sessions.removeFile' | t: { file: item.file_name }" [title]="'sessions.removeFile' | t: { file: item.file_name }" (click)="removeAttachment(item)">{{ 'sessions.remove' | t }}</button>
                           </li>
                         }
                       </ul>
                     } @else {
-                      <p>No documents attached.</p>
+                      <p>{{ 'sessions.noDocumentsAttached' | t }}</p>
                     }
                   </section>
                 </section>
               </div>
             </div>
-            <p class="clinical-session-panel-note">Add custom metadata in JSON format. Use `documents`, `images`, and `manual_metadata` for attached evidence.</p>
+            <p class="clinical-session-panel-note">{{ 'sessions.addCustomMetadataInJsonFormat' | t }}</p>
             <div class="clinical-session-json-template-shell">
               <details class="clinical-session-json-template">
-                <summary>JSON template</summary>
+                <summary>{{ 'sessions.jsonTemplate' | t }}</summary>
               <pre>&#123;
   "documents": [],
   "images": [],
@@ -389,8 +389,8 @@
               <button
                 type="button"
                 class="clinical-session-json-save"
-                aria-label="Save metadata"
-                title="Save metadata"
+                [attr.aria-label]="'sessions.saveMetadata' | t"
+                [title]="'sessions.saveMetadata' | t"
                 [disabled]="metadataSaving()"
                 (click)="saveMetadata()"
               >
@@ -402,14 +402,14 @@
             </div>
             <textarea
               class="clinical-session-json"
-              aria-label="Session metadata JSON"
+              [attr.aria-label]="'sessions.sessionMetadataJson' | t"
               [ngModel]="metadataText()"
               (ngModelChange)="updateMetadataText($event)"
             ></textarea>
             @if (metadataSaveStatus()) {
               <p
                 class="clinical-session-metadata-status"
-                [class.is-error]="metadataSaveStatus().startsWith('[ERROR]') || metadataSaveStatus().startsWith('Failed')"
+                [class.is-error]="metadataSaveStatus().startsWith('[ERROR]') || metadataSaveStatus().startsWith(('common.failed' | t))"
                 role="status"
                 aria-live="polite"
               >{{ metadataSaveStatus() }}</p>
@@ -421,64 +421,64 @@
           <div class="clinical-session-panel clinical-session-revision-panel">
             <header class="clinical-session-revision-header">
               <div>
-                <h3>Revision draft</h3>
-                <p>Create an auditable draft with an agent that has the DILI Report Review capability enabled. Human review is required before clinical reliance.</p>
+                <h3>{{ 'sessions.revisionDraft' | t }}</h3>
+                <p>{{ 'sessions.createAnAuditableDraftWithAn' | t }}</p>
               </div>
               <span class="clinical-session-revision-state">
-                @if (revisionRunning()) { Revision in progress }
-                @else if (revisionAgentLoading()) { Loading form }
-                @else if (revisionAgent()) { Form ready }
-                @else { Form unavailable }
+                @if (revisionRunning()) { {{ 'sessions.revisionInProgress' | t }} }
+                @else if (revisionAgentLoading()) { {{ 'sessions.loadingForm' | t }} }
+                @else if (revisionAgent()) { {{ 'sessions.formReady' | t }} }
+                @else { {{ 'sessions.formUnavailable' | t }} }
               </span>
             </header>
             <div class="clinical-session-revision-form">
               <label class="clinical-session-revision-agent">
-                <span class="clinical-session-revision-label">Agent</span>
-                <select aria-label="Revision agent" [disabled]="revisionRunning() || !revisionAgents().length" (change)="selectRevisionAgent($any($event.target).value)">
+                <span class="clinical-session-revision-label">{{ 'sessions.agent' | t }}</span>
+                <select [attr.aria-label]="'sessions.revisionAgent' | t" [disabled]="revisionRunning() || !revisionAgents().length" (change)="selectRevisionAgent($any($event.target).value)">
                   @for (option of revisionAgents(); track option.id) {
-                    <option [value]="option.id" [selected]="option.id === revisionAgent()?.id">{{ agentsState.displayName(option) }}{{ option.is_default ? ' (default)' : '' }}</option>
+                    <option [value]="option.id" [selected]="option.id === revisionAgent()?.id">{{ agentsState.displayName(option) }}{{ option.is_default ? ('sessions.default' | t) : '' }}</option>
                   }
                 </select>
-                <small class="clinical-session-revision-agent-summary">{{ revisionAgentSummary() || 'No agent with the DILI Report Review capability is available' }}</small>
+                <small class="clinical-session-revision-agent-summary">{{ revisionAgentSummary() || ('sessions.noAgentWithTheDiliReport' | t) }}</small>
               </label>
               <label class="clinical-session-revision-instruction">
-                <span class="clinical-session-revision-label">Instruction <small>Optional</small></span>
-                <textarea aria-label="Revision instruction (optional)" [ngModel]="revisionInstruction()" (ngModelChange)="updateRevisionInstruction($event)" [disabled]="revisionRunning()" placeholder="Describe a report issue or leave blank for a full review."></textarea>
+                <span class="clinical-session-revision-label">{{ 'sessions.instruction' | t }} <small>{{ 'sessions.optional' | t }}</small></span>
+                <textarea [attr.aria-label]="'sessions.revisionInstructionOptional' | t" [ngModel]="revisionInstruction()" (ngModelChange)="updateRevisionInstruction($event)" [disabled]="revisionRunning()" [placeholder]="'sessions.describeAReportIssueOrLeave' | t"></textarea>
               </label>
               <div class="clinical-session-revision-toolbar">
-                <p class="clinical-session-revision-model" aria-label="Revision agent in use">
-                  <span>Revision agent</span>
-                  <strong>{{ revisionRunAgent() || (revisionAgent() ? agentsState.displayName(revisionAgent()!) + ' · revision ' + revisionAgent()!.current_revision : 'None available') }}</strong>
-                  <a class="clinical-session-config-link" [routerLink]="['/agents']">Manage agents</a>
+                <p class="clinical-session-revision-model" [attr.aria-label]="'sessions.revisionAgentInUse' | t">
+                  <span>{{ 'sessions.revisionAgent' | t }}</span>
+                  <strong>{{ revisionRunAgent() || (revisionAgent() ? ('sessions.revision' | t: { value: agentsState.displayName(revisionAgent()!), revision: revisionAgent()!.current_revision }) : ('sessions.noneAvailable' | t)) }}</strong>
+                  <a class="clinical-session-config-link" [routerLink]="['/agents']">{{ 'sessions.manageAgents' | t }}</a>
                 </p>
                 <div class="clinical-session-actions">
-                  @if (revisionRunning()) { <button type="button" class="btn" (click)="cancelRevision()" [disabled]="revisionStopping()">{{ revisionStopping() ? 'Stopping…' : 'Cancel' }}</button> }
-                  <button type="button" class="btn btn-primary" (click)="startRevision()" [disabled]="revisionRunning() || !revisionAgent()">Start revision</button>
+                  @if (revisionRunning()) { <button type="button" class="btn" (click)="cancelRevision()" [disabled]="revisionStopping()">{{ revisionStopping() ? ('sessions.stopping' | t) : ('common.cancel' | t) }}</button> }
+                  <button type="button" class="btn btn-primary" (click)="startRevision()" [disabled]="revisionRunning() || !revisionAgent()">{{ 'sessions.startRevision' | t }}</button>
                 </div>
               </div>
               @if (revisionAgentNotice(); as notice) { <p class="clinical-session-panel-note" role="status">{{ notice }}</p> }
-              @if (revisionAgentLoading()) { <p class="clinical-session-panel-note">Loading revision agents...</p> }
+              @if (revisionAgentLoading()) { <p class="clinical-session-panel-note">{{ 'sessions.loadingRevisionAgents' | t }}</p> }
               @if (revisionAgentError()) { <p class="clinical-session-panel-note is-error">{{ revisionAgentError() }}</p> }
             </div>
             @if (revisionStatus()) {
               <p class="clinical-session-panel-note" role="status">
-                <strong>{{ revisionRunning() ? 'Current attempt' : 'Last attempt' }}</strong>
+                <strong>{{ revisionRunning() ? ('sessions.currentAttempt' | t) : ('sessions.lastAttempt' | t) }}</strong>
                 · {{ revisionStatus() }}
               </p>
             }
             @if (revisionDraftReport()) {
-              <section class="clinical-session-revision-draft" aria-label="Generated Revision draft">
-                <header><h4>Generated draft</h4><span>Current report remains unchanged until a human decision.</span></header>
+              <section class="clinical-session-revision-draft" [attr.aria-label]="'sessions.generatedRevisionDraft' | t">
+                <header><h4>{{ 'sessions.generatedDraft' | t }}</h4><span>{{ 'sessions.currentReportRemainsUnchangedUntilA' | t }}</span></header>
                 <div class="clinical-session-revision-draft-content" [innerHTML]="revisionDraftReportHtml()"></div>
                 @if (revisionReviewAvailable()) {
                   <div class="clinical-session-revision-decision">
-                    <span>Human review required</span>
-                    <div class="clinical-session-actions"><button type="button" class="btn" [disabled]="reviewPending()" (click)="recordRevisionReview('rejected')">Reject</button><button type="button" class="btn btn-primary" [disabled]="reviewPending()" (click)="recordRevisionReview('approved')">Approve by human</button></div>
+                    <span>{{ 'sessions.humanReviewRequired' | t }}</span>
+                    <div class="clinical-session-actions"><button type="button" class="btn" [disabled]="reviewPending()" (click)="recordRevisionReview('rejected')">{{ 'sessions.reject' | t }}</button><button type="button" class="btn btn-primary" [disabled]="reviewPending()" (click)="recordRevisionReview('approved')">{{ 'sessions.approveByHuman' | t }}</button></div>
                   </div>
                 }
               </section>
             } @else if (revisionReviewAvailable()) {
-              <div class="clinical-session-actions"><button type="button" class="btn btn-primary" [disabled]="reviewPending()" (click)="recordRevisionReview('approved')">Approve by human</button><button type="button" class="btn" [disabled]="reviewPending()" (click)="recordRevisionReview('rejected')">Reject</button></div>
+              <div class="clinical-session-actions"><button type="button" class="btn btn-primary" [disabled]="reviewPending()" (click)="recordRevisionReview('approved')">{{ 'sessions.approveByHuman' | t }}</button><button type="button" class="btn" [disabled]="reviewPending()" (click)="recordRevisionReview('rejected')">{{ 'sessions.reject' | t }}</button></div>
             }
             @if (revisionAuditVisible()) {
               <app-clinical-session-revision-audit
@@ -497,10 +497,10 @@
           <p class="clinical-sessions-status">{{ saveStatus() }}</p>
         }
         @if (staleEditDetected()) {
-          <button type="button" (click)="reloadLatestSession()">Reload latest</button>
+          <button type="button" (click)="reloadLatestSession()">{{ 'sessions.reloadLatest' | t }}</button>
         }
       } @else {
-        <p class="clinical-sessions-empty">Select a session to begin.</p>
+        <p class="clinical-sessions-empty">{{ 'sessions.selectASessionToBegin' | t }}</p>
       }
     </section>
   </div>
@@ -508,10 +508,10 @@
 
 <app-modal-shell
   [isOpen]="linkDialogOpen()"
-  title="Insert link"
-  subtitle="Add the destination for the selected text."
+  [title]="'sessions.insertLink' | t"
+  [subtitle]="'sessions.addTheDestinationForTheSelected' | t"
   dialogClassName="modal-container clinical-session-link-dialog"
-  closeLabel="Close link dialog"
+  [closeLabel]="'sessions.closeLinkDialog' | t"
   (close)="closeLinkDialog()"
 >
   <label class="clinical-session-link-field">
@@ -522,12 +522,12 @@
       (ngModelChange)="updateLinkUrl($event)"
       (keydown.enter)="confirmLink()"
       placeholder="https://example.com"
-      aria-label="Link URL"
+      [attr.aria-label]="'sessions.linkUrl' | t"
     />
   </label>
   <div class="clinical-session-actions clinical-session-link-actions">
-    <button type="button" class="btn" (click)="closeLinkDialog()">Cancel</button>
-    <button type="button" class="btn btn-primary" (click)="confirmLink()" [disabled]="!linkUrl().trim()">Insert link</button>
+    <button type="button" class="btn" (click)="closeLinkDialog()">{{ 'common.cancel' | t }}</button>
+    <button type="button" class="btn btn-primary" (click)="confirmLink()" [disabled]="!linkUrl().trim()">{{ 'sessions.insertLink' | t }}</button>
   </div>
 </app-modal-shell>
 

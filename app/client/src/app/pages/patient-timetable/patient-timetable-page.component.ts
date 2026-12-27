@@ -55,7 +55,8 @@ import {
 } from './timeline-presentation';
 import { TimelineEventDetailsComponent } from './components/timeline-event-details.component';
 import { TimelineHorizontalViewComponent } from './components/timeline-horizontal-view.component';
-import { locale } from '../../core/i18n/i18n';
+import { MessageKey, locale, t } from '../../core/i18n/i18n';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 type TimelineCategorySummary = {
   id: TimelineCategory;
@@ -66,10 +67,10 @@ type TimelineCategorySummary = {
 
 const UNANCHORED_GROUP_KEY = 'unanchored';
 
-const PRECISION_HINTS: Record<NormalizedTimelineDate['precision'], string> = {
-  day: 'Day-level date',
-  month: 'Month only · day not stated',
-  year: 'Year only · day and month not stated',
+const PRECISION_HINTS: Record<NormalizedTimelineDate['precision'], MessageKey> = {
+  day: 'sessions.dayLevelDate',
+  month: 'sessions.monthOnlyDayNotStated',
+  year: 'sessions.yearOnlyDayAndMonthNot',
 };
 
 @Component({
@@ -90,6 +91,7 @@ const PRECISION_HINTS: Record<NormalizedTimelineDate['precision'], string> = {
     LucideFilterX,
     LucideList,
     LucideX,
+    TranslatePipe,
   ],
   templateUrl: './patient-timetable-page.component.html',
   styleUrl: './patient-timetable-page.component.scss',
@@ -153,7 +155,7 @@ export class PatientTimetablePageComponent implements OnInit {
   readonly categorySummaries = computed<TimelineCategorySummary[]>(() => TIMELINE_CATEGORIES
     .map((id) => ({
       id,
-      label: TIMELINE_CATEGORY_LABELS[id],
+      label: t(TIMELINE_CATEGORY_LABELS[id]),
       count: this.timingFilteredEvents().filter((event) => eventCategory(event) === id).length,
       hidden: this.hiddenCategories().has(id),
     }))
@@ -177,8 +179,8 @@ export class PatientTimetablePageComponent implements OnInit {
       if (!normalized) {
         groups.set(key, {
           key,
-          label: 'Date not reported',
-          dateHint: 'Kept in source order until a date is documented',
+          label: t('sessions.dateNotReported'),
+          dateHint: t('sessions.keptInSourceOrderUntilA'),
           isUnanchored: true,
           startDay: null,
           gapLabel: null,
@@ -193,7 +195,7 @@ export class PatientTimetablePageComponent implements OnInit {
       groups.set(key, {
         key,
         label: formatTimelineDate(normalized),
-        dateHint: PRECISION_HINTS[normalized.precision],
+        dateHint: t(PRECISION_HINTS[normalized.precision]),
         isUnanchored: false,
         startDay: normalized.startDay,
         gapLabel,
@@ -222,7 +224,7 @@ export class PatientTimetablePageComponent implements OnInit {
   readonly selectedEvent = computed(() => this.eventsById().get(this.selectedEventId() ?? '') ?? null);
   readonly rangeLabel = computed(() => {
     const range = this.dateRange();
-    if (!range.start || !range.end) return 'Timeline events';
+    if (!range.start || !range.end) return t('sessions.timelineEvents');
     if (formatMonth(range.start) === formatMonth(range.end)) return formatMonth(range.start);
     return `${formatMonth(range.start)} – ${formatMonth(range.end)}`;
   });
@@ -232,27 +234,27 @@ export class PatientTimetablePageComponent implements OnInit {
     if (!timeline) return null;
     if (timeline.generation_status === 'fallback') {
       return timeline.generation_note
-        || 'This timetable uses deterministic fallback events because model extraction was unavailable.';
+        || t('sessions.thisTimetableUsesDeterministicFallbackEvents');
     }
-    const sourceKind = timeline.source_kind === 'cloud' ? 'cloud' : 'local';
-    return timeline.generation_note || `Generated with the configured ${sourceKind} timeline extraction model.`;
+    return timeline.generation_note
+      || t(timeline.source_kind === 'cloud' ? 'sessions.generatedWithCloudModel' : 'sessions.generatedWithLocalModel');
   });
   readonly generationErrorLabel = computed(() => {
     const code = this.timeline()?.generation_error_code;
     if (!code) return null;
     const labels: Record<string, string> = {
-      network_unavailable: 'Provider network unavailable',
-      timeout: 'Provider timeout',
-      authentication: 'Provider authentication rejected',
-      rate_limited: 'Provider rate limit reached',
-      upstream_error: 'Provider upstream error',
-      invalid_response: 'Invalid structured provider response',
-      configuration: 'Provider configuration incomplete',
-      model_not_found: 'Model not found',
-      provider_error: 'Provider request failed',
-      unknown: 'Unknown generation failure',
+      network_unavailable: t('sessions.providerNetworkUnavailable'),
+      timeout: t('sessions.providerTimeout'),
+      authentication: t('sessions.providerAuthenticationRejected'),
+      rate_limited: t('sessions.providerRateLimitReached'),
+      upstream_error: t('sessions.providerUpstreamError'),
+      invalid_response: t('sessions.invalidStructuredProviderResponse'),
+      configuration: t('sessions.providerConfigurationIncomplete'),
+      model_not_found: t('sessions.modelNotFound'),
+      provider_error: t('sessions.providerRequestFailed'),
+      unknown: t('sessions.unknownGenerationFailure'),
     };
-    return labels[code] || 'Generation failure';
+    return labels[code] || t('sessions.generationFailure');
   });
   readonly selectedEventIndex = computed(() => this.displayedEvents().findIndex((event) => event.event_id === this.selectedEventId()));
   readonly hasPreviousEvent = computed(() => this.selectedEventIndex() > 0);
@@ -263,7 +265,7 @@ export class PatientTimetablePageComponent implements OnInit {
   readonly hasEventEvidence = hasEventEvidence;
   readonly isDateInferred = isDateInferred;
   readonly isEventUncertain = isEventUncertain;
-  readonly categoryLabel = (event: InspectionTimelineEvent): string => TIMELINE_CATEGORY_LABELS[eventCategory(event)];
+  readonly categoryLabel = (event: InspectionTimelineEvent): string => t(TIMELINE_CATEGORY_LABELS[eventCategory(event)]);
 
   private isCurrentRoute(loadGeneration: number, sessionId: number | null): boolean {
     return (
@@ -302,11 +304,11 @@ export class PatientTimetablePageComponent implements OnInit {
       if (this.isNotFoundError(error)) {
         this.error.set(
           timelineId
-            ? 'This timeline is no longer available. Open another saved timeline from Clinical Sessions.'
-            : 'No timetable is available yet. Create one from Clinical Sessions.',
+            ? t('sessions.thisTimelineIsNoLongerAvailable')
+            : t('sessions.noTimetableIsAvailableYetCreate'),
         );
       } else {
-        this.error.set(error instanceof Error ? error.message : 'Failed to load timetable.');
+        this.error.set(error instanceof Error ? error.message : t('sessions.failedToLoadTimetable'));
       }
     } finally {
       if (this.isCurrentRoute(loadGeneration, sessionId)) this.loading.set(false);
@@ -342,7 +344,7 @@ export class PatientTimetablePageComponent implements OnInit {
       await this.completeGeneration(id, jobId, loadGeneration);
     } catch (error) {
       if (!this.destroyRef.destroyed && this.isCurrentRoute(loadGeneration, id)) {
-        this.error.set(error instanceof Error ? error.message : 'Failed to regenerate timetable.');
+        this.error.set(error instanceof Error ? error.message : t('sessions.failedToRegenerateTimetable'));
       }
       if (mayReflectAgentChange(error)) void this.agents.load({ force: true }).catch(() => undefined);
     } finally {
@@ -357,7 +359,7 @@ export class PatientTimetablePageComponent implements OnInit {
       await this.completeGeneration(sessionId, jobId, loadGeneration);
     } catch (error) {
       if (!this.destroyRef.destroyed && this.isCurrentRoute(loadGeneration, sessionId)) {
-        this.error.set(error instanceof Error ? error.message : 'Failed to regenerate timetable.');
+        this.error.set(error instanceof Error ? error.message : t('sessions.failedToRegenerateTimetable'));
       }
     } finally {
       if (!this.destroyRef.destroyed && this.isCurrentRoute(loadGeneration, sessionId)) this.loading.set(false);
@@ -377,10 +379,10 @@ export class PatientTimetablePageComponent implements OnInit {
     if (job.status !== 'completed') {
       throw new Error(
         job.status === 'interrupted'
-          ? 'Timeline generation was interrupted because the application stopped.'
+          ? t('sessions.timelineGenerationWasInterruptedBecauseThe')
           : job.status === 'cancelled'
-            ? 'Timeline generation was cancelled.'
-            : job.error || 'Timeline generation did not complete.',
+            ? t('sessions.timelineGenerationWasCancelled')
+            : job.error || t('sessions.timelineGenerationDidNotComplete'),
       );
     }
     const generatedTimelineId = job.result?.['timeline_id'];
@@ -475,7 +477,7 @@ export class PatientTimetablePageComponent implements OnInit {
   /** Select an event, reveal it in the active view, and expand it in the list. */
   selectEvent(event: InspectionTimelineEvent): void {
     this.selectedEventId.set(event.event_id);
-    this.selectionAnnouncement.set(`Selected ${event.title}.`);
+    this.selectionAnnouncement.set(t('sessions.selected', { title: event.title }));
     this.expandedEventIds.update((current) => new Set(current).add(event.event_id));
     const group = this.timelineGroups().find((candidate) => candidate.events.includes(event));
     if (group) this.collapsedGroupKeys.update((current) => {
@@ -538,12 +540,12 @@ export class PatientTimetablePageComponent implements OnInit {
   private async handleRouteChange(sessionId: number, timelineId: number | null): Promise<void> {
     const loadGeneration = ++this.routeLoadGeneration;
     if (!Number.isFinite(sessionId) || sessionId <= 0) {
-      this.error.set('Invalid session id.');
+      this.error.set(t('sessions.invalidSessionId'));
       this.timeline.set(null);
       return;
     }
     if (timelineId !== null && (!Number.isFinite(timelineId) || timelineId <= 0)) {
-      this.error.set('Invalid timeline id.');
+      this.error.set(t('sessions.invalidTimelineId'));
       this.timeline.set(null);
       return;
     }

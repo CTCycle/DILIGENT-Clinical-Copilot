@@ -16,6 +16,7 @@ import {
   rangeReachesHistory,
   toServerQuery,
 } from './clinical-session-filters';
+import { t } from '../../core/i18n/i18n';
 
 const PAGE_SIZE = 100;
 const OLDER_QUERY_DEBOUNCE_MS = 250;
@@ -125,7 +126,7 @@ export class ClinicalSessionsStore {
       this.loaded.set(true);
     } catch (error) {
       if (generation === this.recentGeneration) {
-        this.error.set(formatUnknownError(error, 'Failed to load clinical sessions.'));
+        this.error.set(formatUnknownError(error, t('sessions.failedToLoadClinicalSessions')));
       }
     } finally {
       if (generation === this.recentGeneration) this.loading.set(false);
@@ -181,7 +182,7 @@ export class ClinicalSessionsStore {
       this.olderTotal.set(payload.total);
     } catch (error) {
       if (generation === this.olderGeneration) {
-        this.olderError.set(formatUnknownError(error, 'Failed to load older sessions.'));
+        this.olderError.set(formatUnknownError(error, t('sessions.failedToLoadOlderSessions')));
       }
     } finally {
       if (generation === this.olderGeneration) this.olderLoading.set(false);
