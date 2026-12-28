@@ -74,6 +74,8 @@ describe('JobsMonitorComponent', () => {
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute('href')).toBe('/report/12');
     expect(links[0].textContent).toContain('Clinical analysis');
+    const kinds = [...element.querySelectorAll('.jobs-monitor-item-title > span')].map((item) => item.textContent?.trim());
+    expect(kinds).toEqual(expect.arrayContaining(['Analysis', 'Indexing']));
   });
 
   it('uses an indeterminate bar unless progress was measured', () => {

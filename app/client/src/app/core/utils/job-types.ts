@@ -24,7 +24,7 @@ export function jobName(jobType: string): string {
 }
 
 export function jobKind(jobType: string): string {
-  return JOB_TYPE_INFO[jobType]?.kind ?? t('core.job');
+  return t(JOB_TYPE_INFO[jobType]?.kind ?? 'core.job');
 }
 
 /** The application-wide message for a job that reached its final state. */

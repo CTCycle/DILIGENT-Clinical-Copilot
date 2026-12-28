@@ -79,7 +79,7 @@
               }
               <div class="timeline-row-summary">
                 <span>{{ preview.generated_at | date:'mediumDate':undefined:locale() }}</span>
-                <span>{{ preview.source_kind === 'cloud' ? ('sessions.cloud' | t) : ('sessions.local' | t) }} · {{ timelineProviderLabel(preview) }} · {{ timelineModelLabel(preview) }}</span>
+                <span>{{ preview.source_kind === 'cloud' ? ('sessions.cloud' | t) + ' · ' : '' }}{{ timelineProviderLabel(preview) }} · {{ timelineModelLabel(preview) }}</span>
                 <span>{{ 'sessions.eventsWithEvidence' | t: { eventCount: preview.event_count, sourceEvidenceEventCount: preview.source_evidence_event_count } }}</span>
               </div>
             </div>

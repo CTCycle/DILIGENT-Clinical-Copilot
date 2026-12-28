@@ -17,6 +17,8 @@
 .timeline-loading { min-height: 1.25rem; margin: 0; color: var(--color-text-muted); font-size: var(--font-sm); }
 .timeline-loading.is-hidden { display: none; }
 .timeline-generate-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.timeline-agent-select { display: flex; align-items: center; gap: var(--space-sm); color: var(--color-text-secondary); font-size: var(--font-sm); }
+.timeline-agent-select select { min-height: var(--control-height-sm); padding: 0 var(--space-sm); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-primary); font: inherit; }
 .timeline-configured-model { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-sm); margin: 0; color: var(--color-text-secondary); font-size: var(--font-sm); }
 .timeline-configured-model strong { color: var(--color-text-primary); overflow-wrap: anywhere; }
 .timeline-config-link { color: var(--color-brand); font-size: var(--font-xs); font-weight: 600; white-space: nowrap; }

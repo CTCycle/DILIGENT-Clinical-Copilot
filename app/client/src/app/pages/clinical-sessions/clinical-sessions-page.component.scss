@@ -723,11 +723,19 @@
   font-size: var(--font-xs);
 }
 
+.clinical-session-revision-agent select,
 .clinical-session-revision-instruction textarea {
   width: 100%;
-  min-height: 200px;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
   font: inherit;
-  padding: var(--space-lg);
+  padding: var(--space-sm);
+}
+
+.clinical-session-revision-instruction textarea {
+  min-height: 200px;
   resize: vertical;
 }
 
