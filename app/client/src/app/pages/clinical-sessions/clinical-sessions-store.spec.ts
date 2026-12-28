@@ -112,6 +112,21 @@ describe('ClinicalSessionsStore', () => {
     expect(store.recentCount()).toBe(1);
   });
 
+  it('keeps syncing a listed session after it leaves the 90-day window', async () => {
+    mockFetch(() => page([item(91, { status: 'running' })], 1));
+    await store.loadRecent();
+
+    const updated_at = new Date().toISOString();
+    mockFetch(() => page([
+      item(91, { status: 'completed', updated_at }),
+      item(92, { status: 'running', updated_at }),
+    ], 2));
+    await store.syncChanges();
+
+    expect(store.hasActiveSessions()).toBe(false);
+    expect(store.recentCount()).toBe(1);
+  });
+
   it('queries older sessions server-side only on request, scoped before the cache window', async () => {
     mockFetch((url) => (url.searchParams.has('created_before')
       ? page([item(200), item(201)], 3)

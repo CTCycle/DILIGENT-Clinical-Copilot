@@ -151,7 +151,9 @@ export class ClinicalSessionsStore {
         const previous = known.get(item.session_id);
         return !previous || previous.status !== item.status || previous.updated_at !== item.updated_at;
       });
-      this.recent.update((items) => this.mergeById(items, changedItems.filter((item) => item.created_at >= cutoff)));
+      // A listed session can pass the cutoff while the page is open; it must still receive its updates.
+      const recentChanges = changedItems.filter((item) => known.has(item.session_id) || item.created_at >= cutoff);
+      this.recent.update((items) => this.mergeById(items, recentChanges));
       const olderIds = new Set(this.older().map((item) => item.session_id));
       const olderChanges = changedItems.filter((item) => olderIds.has(item.session_id));
       if (olderChanges.length) this.older.update((items) => this.mergeById(items, olderChanges));
