@@ -25,8 +25,8 @@
     "tslib": "^2.3.0"
   },
   "devDependencies": {
-    "@angular/build": "21.2.27",
-    "@angular/cli": "21.2.27",
+    "@angular/build": "21.2.34",
+    "@angular/cli": "21.2.34",
     "@angular/compiler-cli": "21.2.25",
     "@types/node": "^25.9.3",
     "jsdom": "^29.1.0",
@@ -34,9 +34,10 @@
     "vitest": "4.1.12"
   },
   "overrides": {
-    "@modelcontextprotocol/sdk": "1.32.0",
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "beasties": "0.5.7",
     "tar": "8.1.7",
     "undici": "7.30.1",
-    "vite": "7.3.7"
+    "vite": "7.3.8"
   }
 }
