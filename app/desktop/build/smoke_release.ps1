@@ -13,7 +13,7 @@ param(
     [switch]$InstallMsi,
     [switch]$TestUpgrade,
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$UpgradeFromVersion = '3.8.0',
+    [string]$UpgradeFromVersion = '3.8.1',
     [string]$PreviousMsiPath,
     [string]$PreviousChecksumPath,
     [switch]$RequireUnsigned,
