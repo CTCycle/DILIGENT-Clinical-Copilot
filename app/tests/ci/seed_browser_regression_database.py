@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 SERVER_ROOT = Path(__file__).resolve().parents[2] / "server"
@@ -39,7 +39,8 @@ KNOWLEDGE_TABLES = (
 )
 
 SEED_PATIENT_NAME = "CI Browser Regression Subject"
-SEED_TIMESTAMP = datetime(2026, 9, 29, 8, 0)
+# Relative, so the session stays inside the 90-day window of the sessions list.
+SEED_TIMESTAMP = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)
 
 
 ###############################################################################
