@@ -2,6 +2,30 @@
 
 Release notes for DILIGENT Clinical Copilot. Earlier releases (v3.5.1 and before) are described on the [GitHub Releases](https://github.com/CTCycle/DILIGENT-Clinical-Copilot/releases) page.
 
+## 3.9.0 (2026-12-28)
+
+Compared with v3.8.1 (2026-12-15). Minor release: the interface is available in English and Italian. There are no database migrations, and v3.8.1, v3.8.0, v3.7.1, v3.7.0 and v3.6.0 installations upgrade in place.
+
+### Highlights
+
+- **English and Italian interface.** The EN/IT button in the header switches every page at once, without a reload, and unsaved input is kept. The first launch follows the system language, falling back to English; the choice is remembered on this computer. It changes the interface only: reports, clinical text and some detailed backend messages keep their original language.
+
+### Fixes
+
+- **Clinical Sessions:** a listed session keeps updating after it leaves the 90-day window.
+- **Clinical Sessions:** the agent selectors and the instruction field in the Revision and Timeline tabs follow the light and dark themes, and a local timeline no longer reads "Local · Local".
+- **Knowledge:** the RAG update button stays visible when the documents folder has a long path.
+
+### Maintenance
+
+- Dependency security updates: `pypdf` 7.4.2 (CVE-2026-150312) in the backend, `zbus` 5.19.1 (RUSTSEC-2026-0724) in the desktop lock file, and `vite`, `domutils`, `parse5` and `hono` in the client development toolchain.
+- Refreshed the README screenshots.
+
+### Upgrade notes
+
+- Install over v3.8.1, v3.8.0, v3.7.1, v3.7.0 or v3.6.0; data is kept. Earlier releases must first be upgraded to v3.6.0.
+- Both MSI and portable builds remain unsigned.
+
 ## 3.8.1 (2026-12-15)
 
 Compared with v3.8.0 (2026-12-11). Patch release: desktop startup fixes, correct local times, and removal of code nothing used. There are no database migrations, and v3.8.0, v3.7.1, v3.7.0 and v3.6.0 installations upgrade in place.

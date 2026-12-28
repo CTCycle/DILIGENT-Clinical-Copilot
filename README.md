@@ -41,7 +41,7 @@ DILIGENT brings a structured DILI assessment workflow, saved clinical sessions, 
 - **Agents** – reusable, versioned agents that bundle the models, reasoning levels, instructions, and retrieval policy for the DILI assessment, report review, and timeline capabilities.
 - **Settings** – provider access keys and model catalogs, shared RAG index settings, runtime and network options, drug matching, and a SQLite or PostgreSQL database.
 
-The app runs as a single-user application on Windows, either as the packaged desktop app or from source in a browser. Navigation wraps and workspaces can stack vertically in compact windows.
+The app runs as a single-user application on Windows, either as the packaged desktop app or from source in a browser. The interface is available in English and Italian, switched from the header. Navigation wraps and workspaces can stack vertically in compact windows.
 
 ## Screenshots
 
@@ -184,4 +184,4 @@ DILIGENT is distributed under the [GNU General Public License v3.0 or later](LIC
 
 ---
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-28_
